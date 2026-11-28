@@ -92,6 +92,11 @@ describe("the typed guess's trust", () => {
     const more = { ...ix, accounts: [...ix.accounts!, { address: other.address, role: AccountRole.WRITABLE }] };
     expect(one(more as never, read(good)).trusted).toBe(false);
     expect(one(ix, read(good)).text).toContain("if its last pass of the typed guess failed");
+    // Sprint 53 (the pair pass): the call carries a claimed radius, and the summary says it from the bytes.
+    const claim = await T.buildPotGuessRecount({ pot: at.pot, radius: 777n });
+    expect(one(claim, read(good)).trusted).toBe(true);
+    expect(one(claim, read(good)).text).toContain("(777, a distance from the measured value");
+    expect(one(ix, read(good)).text).toContain("(0, a distance from the measured value");
   });
 
   test("a join-less pot_tally: only on a pot read as a guess's with a pass running, and the Cake and entry derived", async () => {

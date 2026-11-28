@@ -37,10 +37,16 @@ export const GUESS = {
   range: (min: string, max: string): Said => ["That value is out of range.", `Pick one from ${min} to ${max}.`],
   format: ["Enter a number, like 120.5.", "Use a dot for decimals."] as Said,
   /** What the money does: where the value lands decides it. */
-  pays: [
+  /**
+   * [PROP, Sprint 53, rule CN] Who wins, counted in wallets: `min` is the stake that makes a wallet count (the pot's own minimum, said in its
+   * unit), `null` for a pot that names none. Fewer than two such wallets and every wallet counts.
+   */
+  pays: (min: string | null): Said => [
     "The closest guesses win and share the pot.",
-    "Winners are the nearest guesses until they hold a tenth of the pot's time-weighted money. Ties at the edge all win.",
-  ] as Said,
+    min === null
+      ? "Winners are the nearest guesses until they are a tenth of the wallets. Ties at the edge all win."
+      : `Winners are the nearest guesses until they are a tenth of the wallets that staked ${min} or more (every wallet counts if fewer than two did). Ties at the edge all win.`,
+  ],
   standing: (guesses: number, entered: string): string =>
     `${guesses} guess${guesses === 1 ? "" : "es"}, ${entered} entered so far`,
   /** [PROP, Sprint 53, red team L11] A closed pot's standing is in the past: "was entered", never "so far". */

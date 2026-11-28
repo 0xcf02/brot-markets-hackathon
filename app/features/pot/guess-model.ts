@@ -142,7 +142,9 @@ export function guessPageModel(a: {
     grid,
     gridLine: GUESS.grid(t(grid.min), t(grid.max), t(grid.step)),
     publicNote: GUESS.publicNote,
-    paysLine: GUESS.pays,
+    paysLine: GUESS.pays(
+      pot.guessCountMin > 0n ? `${moneyText(pot.guessCountMin, usdc)} ${usdc ? "USDC" : "SOL"}` : null,
+    ),
     standing: GUESS.standing(pot.entryCount, `${moneyText(pot.books.pool[0] ?? 0n, usdc)} ${usdc ? "USDC" : "SOL"}`),
     mine: own
       ? { guess: own.guess, text: t(own.guess), money: `${moneyText(own.amount, usdc)} ${usdc ? "USDC" : "SOL"}` }

@@ -45,7 +45,13 @@ function sponsorBack(read: Pot | undefined): string {
 }
 
 /** The words of a pot tally, snapshot or settlement, from the bytes; `usdc` when the screen read the pot as USDC. */
-export function settleText(type: B, a: Slots, extra: readonly Meta[], ctx: PotCtx): string {
+export function settleText(
+  type: B,
+  a: Slots,
+  extra: readonly Meta[],
+  ctx: PotCtx,
+  d: Record<string, any> = {},
+): string {
   const pot = a.pot.address;
   const read = ctx.pots?.get(pot);
   const usdc = read?.currency === Currency.Usdc;
@@ -59,7 +65,7 @@ export function settleText(type: B, a: Slots, extra: readonly Meta[], ctx: PotCt
       : holds;
   switch (type) {
     case B.PotGuessRecount:
-      return `Start the next radius pass of pot ${pot}, if its last pass of the typed guess failed: the program picks the radius (the middle of the distances still possible), clears the pass's sums, and every entry is then tallied again with no join account; nothing is paid, and a pot whose radius stays unconfirmed 30 days after its question became final settles every entry whole`;
+      return `Start the next radius pass of pot ${pot}, if its last pass of the typed guess failed: the program tries its own radius (the middle of the distances still possible) and, beside it, the radius this call claims${d.radius === undefined ? "" : ` (${d.radius}, a distance from the measured value in the question's own units)`} when that is one of the distances the question's grid has and lies strictly inside what is still possible; it clears the pass's sums, and every entry is then tallied again with no join account; nothing is paid, and a pot whose radius stays unconfirmed 30 days after its question became final settles every entry whole`;
     case B.PotTally:
       if (extra.length === 0)
         return `Count the entry ${a.potEntry.address} of pot ${pot} in the typed guess's next radius pass: its early money is added to the pass's sums at its distance from the measured value, with no join record read again; nothing is paid`;

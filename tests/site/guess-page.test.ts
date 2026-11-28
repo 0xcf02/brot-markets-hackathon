@@ -16,6 +16,7 @@ import * as R from "@brot/sdk/read";
 import { PotFormatViewSchema } from "@brot/sdk/schemas";
 
 import { GUESS } from "../../app/features/pot/guess-copy";
+import { moneyText } from "../../app/features/pot/model-parts";
 import { guessPageModel, parseGuess, type GuessGridView } from "../../app/features/pot/guess-model";
 import { guessBins } from "../../app/features/pot/guess-bins";
 import { potFormatsOn, potItemShown, potShapesOffered } from "../../app/features/pot/gate";
@@ -47,6 +48,7 @@ const guessPot = (fields: Partial<R.Pot> = {}): R.Pot => {
     ...pot,
     answerCount: 0,
     entryCount: 3,
+    guessCountMin: 10_000_000n,
     books: { ...pot.books, pool: [5n * UNIT, 0n, 0n, 0n, 0n, 0n, 0n, 0n] },
     ...fields,
   };
@@ -107,7 +109,9 @@ describe("a typed guess's page", () => {
     expect(mine.mine).toEqual({ guess: 123n * E8, text: "US$123", money: "2 SOL" });
     expect(GUESS.oneEach(mine.mine!.text, mine.mine!.money)[1]).toContain("2 SOL");
     // What the money does is said without a figure, and nothing is promised as a floor.
-    expect(page.paysLine.join(" ")).not.toMatch(/\d|floor|at least|guarantee|up to/i);
+    expect(page.paysLine.join(" ")).not.toMatch(/floor|at least|guarantee|up to/i);
+    // Its one figure is the stake that makes a wallet count (the pot's own minimum), never what a guess would pay.
+    expect(page.paysLine[1]).toContain(`staked ${moneyText(pot.guessCountMin, false)} SOL or more`);
     expect(questionOf(cake, [])).toBe(`Guess SOL's closing value on ${R.formatUtc(OPENS + 604_800n)}.`);
   });
 
@@ -189,7 +193,8 @@ describe("a typed guess's page", () => {
       GUESS.off("a", "b", "c"),
       GUESS.range("a", "b"),
       GUESS.format,
-      GUESS.pays,
+      GUESS.pays("0.1 SOL"),
+      GUESS.pays(null),
       GUESS.standing(1, "1 SOL"),
       GUESS.measured("US$1"),
       GUESS.counting(1, 2),
@@ -204,7 +209,8 @@ describe("a typed guess's page", () => {
     expect(words(sample).filter((w) => barred.test(w))).toEqual([]);
     for (const notice of [
       GUESS.publicNote,
-      GUESS.pays,
+      GUESS.pays("0.1 SOL"),
+      GUESS.pays(null),
       GUESS.format,
       GUESS.grid("a", "b", "c"),
       GUESS.counting(1, 2),
