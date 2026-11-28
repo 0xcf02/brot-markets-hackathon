@@ -86,6 +86,9 @@ export function radiusVerdict(sums: GuessSums, weightedTotal: bigint): RadiusVer
     sums.stakeInside > sums.stakeWithin
   )
     return refuse("MathOverflow");
+  // A pot with nothing to find (no weighted stake at all) is settled at once, inside the verdict as in the program's `something_to_find`
+  // (Sprint 53, red team L2): nobody has to call it apart.
+  if (weightedTotal === 0n) return "Confirmed";
   if (!reaches(sums.weightedWithin, weightedTotal)) return "TooSmall";
   return reaches(sums.weightedInside, weightedTotal) ? "TooLarge" : "Confirmed";
 }
