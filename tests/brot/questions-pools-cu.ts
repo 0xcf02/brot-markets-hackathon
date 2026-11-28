@@ -2,10 +2,10 @@
  * Purpose: section 13's budget for kinds 11 to 14 (QUESTION-FORMATS-SPEC: `resolve_campaign`, kinds 9 to 18, 60k CU): one
  *          opened campaign per kind and path (YES, NO after the deadline, a pool that is gone), the pool moved there, and the
  *          `resolve_campaign` to measure; and the OPENING of each kind by the house WITH the operators' 64-byte trailer (kind 14's
- *          with its `PoolConfig` as the tenth account), which the specification gives no line for [PROP: 40,000 CU: the least of 24
- *          is 14,000 to 18,000 and the greatest moves by 1,500 CU a bump try, up to 30,400 measured for kind 14 (8 tries)]. ./questions-pools-cu.test.ts holds the least and the greatest of 24 runs
- *          under each line and scripts/measure-cu.ts prints one run of each. Kind 12 is not listed in the program: no rows.
- * Version: 0.2.0 (Sprint 53's fix round: the openings, kind 14's deadline, no kind 12)
+ *          with its `PoolConfig` as the eleventh account, index 10), which the specification gives no line for [PROP: a floor of 15,155 to 20,806 CU plus
+ *          1,500 CU for each failed bump try of the caller's own PDAs]. ./questions-pools-cu.test.ts holds the least of 24 runs
+ *          under the opening's line (the greatest is printed, not asserted) and scripts/measure-cu.ts prints one run of each. Kind 12 is not listed in the program: no rows.
+ * Version: 0.2.1 (Sprint 53's fix round: the openings, kind 14's deadline, no kind 12; the opening's line on the floor)
  * Sprint:  53 (kinds 11 to 14)
  */
 import type { Instruction } from "@solana/kit";
@@ -21,8 +21,14 @@ import { fundedWallet, now } from "./setup";
 
 /** Section 13: `resolve_campaign` for kinds 9 to 18. */
 export const POOLS_RESOLVE_BUDGET = 60_000;
-/** The opening of kinds 11 to 14 with the trailer: no line in the specification, proposed here. */
-export const POOLS_OPEN_BUDGET = 40_000;
+/**
+ * The opening of kinds 11 to 14 with the trailer: no line in the specification, proposed here, held on the LEAST of the runs.
+ * The cost is a floor (SOL 15,155 to 15,401; USDC 17,844 to 20,806, the highest being kind 13's) plus 1,500 CU for each failed bump
+ * try of PDAs seeded by the caller's own id (the campaign, its vault, the question marker, in USDC the token vault); the greatest
+ * of a sample is not a worst (a searched id costs more), so only the least is asserted. 24,000 is the highest floor, one failed
+ * try (22,306) and 5% over: the least of 24 runs is the floor itself unless every run failed a try (about 1 in 5 for four PDAs).
+ */
+export const POOLS_OPEN_FLOOR_BUDGET = 24_000;
 const K = P.ReaderKind;
 const WINDOW = 3n * P.DAY;
 const GAP = 300n * P.SOL;
