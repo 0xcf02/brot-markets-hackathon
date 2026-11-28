@@ -8,6 +8,8 @@
 
 import {
   combineCodec,
+  getI128Decoder,
+  getI128Encoder,
   getStructDecoder,
   getStructEncoder,
   getU8Decoder,
@@ -61,19 +63,25 @@ export type PotGuessRecountInstruction<
     ]
   >;
 
-export type PotGuessRecountInstructionData = { discriminator: number };
+export type PotGuessRecountInstructionData = { discriminator: number; radius: bigint };
 
-export type PotGuessRecountInstructionDataArgs = {};
+export type PotGuessRecountInstructionDataArgs = { radius: number | bigint };
 
 export function getPotGuessRecountInstructionDataEncoder(): FixedSizeEncoder<PotGuessRecountInstructionDataArgs> {
-  return transformEncoder(getStructEncoder([["discriminator", getU8Encoder()]]), (value) => ({
-    ...value,
-    discriminator: POT_GUESS_RECOUNT_DISCRIMINATOR,
-  }));
+  return transformEncoder(
+    getStructEncoder([
+      ["discriminator", getU8Encoder()],
+      ["radius", getI128Encoder()],
+    ]),
+    (value) => ({ ...value, discriminator: POT_GUESS_RECOUNT_DISCRIMINATOR }),
+  );
 }
 
 export function getPotGuessRecountInstructionDataDecoder(): FixedSizeDecoder<PotGuessRecountInstructionData> {
-  return getStructDecoder([["discriminator", getU8Decoder()]]);
+  return getStructDecoder([
+    ["discriminator", getU8Decoder()],
+    ["radius", getI128Decoder()],
+  ]);
 }
 
 export function getPotGuessRecountInstructionDataCodec(): FixedSizeCodec<
@@ -97,6 +105,7 @@ export type PotGuessRecountInput<
   eventAuthority?: TAccountEventAuthority;
   /** This program */
   program?: TAccountProgram;
+  radius: PotGuessRecountInstructionDataArgs["radius"];
 };
 
 export function getPotGuessRecountInstruction<
@@ -130,6 +139,9 @@ export function getPotGuessRecountInstruction<
   };
   const accounts = originalAccounts as Record<keyof typeof originalAccounts, ResolvedInstructionAccount>;
 
+  // Original args.
+  const args = { ...input };
+
   // Resolve default values.
   if (!accounts.eventAuthority.value) {
     accounts.eventAuthority.value =
@@ -147,7 +159,7 @@ export function getPotGuessRecountInstruction<
       getAccountMeta("eventAuthority", accounts.eventAuthority),
       getAccountMeta("program", accounts.program),
     ],
-    data: getPotGuessRecountInstructionDataEncoder().encode({}),
+    data: getPotGuessRecountInstructionDataEncoder().encode(args as PotGuessRecountInstructionDataArgs),
     programAddress,
   } as PotGuessRecountInstruction<
     TProgramAddress,
