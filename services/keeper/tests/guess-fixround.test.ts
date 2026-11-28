@@ -37,33 +37,30 @@ describe("the claim's read is held to the pot's own counts", () => {
     },
   });
 
-  test("an answer that holds fewer joins or entries than the pot states is a failed read", async () => {
+  test("an answer that holds fewer entries than the pot states is a failed read", async () => {
     calls.length = 0;
-    await expect(readGuessEntries(rpcOf([[], []]) as never, POT as never, { joinCount: 3, entryCount: 2 })).rejects.toThrow(
-      /partial read: 0 of 3 joins and 0 of 2 entries/,
-    );
+    await expect(readGuessEntries(rpcOf([[]]) as never, POT as never, { entryCount: 2 })).rejects.toThrow(/partial read: 0 of 2 entries/);
     // an empty pot that states an empty pot reads fine
-    expect(await readGuessEntries(rpcOf([[], []]) as never, POT as never, { joinCount: 0, entryCount: 0 })).toEqual([]);
+    expect(await readGuessEntries(rpcOf([[]]) as never, POT as never, { entryCount: 0 })).toEqual([]);
   });
 
-  test("both reads go out at `confirmed`, like the pot's own (the node's default is finalized, a minute behind)", async () => {
+  test("the read goes out at `confirmed`, like the pot's own (the node's default is finalized, a minute behind), and it is ONE listing: no join is read", async () => {
     calls.length = 0;
-    await readGuessEntries(rpcOf([[], []]) as never, POT as never, { joinCount: 0, entryCount: 0 });
-    expect(calls.map((c) => c.commitment)).toEqual(["confirmed", "confirmed"]);
+    await readGuessEntries(rpcOf([[]]) as never, POT as never, { entryCount: 0 });
+    expect(calls.map((c) => c.commitment)).toEqual(["confirmed"]);
   });
 
-  test("a join that does not decode fails the read: it is never skipped", async () => {
+  test("an entry that does not decode is not listed, so the pot's own count catches it: a failed read, never skipped", async () => {
     const garbage = { pubkey: CAKE, account: { owner: POT, lamports: 1n, data: ["AAAA", "base64"] } };
-    await expect(readGuessEntries(rpcOf([[garbage], []]) as never, POT as never)).rejects.toThrow();
+    await expect(readGuessEntries(rpcOf([[garbage]]) as never, POT as never, { entryCount: 1 })).rejects.toThrow(/partial read: 0 of 1 entries/);
   });
 });
 
 describe("the claim cache", () => {
   const cake = (open = CakeState.Open) => ({ format: Format.Guess, state: open, records: [{ measure: 150n }], infoAt: 0n, content: { opensAt: 100n } }) as never;
   const facts = (guess: bigint): ClaimReader => async () => ({
-    opensAt: 100n,
-    entriesCloseAt: 1_100n,
-    entries: [{ guess, joins: [{ amount: 10n, joinedAt: 101n }] }],
+    countMin: 10n,
+    entries: [{ guess, amount: 10n }],
   });
 
   test("a claim is read once; the same pot at another opening is read again and never takes the first's radius", async () => {
@@ -112,7 +109,7 @@ describe("a measure at or below zero (lane qp's fix round: the program voids Sta
     let reads = 0;
     const read: ClaimReader = async () => {
       reads++;
-      return { opensAt: 100n, entriesCloseAt: 1_100n, entries: [{ guess: 10n, joins: [{ amount: 10n, joinedAt: 101n }] }] };
+      return { countMin: 10n, entries: [{ guess: 10n, amount: 10n }] };
     };
     const cake = (measure: bigint) => ({ format: Format.Guess, state: CakeState.Open, records: [{ measure }], infoAt: 0n, content: { opensAt: 100n } }) as never;
     for (const measure of [0n, -1n, -(10n ** 30n)])
@@ -157,7 +154,7 @@ describe("the claim 0 waits an hour, on a counter of its own", () => {
     const memory = createCakeMemory();
     noteUnread(memory, claimKey(POT, 100n), 0);
     expect(noteUnread(memory, claimKey(POT, 100n), 60_000)).toMatchObject({ count: 2, forMs: 60_000 });
-    const read: ClaimReader = async () => ({ opensAt: 100n, entriesCloseAt: 1_100n, entries: [] });
+    const read: ClaimReader = async () => ({ countMin: 10n, entries: [] });
     const cake = { format: Format.Guess, records: [{ measure: 1n }], infoAt: 0n } as never;
     await guessClaim(memory, {} as never, { address: POT as never, cake, opensAt: 100n }, read);
     expect(noteUnread(memory, claimKey(POT, 100n), 120_000)).toMatchObject({ count: 1, forMs: 0 });
@@ -200,9 +197,17 @@ describe("the guess alerts", () => {
       "extra_pass",
       "bound_reached",
     ]);
-    // question 79's grid (101 points, bound 7): pass 8 running is still allowed, pass 8 failed is the bound
-    expect(run(potOf({ pass: 8, state: GUESS_RUNNING }), FINAL + 10n).map((d) => d.stage)).toEqual(["extra_pass"]);
-    expect(run(potOf({ pass: 8, state: GUESS_FAILED }), FINAL + 10n).map((d) => d.stage)).toEqual(["extra_pass", "bound_reached"]);
+    // question 79's grid (101 points) with no measure to count its distances from: the points are the bound, 6 passes after the first (7 in all, the pair pass:
+    // it was ceil(log2 101) = 7 after the claimed one). Pass 7 running is still allowed, pass 7 failed is the bound.
+    expect(run(potOf({ pass: 7, state: GUESS_RUNNING }), FINAL + 10n).map((d) => d.stage)).toEqual(["extra_pass"]);
+    expect(run(potOf({ pass: 7, state: GUESS_FAILED }), FINAL + 10n).map((d) => d.stage)).toEqual(["extra_pass", "bound_reached"]);
+    // read on a grid point the 101 points are 51 distances: 5 after the first, 6 in all
+    const read = (pass: number, state: number) => {
+      const at = potOf({ pass, state });
+      (at.cake as unknown as { records: unknown[] }).records = [{ measure: 15_000n }];
+      return run(at, FINAL + 10n).map((d) => d.stage);
+    };
+    expect([read(6, GUESS_RUNNING), read(6, GUESS_FAILED)]).toEqual([["extra_pass"], ["extra_pass", "bound_reached"]]);
   });
 
   test("a recount that finishes inside one run is heard of: `extra_pass` for a confirmed pot at pass 2 or later", () => {

@@ -13,7 +13,16 @@
  * Sprint:  52 (lane qs); 53
  */
 import type { Address } from "@solana/kit";
-import { CakeState, Format, QUESTION_CONSTANTS, Status, VoidReason, type Cake } from "@brot/sdk/read";
+import {
+  CakeState,
+  Format,
+  guessCandidates,
+  guessPassBound,
+  QUESTION_CONSTANTS,
+  Status,
+  VoidReason,
+  type Cake,
+} from "@brot/sdk/read";
 
 import type { PotAt, PotEntryAt } from "./pot-chain";
 import type { PotStep } from "./pot-plan";
@@ -32,11 +41,19 @@ export function gridPoints(cake: Pick<Cake, "content">): bigint {
   return (max - min) / step + 1n;
 }
 
-/** The most passes after the claimed one: `ceil(log2(points))`, the program's bound (interface section 5). */
-export function passBound(points: bigint): number {
-  let bits = 0;
-  for (let p = 1n; p < points; p *= 2n) bits++;
-  return bits;
+/**
+ * The most passes after the first one (Sprint 53, the pair pass): the program's bound on the passes in all is `floor(log2(distinct distances)) + 1`
+ * whatever the claims (the SDK's `guessPassBound`, 21 on 2^20 points; every pass carries the median beside the claim), so `floor(log2 n)` follow the
+ * first. The distances are those of the grid's points from the measured value (the Cake's first record); a Cake with no usable measure, or a
+ * grid that is not one, falls back to the grid's points, an upper bound of the distances.
+ */
+export function passBound(cake: Pick<Cake, "content" | "records">): number {
+  const [min, max, step] = [cake.content.targets[0], cake.content.targets[1], cake.content.targets[2]];
+  const measured = cake.records?.[0]?.measure ?? 0n; // a Cake read has its records; a fake may not
+  if (min !== undefined && max !== undefined && step !== undefined && step > 0n && max > min && measured > 0n)
+    return guessPassBound(guessCandidates({ min, max, step }, measured)) - 1;
+  const points = gridPoints(cake);
+  return points <= 1n ? 0 : points.toString(2).length - 1; // floor(log2 points)
 }
 
 /** A pot of the typed guess whose Cake is decided with a winner side (not a void): the passes apply. */

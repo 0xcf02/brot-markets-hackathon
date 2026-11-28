@@ -1,6 +1,7 @@
 /**
  * Purpose: Sprint 53's keeper fixes of the guess pot, on LiteSVM with the binary (red team M1, M4 and I4 of Sprint 52's delta round): a pot that another
- *          wallet resolved with a wrong radius and that was confirmed at a LATER pass, five guesses, the right radius US$5 (150 and 155 win);
+ *          wallet resolved with a wrong radius and that was confirmed at a LATER pass, five guesses, the right radius US$5 (150, a stake under the counting
+ *          minimum, and 155 win: rule CN);
  *          (M1) with the day's bound spent when the pot confirms, the keeper STILL sends `pot_finalize` before the backstop and pays the two
  *          right guesses (the bound held it, and on the backstop's day the next day's finalize was the refund), and the confirmed pot's
  *          backstop marks are said; (I4) the keeper's own right claim ends in ONE transaction that holds the last count and `pot_finalize` (the
@@ -31,7 +32,10 @@ import { getFrom, indexedOn } from "./kit/served";
 
 const FORMATS = 0b1_0000_1111;
 const DAY = 86_400n;
-const GUESSES: [bigint, bigint][] = [[140n * E8, 1n], [150n * E8, 1n], [155n * E8, 1n], [190n * E8, 5n], [100n * E8, 5n]];
+// Rule CN (Sprint 53): the band is a tenth of the COUNTING wallets. The guess ON the value stakes the pot's minimum entry (DUST = 0n here), under the
+// counting minimum (ten times it), so it does not count: the nearest counting wallet is at 5, the radius 5, and the dust inside it wins and is ranked.
+const DUST = 0n;
+const GUESSES: [bigint, bigint][] = [[140n * E8, 1n], [150n * E8, DUST], [155n * E8, 1n], [190n * E8, 5n], [100n * E8, 5n]];
 const guessAsk = (w: Parameters<typeof ask>[0]) =>
   ask(w, { usdc: false, feeds: ["SOL"], format: PotFormat.Guess, answerCount: 0, values: [100n * E8, 200n * E8, E8] });
 
@@ -48,7 +52,8 @@ async function opened() {
   const each = await Promise.all(people.map((p) => own(w, p.address)));
   const at = await openPot(w, guessAsk(w), "paid", { extra: [P.SOL_USD_ACCOUNT] });
   expectOk(at.sent);
-  for (const [i, [guess, n]] of GUESSES.entries()) expectOk(await joinPot(w, people[i]!, at, 0, n * P.SOL, { guess }));
+  const dust = readPot(w, at.pot).min_entry_lamports as bigint;
+  for (const [i, [guess, n]] of GUESSES.entries()) expectOk(await joinPot(w, people[i]!, at, 0, n === DUST ? dust : n * P.SOL, { guess }));
   const accounts = [at.pot, at.vault, at.cake, at.question];
   setTime(w.client, BigInt(readPot(w, at.pot).deadline_at) + 30n);
   return { w, k, at, people, wallets, before, each, accounts };

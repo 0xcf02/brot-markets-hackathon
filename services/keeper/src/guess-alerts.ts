@@ -41,7 +41,7 @@ export function sayExtraPass(deps: Deps, at: PotAt, pass: number, now: bigint) {
     const [points, p] = [gridPoints(at.cake!), at.pot];
     const key = `${at.address}:extra:${now / DAY_SECS}`;
     if (!deps.memory.firstAlert(`guess_pass:${key}`)) return;
-    const detail = { pot: at.address, pass, state: p.guessState, bound: passBound(points), points: Number(points) };
+    const detail = { pot: at.address, pass, state: p.guessState, bound: passBound(at.cake!), points: Number(points) };
     deps.alerter?.alert("guess_pass", key, { ...detail, stage: "extra_pass", runbook: "guess-pass" });
   } catch {
     // an alert never stops a cycle
@@ -70,7 +70,7 @@ export function watchGuess(deps: Deps, view: Pick<ChainView, "pots" | "chain">) 
         if (deps.memory.firstAlert(`${kind}:${key}`)) deps.alerter?.alert(kind, key, detail);
       };
       const [p, points] = [at.pot, gridPoints(at.cake)];
-      const bound = passBound(points);
+      const bound = passBound(at.cake);
       const base = { pot: at.address, pass: p.guess.pass, state: p.guessState, bound, points: Number(points) };
       // One a pot a day, with the pass it had then: a pass that confirms inside one run is heard of too (confirmed or not).
       if (p.guess.pass >= 2) sayExtraPass(deps, at, p.guess.pass, now);

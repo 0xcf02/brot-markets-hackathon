@@ -20,7 +20,7 @@
 import type { Address } from "@solana/kit";
 import type { ChainTime } from "@brot/sdk/read";
 
-import { gridPoints, guessDone, guessLimitAt, isPassStage, passBound } from "./guess-plan";
+import { guessDone, guessLimitAt, isPassStage, passBound } from "./guess-plan";
 import type { PotAt } from "./pot-chain";
 import { finalMoment } from "./pot-plan";
 
@@ -97,7 +97,7 @@ export const noteSends = (holder: object, pot: string, now: bigint, n: number) =
  * `batch` tallies a transaction, plus one recount a pass), what that is in days at the bound, and the days before the backstop.
  */
 export function boundFigures(at: PotAt, now: bigint, batch: number, final: bigint | null, perDay = PASS_SENDS_PER_DAY) {
-  const left = Math.max(0, passBound(gridPoints(at.cake!)) - (at.pot.guess.pass - 1)) + 1; // the running pass and the ones after it
+  const left = Math.max(0, passBound(at.cake!) - (at.pot.guess.pass - 1)) + 1; // the running pass and the ones after it
   const worst = left * (Math.ceil(at.pot.entryCount / Math.max(1, batch)) + 1);
   const days = Math.ceil(worst / perDay);
   const daysLeft = Number(((final === null ? now : guessLimitAt(final)) - now) / DAY); // the backstop: 30 days after the question became final

@@ -33,6 +33,7 @@ function potOf(o: { state?: number; pass?: number; joinsTallied?: number; entrie
     cake: {
       format: o.format ?? Format.Guess,
       state: CakeState.Resolved,
+      records: [{ measure: 15_000n }], // on a grid point: 51 distinct distances, 6 passes in all
       content: { targets: [10_000n, 20_000n, 100n] },
     },
     pot: {
@@ -116,12 +117,18 @@ describe("the plan of a typed guess's pot", () => {
 });
 
 describe("a typed guess's grid and alerts", () => {
-  test("the points and the program's bound of passes: ceil(log2(points))", () => {
+  test("the points and the program's bound of passes: floor(log2(distinct distances)) after the first (the pair pass)", () => {
     expect(gridPoints(potOf().cake!)).toBe(101n);
     expect(gridPoints({ content: { targets: [5n, 5n, 1n] } } as never)).toBe(0n);
-    expect(
-      [2n, 3n, 4n, 5n, 101n, 1_048_576n, 1_048_577n].map((p) => passBound(p)),
-    ).toEqual([1, 2, 2, 3, 7, 20, 21]);
+    const bound = (min: bigint, max: bigint, measured: bigint | null) =>
+      passBound({ content: { targets: [min, max, 1n] }, records: measured === null ? [] : [{ measure: measured }] } as never);
+    // the grid 0..100 read at 50: 51 distances (0 to 50), floor(log2 51) = 5 after the first, 6 in all (it was ceil(log2 101) = 7 after the claimed one)
+    expect(bound(0n, 100n, 50n)).toBe(5);
+    expect(passBound(potOf().cake!)).toBe(5);
+    // read at one end the distances are the points (101), floor(log2 101) = 6; far below the grid too
+    expect([bound(1n, 101n, 1n), bound(1n, 101n, 1_000n)]).toEqual([6, 6]);
+    // no measure to count the distances from: the points are the upper bound (2^20 points: 20 after the first, 21 in all)
+    expect([bound(0n, 3n, null), bound(0n, 1_048_575n, null), bound(0n, 1_048_576n, null)]).toEqual([2, 20, 20]);
   });
 
   const said = (at: PotAt, now: bigint, seen = createCakeMemory()) => {
@@ -136,9 +143,13 @@ describe("a typed guess's grid and alerts", () => {
     expect(said(potOf({ pass: 1 }), FINAL + 10n).out).toEqual([]);
     const second = said(potOf({ pass: 2, state: 1 }), FINAL + 10n);
     expect(second.out).toEqual([`guess_pass:${POT}:extra:${(FINAL + 10n) / 86_400n}`]);
-    expect(second.details[0]).toMatchObject({ stage: "extra_pass", pass: 2, bound: 7, points: 101, runbook: "guess-pass" });
+    expect(second.details[0]).toMatchObject({ stage: "extra_pass", pass: 2, bound: 5, points: 101, runbook: "guess-pass" });
     const spent = said(potOf({ pass: 8, state: 2 }), FINAL + 10n).out;
     expect(spent).toContain(`guess_pass:${POT}:bound`);
+    // the bound is 6 passes in all here: the sixth failed is the last the program allows, the sixth still running is no alarm
+    expect(said(potOf({ pass: 6, state: 2 }), FINAL + 10n).out).toContain(`guess_pass:${POT}:bound`);
+    expect(said(potOf({ pass: 6, state: 1 }), FINAL + 10n).out).not.toContain(`guess_pass:${POT}:bound`);
+    expect(said(potOf({ pass: 5, state: 2 }), FINAL + 10n).out).not.toContain(`guess_pass:${POT}:bound`);
     // each key said once
     const memory = createCakeMemory();
     said(potOf({ pass: 2 }), FINAL + 10n, memory);

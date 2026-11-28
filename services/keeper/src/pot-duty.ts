@@ -85,7 +85,7 @@ export async function potDuties(deps: PotDutyDeps, landing: LandingContext, view
       state.waits.delete(at.address);
     }
     try {
-      const run = { deps, landing, chain: view.chain, report, state, nowMs: started, inBudget };
+      const run = { deps, landing, chain: view.chain, report, state, nowMs: started, inBudget, minSlot: view.contextSlot ?? null };
       const pass = await potPass(run, at);
       deps.memory.done(key);
       if (pass.attempted > 0) [busy, report.pots] = [busy + 1, report.pots + 1];

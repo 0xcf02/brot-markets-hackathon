@@ -15,7 +15,7 @@ import { createCakeMemory } from "../src/cake-memory";
 import { noKeyMarks } from "../src/cake-nokey";
 import { paceOf, waitMs } from "../src/pace";
 import { atBound, bounded, noteSends, nextDay, PASS_SENDS_PER_DAY, perDayFromEnv, perDayOf, sendsLeft, setPerDay } from "../src/guess-budget";
-import { GUESS_CONFIRMED, GUESS_RUNNING, rideFinalize } from "../src/guess-plan";
+import { GUESS_CONFIRMED, GUESS_RUNNING, passBound, rideFinalize } from "../src/guess-plan";
 import { claimKey, claimsHeld, guessClaim, pruneClaims, readGuessEntries, type ClaimReader } from "../src/guess-radius";
 import type { PotAt } from "../src/pot-chain";
 import { OPEN_REREAD_MS, potsReadDue, potTurn, QUIET_REREAD_MS } from "../src/pot-pace";
@@ -184,9 +184,12 @@ describe("M1 and M2: the bound is for counts, and a setting", () => {
 
   test("the thresholds of the runbook: the most entries a grid finishes inside the 30 days at 200 a day", () => {
     const most = (passes: number, perDay: number, batch: number) => (Math.floor((30 * perDay) / passes) - 1) * batch;
-    expect([most(20, 200, 10), most(7, 200, 10), most(20, 200, 6), most(14, 200, 10)]).toEqual([2_990, 8_560, 1_794, 4_270]);
+    // Sprint 53, the pair pass: the later passes are floor(log2(distinct distances)) at worst (20 on 2^20 points, 13 on 10,001, 6 on 101), the SDK's bound.
+    const grid = (points: bigint) => ({ content: { targets: [10n, 9n + points, 1n] }, records: [{ measure: 1n }] }) as never; // read below the grid: every point is its own distance
+    expect([1_048_576n, 10_001n, 101n].map((p) => passBound(grid(p)))).toEqual([20, 13, 6]);
+    expect([most(20, 200, 10), most(6, 200, 10), most(20, 200, 6), most(13, 200, 10)]).toEqual([2_990, 9_990, 1_794, 4_600]);
     const runbook = readFileSync(new URL("../../../deploy/vps/runbooks/guess-pass.md", import.meta.url), "utf8");
-    for (const n of ["2,990", "8,560", "1,794", "4,270", "14,990", "42,840"]) expect(runbook).toContain(n);
+    for (const n of ["2,990", "9,990", "1,794", "4,600", "14,990", "49,990", "59,990"]) expect(runbook).toContain(n);
   });
 
   test("L5: the bound counts the transactions that landed: each signature once, a chunk of two is two", () => {
@@ -213,7 +216,7 @@ describe("L1, L2, L3 and L4", () => {
   const cake = { format: Format.Guess, records: [{ measure: 1n }], infoAt: 0n, content: { opensAt: 100n } } as never;
   test("L1: a cycle whose pots' read failed forgets no claim; an empty list of pots forgets them", async () => {
     const memory = createCakeMemory();
-    const read: ClaimReader = async () => ({ opensAt: 100n, entriesCloseAt: 1_100n, entries: [] });
+    const read: ClaimReader = async () => ({ countMin: 10n, entries: [] });
     await guessClaim(memory, {} as never, { address: POT as never, cake, opensAt: 100n }, read);
     expect(claimsHeld(memory)).toEqual([claimKey(POT, 100n)]);
     pruneClaims(memory, undefined);
@@ -226,13 +229,13 @@ describe("L1, L2, L3 and L4", () => {
   test("L2: the claim's reads carry the cycle's slot as `minContextSlot`", async () => {
     const options: Record<string, unknown>[] = [];
     const rpc = { getProgramAccounts: (_p: unknown, o: Record<string, unknown>) => (options.push(o), { send: async () => [] }) };
-    await readGuessEntries(rpc as never, POT as never, { joinCount: 0, entryCount: 0 }, 77n);
-    expect(options.map((o) => o.minContextSlot)).toEqual([77n, 77n]);
+    await readGuessEntries(rpc as never, POT as never, { entryCount: 0 }, 77n);
+    expect(options.map((o) => o.minContextSlot)).toEqual([77n]); // the one listing of the entries
     options.length = 0;
-    await readGuessEntries(rpc as never, POT as never, { joinCount: 0, entryCount: 0 });
-    expect(options.map((o) => "minContextSlot" in o)).toEqual([false, false]); // no slot given: none asked (a test's, a first run's)
+    await readGuessEntries(rpc as never, POT as never, { entryCount: 0 });
+    expect(options.map((o) => "minContextSlot" in o)).toEqual([false]); // no slot given: none asked (a test's, a first run's)
     let seen: bigint | null | undefined;
-    const reader: ClaimReader = async (_rpc, _pot, slot) => ((seen = slot), { opensAt: 100n, entriesCloseAt: 1_100n, entries: [] });
+    const reader: ClaimReader = async (_rpc, _pot, slot) => ((seen = slot), { countMin: 10n, entries: [] });
     await guessClaim(createCakeMemory(), {} as never, { address: POT as never, cake, opensAt: 100n, minSlot: 88n }, reader);
     expect(seen).toBe(88n);
   });

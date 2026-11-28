@@ -34,7 +34,7 @@ import type { PotAt, PotEntryAt } from "./pot-chain";
 export type PotStep =
   | { kind: "tally"; pot: Address; baker: Address; answer: number; from: number; to: number; recount?: boolean }
   | { kind: "finalize"; pot: Address; ride?: boolean }
-  | { kind: "guessRecount"; pot: Address }
+  | { kind: "guessRecount"; pot: Address; radius?: bigint }
   | { kind: "settleEntry"; pot: Address; baker: Address; answer: number }
   | { kind: "collectFee"; pot: Address }
   | { kind: "creatorShare"; pot: Address; creator: Address }

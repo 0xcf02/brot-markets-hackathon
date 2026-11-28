@@ -442,3 +442,16 @@ QUESTION-FORMATS-SPEC 1.0.5 sections 3.4 and 6.8 to 6.11. Nothing here acts on a
   the key in that file, installing this unit switches ON what the deployed keeper did not do before: kind 19's price records and the races' scan.**
   A new key: restart the pusher AND the keeper. The launcher cuts the key in a bare file, a `Bearer` line and Pyth's curl example.
 - **The BD statement and the rebate** do not count pots (the founders have not ruled): the pots' volume is a separate informational list that feeds no band.
+
+## Sprint 53, part B1: rule CN and the pair pass (lane qs)
+
+- **The claim is the SDK's one function** (`guess-radius.ts`): `rightGuessRadius(entries {guess, amount}, measured, countMin)` with each wallet's `PotEntry.amount`
+  (its joins' amounts are read only to check it) and the pot's `guessCountMin`; which wallets count, and the floor of two, are the function's. No copy of the rule is
+  in `services/`.
+- **Every `pot_guess_recount` carries the claim** (`guess-recount-claim.ts`, called by `pot-round.ts`): the claim is read once for the pot and kept while its passes
+  run or have failed (a pot another wallet resolved with a wrong radius has none from the resolution); a failed read keeps the recount out of the round, says
+  `claim_unread` after three (key `<Cake>:claim_unread:recount`) and after an hour sends the claim 0 (`claim_zero`). The builder is never asked for a recount without
+  its radius.
+- **The bound on the passes** is the program's: `floor(log2(distinct distances)) + 1` in all (`passBound`, from the SDK's `guessPassBound`; 21 on 2^20 points, 6 on
+  question 79's grid read on a grid point), whatever the claims. With the keeper's claim in every recount a hostile first claim costs ONE more pass.
+- **The indexer** names the confirmed radius from the last count's second radius when its counts are the ones that confirm (`indexer/src/guess-confirmed.ts`).

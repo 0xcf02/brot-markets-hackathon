@@ -22,6 +22,7 @@ import { landItems, reservedOnly, type ItemResult, type LandingContext } from ".
 import { sayDailyBound, sayExtraPass } from "./guess-alerts";
 import { afterLanded, isPassStage, rideFinalize } from "./guess-plan";
 import { bounded, noteSends, sendsLeft } from "./guess-budget";
+import { withRecountClaims } from "./guess-recount-claim";
 import { listPotEntries, type PotAt, type PotEntryAt } from "./pot-chain";
 import type { PotDutyDeps, PotReport } from "./pot-duty";
 import { releaseHolds } from "./pot-held";
@@ -44,6 +45,8 @@ export type PotRun = {
   state: PotState;
   nowMs: number;
   inBudget: () => boolean;
+  /** The cycle's context slot: the claim's reads are never an older node's (guess-recount-claim.ts). */
+  minSlot?: bigint | null;
 };
 
 /** `at` as the chain holds it now; null once its account is closed. */
@@ -130,6 +133,7 @@ export async function potPass(run: PotRun, first: PotAt): Promise<PotPass> {
       if (passes) cached = entries;
     }
     let steps = planPot(current, entries, chain).filter(mayTry(run, held));
+    steps = await withRecountClaims(deps, landing, current, steps, run.nowMs, run.minSlot ?? null); // every recount carries the claim (Sprint 53)
     if (current.pot.currency === Currency.Usdc && steps.length > 0) {
       const split = await releaseHolds({ landing, usdc }, current.pot.mint, steps, checked);
       for (const key of split.still) {
