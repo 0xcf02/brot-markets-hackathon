@@ -18,18 +18,10 @@ import { readCampaign } from "./flows";
 import * as P from "./program";
 import { clockAt } from "./questions-clock-kit";
 import { bake } from "./questions-clock-settle";
-import {
-  METRIC,
-  openedPool,
-  openPool,
-  poolsWorld,
-  REAL,
-  setPools,
-  type PoolsWorld,
-} from "./questions-pools-kit";
+import { METRIC, openedPool, openPool, poolsWorld, REAL, setPools, type PoolsWorld } from "./questions-pools-kit";
 import { settleHouse } from "./questions-pools-settle";
 import { setFixture } from "./readers";
-import { expectOk, fundedWallet, now, send } from "./setup";
+import { expectError, expectOk, fundedWallet, now, send } from "./setup";
 
 const WEEK = 7n * P.DAY;
 const { Yes, No, Void } = P.Outcome;

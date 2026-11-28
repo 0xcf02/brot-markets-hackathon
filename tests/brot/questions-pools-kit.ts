@@ -143,7 +143,7 @@ export type Ask = {
   config?: Address | false;
 };
 
-const concat = (...parts: Uint8Array[]) => Uint8Array.from(parts.flatMap((p) => [...p]));
+const concat = (...parts: ArrayLike<number>[]) => Uint8Array.from(parts.flatMap((p) => Array.from(p)));
 
 /** An opening of `a`: the SDK's builder, then what it does not know: kind 14's config at the tenth slot and the operators'
  * trailer. */
