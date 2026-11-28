@@ -164,7 +164,19 @@ export const POT: Layout = [
   ["guess_radius", "i128"],
   ["guess_state", "u8"],
   ["guess_weighted_inside", "u64"],
-  ["_reserved", { bytes: 110 }],
+  // Sprint 53, F7: the count band (rule CN) and the pair pass's second radius with its sums.
+  ["guess_count_min", "u64"],
+  ["guess_count_total", "u32"],
+  ["guess_count_within", "u32"],
+  ["guess_count_inside", "u32"],
+  ["guess_flags", "u8"],
+  ["guess_radius_b", "i128"],
+  ...["stake_within", "turbo_within", "weighted_within", "weighted_turbo_within"].map(
+    (n) => [`guess_b_${n}`, "u64"] as const,
+  ),
+  ["guess_b_count_within", "u32"],
+  ["guess_b_count_inside", "u32"],
+  ["_reserved", { bytes: 33 }],
 ];
 
 export const POT_ENTRY: Layout = [

@@ -27,7 +27,7 @@ describe("the typed guess's builders", () => {
     const who = await generateKeyPairSigner();
     const at = await potSlots(who.address);
     const sdk = await T.buildPotGuessRecount({ pot: at.pot });
-    expect(shape(sdk)).toEqual(shape(await stubIx(stub("PotGuessRecount"), who, {}, at)));
+    expect(shape(sdk)).toEqual(shape(await stubIx(stub("PotGuessRecount"), who, { radius: 0n }, at)));
     expect(R.NOT_BUILT).not.toContain("PotGuessRecount");
   });
 

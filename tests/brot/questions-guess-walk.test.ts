@@ -11,8 +11,13 @@
  *          the walk counts what it drew and what the program took, by instruction, and asserts it drew every one (a measure, a stamp, a touch,
  *          a Clock crossing, a liveness record and an unknown kind of `cake_record` included; a contest and the admin's confirmation, and, in
  *          one seed of five, the team's void and the admin's). Needs the SBF build.
- * Version: 0.2.0 (Sprint 52 fix round: every instruction drawn and counted)
- * Sprint:  52 (the typed guess)
+ *          Sprint 53: one join in three carries Turbo (delta red team L5, D1 and D6 of its proofs), the recount carries a random claim (the
+ *          pair pass), and the sort is rule CN's. THE TEAM'S VOID (delta red team L3): a decided guess pot's team void is refused
+ *          `TeamVoidNotAutomatic` in every order, so the walk's `pot_void` is drawn and never taken, and only the admin's void ends a decided pot as a refund
+ *          here (`pot_decide_void`, taken); a void the program decides by itself (a measure at or below zero, StaleFeed) is in
+ *          questions-guess-fixround.test.ts, not in this walk, whose measure is always a price above zero.
+ * Version: 0.3.0 (Sprint 53: Turbo, the claim, rule CN; 0.2.0, Sprint 52 fix round: every instruction drawn and counted)
+ * Sprint:  52 (the typed guess); 53
  */
 import { afterAll, describe, expect, test } from "bun:test";
 
@@ -33,6 +38,7 @@ import {
   weightOf,
 } from "./questions-guess-kit";
 import {
+  joinPot,
   potCancelIx,
   potConfirmIx,
   potContestIx,
@@ -67,6 +73,9 @@ const rng = (seed: number) => {
   };
 };
 
+/** Turbo joins the program took, in SOL and in USDC pots. */
+const turbos = [0, 0];
+
 /** What the walks drew and what the program took, by instruction: `[drawn, taken]`. */
 const drawn: Record<string, [number, number]> = {};
 
@@ -89,8 +98,13 @@ async function walk(seed: number, usdc: boolean) {
     setTime(w.client, t);
     const i = r(n);
     const amount = BigInt(1 + r(5)) * unit;
-    if ((await place(w, bakers[i]!, at, guess[i]!, amount)).ok)
+    // Sprint 53 (delta red team L5): one join in three carries Turbo, half its amount, in SOL and in USDC.
+    const turbo = r(3) === 0 ? amount / 2n : 0n;
+    const joined = await joinPot(w, bakers[i]!, at, 0, amount, { guess: guess[i]!, turbo });
+    if (joined.ok) {
       rows[i]!.weighted += weighted(amount, weightOf(opens, close, t));
+      if (turbo > 0n) turbos[usdc ? 1 : 0]!++;
+    }
   }
   const live = bakers.map((_, i) => i).filter((i) => rows[i]!.weighted > 0n);
   const crowd = live.map((i) => rows[i]!);
@@ -125,6 +139,9 @@ async function walk(seed: number, usdc: boolean) {
     if (sent.ok && !gone(w, at.pot) && !booksEqualVaultAfter(w, at)) throw new Error("the books differ from the vault");
     return sent;
   };
+  // The terminal seeds open the contest at once, so that the admin's void has a contest to decide (Sprint 53: the walk's random stream
+  // moved and no seed reached one by chance any more).
+  if (terminal) await send(w, [await potContestIx(w.team, at.pot, 1)]);
   for (let step = 0; step < 600 && !gone(w, at.pot); step++) {
     const pot = readPot(w, at.pot);
     // The step that is due, one time in three; otherwise any instruction that can touch the pot or its Cake.
@@ -138,7 +155,11 @@ async function walk(seed: number, usdc: boolean) {
     const ops: [string, () => Promise<unknown>][] = [
       ["pot_tally", async () => sendKeep(await potTallyIx(at, e.entry, e.baker, from, 1 + r(Math.max(rest, 1))))],
       ["pot_tally_recount", async () => sendKeep(await countAgainIx(at, e.entry, e.baker))],
-      ["pot_guess_recount", async () => sendKeep(recountIx(at))],
+      // A random claim, the right one among them; the pair pass tries it beside its own median.
+      [
+        "pot_guess_recount",
+        async () => sendKeep(recountIx(at, [right ?? 0n, 0n, E8 / 2n, BigInt(r(100)) * E8 + E8 / 2n][r(4)]!)),
+      ],
       ["pot_finalize", async () => sendKeep(await potFinalizeIx(at))],
       ["pot_settle_entry", async () => sendKeep(await settleEntryIx(w, at, e.baker, 0))],
       ["pot_collect_fee", async () => sendKeep(await collectFeeIx(w, at))],
@@ -155,26 +176,44 @@ async function walk(seed: number, usdc: boolean) {
       ["pot_cancel", async () => sendKeep(await potCancelIx(w.creator, at.pot))],
       // One seed in five also lets the team and the admin void the pot (a void has no radius: the result is a refund to the unit).
       ...(terminal
-        ? ([
-            ["pot_void", async () => sendKeep(await potVoidIx(w.team, at.pot, P.VoidReason.MissedWindow))],
+        ? (
             [
-              "pot_decide_void",
-              async () =>
-                sendKeep(await potDecideIx(w.admin, at.pot, P.ContestDecision.Void, P.VoidReason.MissedWindow)),
-            ],
-          ] as [string, () => Promise<unknown>][])
+              ["pot_void", async () => sendKeep(await potVoidIx(w.team, at.pot, P.VoidReason.MissedWindow))],
+              [
+                "pot_decide_void",
+                async () =>
+                  sendKeep(await potDecideIx(w.admin, at.pot, P.ContestDecision.Void, P.VoidReason.MissedWindow)),
+              ],
+            ] as [string, () => Promise<unknown>][]
+          )
+            // Drawn three times as often: the walk's random stream moved in Sprint 53 and no seed took the admin's void any more.
+            .flatMap((op) => [op, op, op])
         : []),
     ];
     if (due) {
       // The next step that is due, in order.
       if (pot.status === P.Status.InReview && pot.final_at === 0n) await sendKeep(await potConfirmIx(w.team, at.pot));
-      else if (pot.status === P.Status.Contested && pot.final_at === 0n) {
+      else if (
+        pot.status === P.Status.Contested &&
+        pot.final_at === 0n &&
+        // A contest whose stage 2 ran out lapsed: the question is final by the clock, and the pot goes on to its tally (Sprint 53: the
+        // walk's own gap, found when its random stream moved; the admin's decision after the deadline is `ContestDeadlinePassed`).
+        !(pot.contest_state === 2 && w.client.svm.getClock().unixTimestamp >= (pot.contest_stage_ends_at as bigint))
+      ) {
         // A contest runs its course: stage 1's wait, an empty page that sends it to stage 2, the admin's confirmation.
         const ends = pot.contest_stage_ends_at as bigint;
         if (w.client.svm.getClock().unixTimestamp < ends) setTime(w.client, ends);
         if (pot.contest_state === 1) await sendKeep(await potRereadIx(at));
-        else await sendKeep(await potDecideIx(w.admin, at.pot, P.ContestDecision.Confirm));
-      } else if (pot.guess_state === 2) await sendKeep(recountIx(at));
+        else if (terminal) {
+          // Sprint 53: in the terminal seeds the admin's decision is a void, so the walk takes it in every one of them.
+          const sent = await sendKeep(
+            await potDecideIx(w.admin, at.pot, P.ContestDecision.Void, P.VoidReason.MissedWindow),
+          );
+          const seen = (drawn.pot_decide_void ??= [0, 0]);
+          seen[0]++;
+          if (sent.ok) seen[1]++;
+        } else await sendKeep(await potDecideIx(w.admin, at.pot, P.ContestDecision.Confirm));
+      } else if (pot.guess_state === 2) await sendKeep(recountIx(at, right ?? 0n));
       else if (pot.status === P.Status.InReview || pot.status === P.Status.Contested) {
         const open = entries.find(
           (x) => !gone(w, x.entry) && readPotEntry(w, x.entry).joins_tallied !== readPotEntry(w, x.entry).join_count,
@@ -262,5 +301,9 @@ describe("guess walk", () => {
       expect(drawn[name]?.[0] ?? 0).toBeGreaterThan(0);
     for (const name of ["pot_tally", "pot_guess_recount", "pot_finalize", "pot_settle_entry", "pot_decide_void"])
       expect(drawn[name]?.[1] ?? 0).toBeGreaterThan(0);
+    // Turbo went through a guess pot in both currencies (Sprint 53, delta red team L5).
+    console.log(`guess walk Turbo joins taken: SOL ${turbos[0]}, USDC ${turbos[1]}`);
+    expect(turbos[0]).toBeGreaterThan(0);
+    expect(turbos[1]).toBeGreaterThan(0);
   });
 });
