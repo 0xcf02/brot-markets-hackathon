@@ -68,6 +68,13 @@ export const QUESTION_CONSTANTS = {
   EQUITY_WINDOW_END_SECS: 72_000,
   GOLD_WINDOW_START_SECS: 0,
   GOLD_WINDOW_END_SECS: 72_000,
+  // Sprint 53: kinds 11 to 14 (the minimum distances, the time-launch bound, the kinds whose house campaigns are demonstrations).
+  MIN_DISTANCE_BPS_DAMM_FEES: 100,
+  MIN_DISTANCE_BPS_AMM_LOCK: 100,
+  MIN_DISTANCE_BPS_CLMM_FEES: 100,
+  DBC_MIN_UNIX_START: 1_600_000_000,
+  HOUSE_DEMO_FIRST_KIND: 9,
+  HOUSE_DEMO_LAST_KIND: 18,
 } as const;
 
 const C = QUESTION_CONSTANTS;

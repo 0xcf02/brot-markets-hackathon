@@ -97,6 +97,11 @@ const DEVNET: ClusterList = {
     // Sprint 46: the Clock and the stake share (readers/expansion.rs).
     K.ClockAtLeast,
     K.StakeShareAtLeast,
+    // Sprint 53: the pool and curve counters (readers/expansion.rs).
+    K.DammV2FeesAtLeast,
+    K.AmmLockedLpAtLeast,
+    K.ClmmFeesAtLeast,
+    K.DbcGraduatedWithin,
     // Sprint 47: the Cake's two answers (readers/expansion.rs).
     K.CakeAnswer,
   ],

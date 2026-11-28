@@ -35,6 +35,11 @@ export function storedFormats(config: Pick<GlobalConfig, "reserved">): FormatsSe
 export const EXPANSION_READERS: Readonly<Partial<Record<ReaderKind, SubjectSource>>> = {
   [ReaderKind.ClockAtLeast]: SubjectSource.Clock,
   [ReaderKind.StakeShareAtLeast]: SubjectSource.VoteStake,
+  // Sprint 53: the pool and curve counters, each on its own source.
+  [ReaderKind.DammV2FeesAtLeast]: SubjectSource.DammV2Fees,
+  [ReaderKind.AmmLockedLpAtLeast]: SubjectSource.AmmLockedLp,
+  [ReaderKind.ClmmFeesAtLeast]: SubjectSource.ClmmFees,
+  [ReaderKind.DbcGraduatedWithin]: SubjectSource.DbcGraduation,
 };
 
 /** `has_reader`. */
@@ -50,6 +55,10 @@ export function requireFormatsForOpening(kind: number, config: Pick<GlobalConfig
   if (!expansionHasReader(kind)) return;
   const section = storedFormats(config);
   if (section === null) return refuse("FormatsSectionUnset");
+  // Sprint 53 (`readers/subject_floor.rs`): kinds 10 to 14 need their source's floor above zero, the house's opening too.
+  const floored = (EXPANSION_READERS as Partial<Record<number, SubjectSource>>)[kind];
+  if (kind !== ReaderKind.ClockAtLeast && floored !== undefined && (section.subjectFloorsUsd[floored] ?? 0n) === 0n)
+    refuse("SubjectBelowFloor");
   if (house) return;
   if ((section.publicKinds & (1 << kind)) === 0) refuse("SourceNotPublic");
   // Sprint 47: kind 19's sources are its Cake's subjects, each checked by the opening (validate/cake-opening.ts).

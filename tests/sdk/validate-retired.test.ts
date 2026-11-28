@@ -32,8 +32,11 @@ const RETIRED = R.ReaderKind.CheckinMirror;
 const EXPANSION = [9, 10, 13, 18, 19];
 /** Sprint 46: kinds 9 and 10 have their readers on the devnet build, mirrored by the SDK (./kinds-questions.ts). */
 // Sprint 47: kind 19 has its reader too, mirrored by the SDK since lane qw's pass (./cake-open-parity.test.ts).
-const NO_READER = [13, 18];
-const READ = [9, 10, 19];
+// Sprint 53: kinds 11 to 14 have their readers in the program (their SDK mirrors are lane qw's: until then the join lock below
+// refuses them, and `validateOpenCampaign` stops at the gate and then at the reader's step).
+const NO_READER = [18];
+const NO_LOCK = [13, 18];
+const READ = [9, 10, 13, 19];
 const bitsOf = (kinds: number[]) => kinds.reduce((mask, kind) => mask | (1 << kind), 0);
 
 describe("the retired kind and the devnet build's new kinds in the validation mirrors", () => {
@@ -77,7 +80,7 @@ describe("the retired kind and the devnet build's new kinds in the validation mi
   test("the join lock refuses kind 6 and kinds 11 to 18 as the program's join does; kinds 9, 10 and 19 read their lock", () => {
     const metric = { address: P.SOL_USD_ACCOUNT, owner: R.SYSTEM_PROGRAM_ID, data: new Uint8Array() };
     const chain = { unixTimestamp: 1n, slot: 1n, epoch: 1n };
-    for (const kind of [RETIRED, ...NO_READER]) {
+    for (const kind of [RETIRED, ...NO_LOCK]) {
       const campaign = { kind } as R.Campaign;
       expect(() => R.outcomeKnowable(campaign, metric, chain)).toThrow("ReaderKindNotOpen");
     }
