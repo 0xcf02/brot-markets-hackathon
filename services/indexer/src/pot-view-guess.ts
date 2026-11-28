@@ -8,12 +8,15 @@
  *          program finalizes a guess pot only on a confirmed radius, and a backstop `Refund` has none) and the winners (inside it). Nothing
  *          here decides: the radius is the program's, read from its own events; the money is the pot's `result`. Everything is `null`
  *          before `CakeResolved` and on a void; a pot nobody guessed in is `"empty"`, never "confirmed" with no radius.
- * Version: 0.2.0 (the fix round: values only, `empty`, `final` after a void, no pass 0)
- * Sprint:  52 (lane qs)
+ *          Sprint 53 (the pair pass, coordinator H1): when the pass's SECOND radius confirms, `PotTallied.radius` still names the claim that failed:
+ *          the confirmed radius is guess-confirmed.ts's, and the winners are the guesses inside it.
+ * Version: 0.3.0 (Sprint 53: the confirmed radius of a pair pass; 0.2.0, the fix round: values only, `empty`, `final` after a void, no pass 0)
+ * Sprint:  52 (lane qs); 53
  */
 import { CakeState, PotSettleMode, VoidReason, type PotAsk } from "@brot/sdk/read";
 
 import { GUESS_VALUES_MAX, type GuessState, type PotGuessView } from "./api/pot-shapes-guess";
+import { confirmedRadius } from "./guess-confirmed";
 import type { Facts } from "./pot-fold";
 import { lastOf, recordsOf, text, valuesOf } from "./pot-view-kit";
 
@@ -25,6 +28,12 @@ function passesOf(f: Facts): PotGuessView["passes"] {
   const seen = new Map<number, string>();
   for (const t of f.guessTallies) if (t.pass >= 1) seen.set(t.pass, text(t.radius)); // every tally of a pass carries its one radius
   return [...seen].sort(([a], [b]) => a - b).map(([pass, radius]) => ({ pass, radius }));
+}
+
+/** The confirmed radius: the last counting pass's, the second radius of its pair when that is the one the program confirmed (guess-confirmed.ts). */
+function lastConfirmed(f: Facts): bigint | null {
+  const last = f.guessTallies.filter((t) => t.pass >= 1).at(-1);
+  return last === undefined ? null : confirmedRadius(last);
 }
 
 /** One guess a wallet, from its first join (the program keeps one guess per wallet): the values, ascending, capped. */
@@ -56,7 +65,7 @@ export function guessView(f: Facts, ask: PotAsk): PotGuessView {
   // Finalized as a decided pot: the program takes the snapshot only on a confirmed radius, the last pass's.
   const confirmed =
     final && f.finalized !== null && mode !== PotSettleMode.Refund && all.length > 0
-      ? (f.guessTallies.filter((t) => t.pass >= 1).at(-1)?.radius ?? null)
+      ? lastConfirmed(f)
       : null;
   const state: GuessState =
     resolved === null

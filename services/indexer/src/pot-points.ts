@@ -18,12 +18,14 @@
  *          format built so far locks a pot while entries are open (a join after the lock is refused), so none comes back
  *          late; the races of Sprint 51 will need `PotTallied` and the entry's address.
  *          Since Sprint 53 (red team M4): in a typed guess's pot (one with a counting pass) the point goes only to a wallet whose own guess is
- *          within the confirmed radius of the measured value (`CakeResolved.measured`, the last pass's `PotTallied.radius`, the wallet's first
+ *          within the confirmed radius of the measured value (`CakeResolved.measured`, the last pass's confirmed radius: `guess-confirmed.ts`, the wallet's first
  *          `PotJoined.guess`), not to every wallet that entered: the program writes every answer a winner there, so the winners' mask told nothing.
  * Version: 0.3.0 (Sprint 53: the guess pot's point by the wallet's own guess; 0.2.0, the fix round: A and B above, no point from events after a close; 0.1.0)
  * Sprint:  50 (lane qs: the pot); 53
  */
 import { CakeState, Origin, PotSettleMode, type DecodedEvent, type PointsRow } from "@brot/sdk/read";
+
+import { confirmedRadius } from "./guess-confirmed";
 
 type Stake = { wallets: Map<string, Set<number>> };
 /** A typed guess's facts (`guess`: each wallet's first guess; `radius`: the last counting pass's; `measured`: the Cake's value, once resolved). */
@@ -57,7 +59,7 @@ export function potPointsRows(events: readonly DecodedEvent[], ctx: PotContext =
       const o = open.get(`${pot}#${count.get(pot) ?? 0}`);
       if (!o || o.closed) continue;
       if (event.name === "CakeResolved") o.measured = event.data.state === CakeState.Resolved ? event.data.measured : null;
-      else if (event.data.pass >= 1) o.radius = event.data.radius;
+      else if (event.data.pass >= 1) o.radius = confirmedRadius(event.data); // the pair pass: the second radius when it is the confirmed one
     } else if (event.name === "PotJoined" || event.name === "PotFinalized" || event.name === "PotClosed") {
       const o = open.get(`${event.data.pot}#${count.get(event.data.pot) ?? 0}`);
       if (!o || o.closed) continue;
