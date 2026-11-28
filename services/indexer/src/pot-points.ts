@@ -17,13 +17,18 @@
  *          opening's `PotClosed` belong to no opening that was read and score nothing. Late joins are not told apart: no
  *          format built so far locks a pot while entries are open (a join after the lock is refused), so none comes back
  *          late; the races of Sprint 51 will need `PotTallied` and the entry's address.
- * Version: 0.2.0 (the fix round: A and B above, no point from events after a close; 0.1.0)
- * Sprint:  50 (lane qs: the pot)
+ *          Since Sprint 53 (red team M4): in a typed guess's pot (one with a counting pass) the point goes only to a wallet whose own guess is
+ *          within the confirmed radius of the measured value (`CakeResolved.measured`, the last pass's `PotTallied.radius`, the wallet's first
+ *          `PotJoined.guess`), not to every wallet that entered: the program writes every answer a winner there, so the winners' mask told nothing.
+ * Version: 0.3.0 (Sprint 53: the guess pot's point by the wallet's own guess; 0.2.0, the fix round: A and B above, no point from events after a close; 0.1.0)
+ * Sprint:  50 (lane qs: the pot); 53
  */
-import { Origin, PotSettleMode, type DecodedEvent, type PointsRow } from "@brot/sdk/read";
+import { CakeState, Origin, PotSettleMode, type DecodedEvent, type PointsRow } from "@brot/sdk/read";
 
 type Stake = { wallets: Map<string, Set<number>> };
-type Opening = Stake & { opener: string; house: boolean; mode: PotSettleMode | null; winners: number; closed: boolean };
+/** A typed guess's facts (`guess`: each wallet's first guess; `radius`: the last counting pass's; `measured`: the Cake's value, once resolved). */
+type Guess = { guess: Map<string, bigint>; radius: bigint | null; measured: bigint | null };
+type Opening = Stake & Guess & { opener: string; house: boolean; mode: PotSettleMode | null; winners: number; closed: boolean };
 
 /** What the events do not carry: whether an opening is a house demonstration (null: maybe) and whether its opener can move it. */
 export type PotContext = {
@@ -44,17 +49,27 @@ export function potPointsRows(events: readonly DecodedEvent[], ctx: PotContext =
       count.set(event.data.pot, n);
       const house = event.data.origin === Origin.House;
       const opener = event.data.opener;
-      open.set(`${event.data.pot}#${n}`, { wallets: new Map(), opener, house, mode: null, winners: 0, closed: false });
+      const fresh = { wallets: new Map(), guess: new Map(), radius: null, measured: null };
+      open.set(`${event.data.pot}#${n}`, { ...fresh, opener, house, mode: null, winners: 0, closed: false });
+    } else if (event.name === "CakeResolved" || event.name === "PotTallied") {
+      // A typed guess's facts (Sprint 53, M4): the measured value, and the radius of the last counting pass (pass 0 is no pass).
+      const pot = event.name === "CakeResolved" ? event.data.owner : event.data.pot;
+      const o = open.get(`${pot}#${count.get(pot) ?? 0}`);
+      if (!o || o.closed) continue;
+      if (event.name === "CakeResolved") o.measured = event.data.state === CakeState.Resolved ? event.data.measured : null;
+      else if (event.data.pass >= 1) o.radius = event.data.radius;
     } else if (event.name === "PotJoined" || event.name === "PotFinalized" || event.name === "PotClosed") {
       const o = open.get(`${event.data.pot}#${count.get(event.data.pot) ?? 0}`);
       if (!o || o.closed) continue;
       if (event.name === "PotClosed") o.closed = true;
       else if (event.name === "PotFinalized")
         Object.assign(o, { mode: event.data.settleMode, winners: event.data.winners });
-      else if (event.data.amount > 0n)
+      else if (event.data.amount > 0n) {
+        if (!o.guess.has(event.data.baker)) o.guess.set(event.data.baker, event.data.guess); // one guess a wallet: its first join's
         (o.wallets.get(event.data.baker) ?? o.wallets.set(event.data.baker, new Set()).get(event.data.baker)!).add(
           event.data.answer,
         );
+      }
     }
   }
   for (const [key, o] of open) {
@@ -66,7 +81,13 @@ export function potPointsRows(events: readonly DecodedEvent[], ctx: PotContext =
       row.entered += 1;
       if (o.mode === null || o.mode === PotSettleMode.Refund) continue;
       row.decided += 1;
-      const right = [...answers].every((a) => ((o.winners >> a) & 1) === 1);
+      // A guess pot has one column and the program marks every answer a winner, so who is right is the wallet's own guess: inside the
+      // confirmed radius of the measured value (the three the pot's route reads). A pot with no counting pass is no guess pot.
+      const g = o.guess.get(wallet);
+      const right =
+        o.radius !== null && o.measured !== null && g !== undefined
+          ? (g > o.measured ? g - o.measured : o.measured - g) <= o.radius
+          : [...answers].every((a) => ((o.winners >> a) & 1) === 1);
       if (o.mode === PotSettleMode.Split && right && !(controls && wallet === o.opener)) row.points += 1;
     }
   }
