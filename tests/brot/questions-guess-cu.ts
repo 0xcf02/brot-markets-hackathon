@@ -11,11 +11,13 @@ import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx, minuteOf, proofsAt } from "./questions-cake-flow";
 import { entriesOfGuess, guessOpened, place, recountIx, resolveGuess, tallyAll } from "./questions-guess-kit";
 import { potConfirmIx, potJoinIx } from "./questions-pot-flow";
-import { E8, FIXTURE, readPot } from "./questions-pot-kit";
+import { E8, FIXTURE, readPot, readPotEntry } from "./questions-pot-kit";
 import { potFinalizeIx, potTallyIx } from "./questions-pot-settle-kit";
 import { expectOk, fundedWallet, send, setTime, type World } from "./setup";
 
 const MEASURED = 99n * E8 + E8 / 2n;
+const HALF = E8 / 2n; // 0.5, the nearest distance
+const FAR = 150n * E8 - MEASURED; // 50.5, the farthest distance
 type Make = () => Promise<{ w: World; ix: Instruction }>;
 
 /** Three guessers, resolved with `claim`, confirmed; the entries read when `read`. */
@@ -42,15 +44,70 @@ export async function crowd(claim: bigint, read: boolean) {
   return { w, at, entries };
 }
 
+/** The counting page's name, the one budget line the guess has of its own (./questions-guess-cu.test.ts). */
+export const COUNTING_PAGE = "guess pot_tally (a page that counts the last entry and takes the verdict)";
+
+/**
+ * The four ways the last page of a pass ends (Sprint 53 fix round, red team M2): the entry counted last sits at `crowd[0]`, `claim`
+ * is the caller's and the program's median is the grid's; `after` is what the pot must show once the page has run, so the test
+ * measures the branch it names (`state`, `flags` & 6, the entry's flags & 12).
+ */
+export const COUNTING_BRANCHES = [
+  {
+    name: "(a) a right claim, the entry outside it and inside the median: one verdict, one radius's sums",
+    crowd: [[95n, 3n], [100n, 2n], [103n, 1n]] as [bigint, bigint][],
+    claim: HALF,
+    after: { state: 3, flags: 2, entry: 8 },
+  },
+  {
+    name: "(b) a right claim, the entry within both radii: one verdict, both radii's sums",
+    crowd: [[100n, 2n], [95n, 3n], [103n, 1n]] as [bigint, bigint][],
+    claim: HALF,
+    after: { state: 3, flags: 2, entry: 12 },
+  },
+  {
+    name: "(c) a wrong claim and a wrong median, the entry within both: two verdicts, the bracket moved twice",
+    crowd: [[100n, 2n], [95n, 3n], [103n, 1n]] as [bigint, bigint][],
+    claim: FAR,
+    after: { state: 2, flags: 2, entry: 12 },
+  },
+  {
+    name: "(d) a wrong claim, the median confirms and its sums are copied, the entry within both",
+    crowd: [[125n, 3n], [130n, 2n], [135n, 1n]] as [bigint, bigint][],
+    claim: FAR,
+    after: { state: 3, flags: 6, entry: 12 },
+  },
+];
+
+/** A world one page short of the end of a pass: every entry but `crowd[0]` tallied, and that entry's page is the instruction. */
+export async function countingPage(branch: (typeof COUNTING_BRANCHES)[number]) {
+  const { w, at } = await guessOpened(false);
+  const bakers = [];
+  for (const [g, u] of branch.crowd) {
+    const b = await fundedWallet(w, 1_000n);
+    expectOk(await place(w, b, at, g * E8, u * P.SOL));
+    bakers.push(b);
+  }
+  expectOk(await resolveGuess(w, at, MEASURED, branch.claim));
+  expectOk(await send(w, [await potConfirmIx(w.team, at.pot)]));
+  const entries = await entriesOfGuess(
+    w,
+    at,
+    bakers.map((b) => b.address),
+  );
+  for (const e of entries.slice(1)) expectOk(await send(w, [await potTallyIx(at, e.entry, e.baker, 0, 1)]));
+  const last = entries[0]!;
+  return { w, at, entry: last.entry, ix: await potTallyIx(at, last.entry, last.baker, 0, 1) };
+}
+
 export const GUESS_CU: Record<string, Make> = {
   "guess pot_join": async () => {
     const { w, at } = await guessOpened(false);
     return { w, ix: await potJoinIx(w, await fundedWallet(w, 100n), at, 0, P.SOL, { guess: 100n * E8 }) };
   },
-  "guess pot_tally (a page that counts the last entry and takes the verdict)": async () => {
-    const { w, at, entries } = await crowd(50_000_000n, false);
-    for (const e of entries.slice(1)) expectOk(await send(w, [await potTallyIx(at, e.entry, e.baker, 0, 1)]));
-    return { w, ix: await potTallyIx(at, entries[0]!.entry, entries[0]!.baker, 0, 1) };
+  [COUNTING_PAGE]: async () => {
+    const { w, ix } = await countingPage(COUNTING_BRANCHES[0]!);
+    return { w, ix };
   },
   "guess pot_finalize": async () => {
     const { w, at } = await crowd(50_000_000n, true);
