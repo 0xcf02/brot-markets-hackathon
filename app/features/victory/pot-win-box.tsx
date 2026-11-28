@@ -18,7 +18,7 @@ import { YOURS } from "@/features/campaign-page/copy-states";
 import { loadConfig } from "@/features/pot/load";
 import { potPageWin } from "./pot-page-win";
 import type { PotWinScreen } from "./pot-win-view";
-import { listedFor, readerFor } from "./wallet-look";
+import { holdLook, listedFor, readerFor } from "./wallet-look";
 import { WinBox } from "./win-box";
 
 export function PotWinBox({ pot }: { pot: PotSummary }) {
@@ -29,16 +29,20 @@ export function PotWinBox({ pot }: { pot: PotSummary }) {
     if (!wallet) return;
     let live = true;
     // The wallet's one reader and listing, shared with the site-wide look (./wallet-look.ts): the wallet is listed once.
+    const letGo = holdLook(wallet);
     const reader = readerFor(wallet);
     loadConfig(reader)
       .catch((): GlobalConfig | null => null)
-      .then((config) => potPageWin({ rpc: reader, wallet, config, pot, listed: listedFor(wallet) }))
+      // After the box let go (the wallet left, the page was left) nothing more is asked: listedFor would build the reader again.
+      .then((config) => (live ? potPageWin({ rpc: reader, wallet, config, pot, listed: listedFor(wallet) }) : null))
       .then(
         (screen) => live && setFound(screen ? { wallet, screen } : null),
         () => undefined,
       );
     return () => {
       live = false;
+      // The last surface to let go stops this wallet's reads under way and forgets its reader (Sprint 53, red team L8).
+      letGo();
     };
   }, [wallet, pot]);
   if (!wallet || !found || found.wallet !== wallet) return null;
