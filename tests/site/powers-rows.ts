@@ -36,7 +36,6 @@ export const ROW: Record<string, string | null> = {
   "admin/shared": null,
   // Sprint 52 (the typed guess): its helpers, no instruction of their own.
   "cakes/pot_guess": null,
-  "pots/guess_count": null,
   "pots/guess_pass": null,
   "pots/guess_settle": null,
   "pots/join_guess": null,

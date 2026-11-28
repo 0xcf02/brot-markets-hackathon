@@ -147,10 +147,13 @@ describe("the pair pass in the SDK", () => {
     }
   });
 
-  test("the widest grid: 2^20 points, hostile claims, at most 21 passes; the bound is 21", () => {
+  test("the widest grid: 2^20 points, hostile claims, at most 21 passes; the bound is 21 when every distance differs, 20 with the value on the grid", () => {
     const points = 1_048_576n;
     const grid = { min: 90n * 100_000_000n, max: 90n * 100_000_000n + points - 1n, step: 1n };
-    const m = grid.min + 12_345n;
+    // The value just below the grid: every point has its own distance, 2^20 of them, so 21 passes are the most.
+    const m = grid.min - 7n;
+    // On the grid the two sides share their distances and there are fewer.
+    expect(R.guessPassBound(R.guessCandidates(grid, grid.min + 12_345n))).toBe(20);
     const cands = R.guessCandidates(grid, m);
     expect(R.guessPassBound(cands)).toBe(21);
     const next = lcg(5313);
