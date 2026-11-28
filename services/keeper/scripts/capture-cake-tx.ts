@@ -15,7 +15,9 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { installRedactingHandler } from "./redact-errors";
 
+installRedactingHandler(); // an uncaught error never prints the RPC URL (red team M5)
 const RPC = process.env.CAPTURE_RPC_URL ?? "https://api.devnet.solana.com";
 const OUT = join(import.meta.dir, "../tests/fixtures/cake-tx");
 const arg = (name: string, fallback: string) => {
