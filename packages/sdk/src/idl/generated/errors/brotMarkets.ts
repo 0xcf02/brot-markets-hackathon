@@ -628,6 +628,8 @@ export const BROT_MARKETS_ERROR__RECORD_PROOF_NOT_FIRST = 0x18eb; // 6379
 export const BROT_MARKETS_ERROR__POOL_HAS_NO_SOL_SIDE = 0x18ec; // 6380
 /** CurveStartsBySlot: The curve's launch is set by slot, not by time, so it has no clock time to count a window from */
 export const BROT_MARKETS_ERROR__CURVE_STARTS_BY_SLOT = 0x18ed; // 6381
+/** FornadaLegIsDemonstration: A house demonstration is never a leg of a Fornada */
+export const BROT_MARKETS_ERROR__FORNADA_LEG_IS_DEMONSTRATION = 0x18ee; // 6382
 /** NotLedgerPoster: Only LedgerRules' poster posts a ledger total */
 export const BROT_MARKETS_ERROR__NOT_LEDGER_POSTER = 0x18fc; // 6396
 /** LedgerRuleNotAllowed: This rule is not on LedgerRules' allowlist */
@@ -727,6 +729,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_COUNT
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_DUPLICATE
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_HELD
+  | typeof BROT_MARKETS_ERROR__FORNADA_LEG_IS_DEMONSTRATION
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_NOT_FINAL
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_NOT_OPEN
   | typeof BROT_MARKETS_ERROR__FORNADA_LEGS_MISMATCH
@@ -1043,6 +1046,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__FORNADA_LEG_COUNT]: `A Fornada takes 3 to 5 legs`,
     [BROT_MARKETS_ERROR__FORNADA_LEG_DUPLICATE]: `A campaign is a leg of a Fornada once`,
     [BROT_MARKETS_ERROR__FORNADA_LEG_HELD]: `The campaign is a leg of a Fornada that has not recorded its result yet`,
+    [BROT_MARKETS_ERROR__FORNADA_LEG_IS_DEMONSTRATION]: `A house demonstration is never a leg of a Fornada`,
     [BROT_MARKETS_ERROR__FORNADA_LEG_NOT_FINAL]: `A leg is not final yet: its review window or its contest is not over`,
     [BROT_MARKETS_ERROR__FORNADA_LEG_NOT_OPEN]: `A leg must be an open campaign whose entries have not closed`,
     [BROT_MARKETS_ERROR__FORNADA_LEGS_MISMATCH]: `The legs passed are not the Fornada's: its legs in its order to buy, legs it has not recorded to settle`,

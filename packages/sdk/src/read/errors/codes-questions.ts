@@ -1,10 +1,10 @@
 /**
- * Purpose: the question expansion's error codes (QUESTION-FORMATS-SPEC 1.0.3 section 10), 6301 to 6363, 6376 to 6381
+ * Purpose: the question expansion's error codes (QUESTION-FORMATS-SPEC 1.0.3 section 10), 6301 to 6363, 6376 to 6382
  *          and 6396 to 6400, in error.rs's order. ./codes.ts appends them to `BROT_ERROR_CODES`; tests/sdk/contract-source.test.ts
  *          and tests/brot/idl.test.ts compare the whole map with error.rs and the IDL. The devnet build returns them;
  *          the mainnet build has none of them (`question-formats`; 6396 to 6400, `ledger-post`). 6320, 6330 and 6331
  *          stay retired; each sprint names the rest of its block.
- * Version: 0.1.3 (Sprint 53, part B: 6380 `PoolHasNoSolSide`, 6381 `CurveStartsBySlot`; 0.1.2, Sprint 47, lane qp's shared commit: 6377 `HouseFailureRelabel`, 6378 `CakeNotTopLevel`, 6379
+ * Version: 0.1.4 (Sprint 53, part B's fix round: 6382 `FornadaLegIsDemonstration`; 0.1.3, part B: 6380 `PoolHasNoSolSide`, 6381 `CurveStartsBySlot`; 0.1.2, Sprint 47, lane qp's shared commit: 6377 `HouseFailureRelabel`, 6378 `CakeNotTopLevel`, 6379
  *          `RecordProofNotFirst`; 0.1.1, Sprint 46's fix round: 6376 `ClockScheduleUnknown`)
  * Sprint:  44 (the question expansion's scaffold); 46; 47; 53
  */
@@ -60,6 +60,7 @@ export const CODES_QUESTIONS = {
   RecordProofNotFirst: 6379,
   PoolHasNoSolSide: 6380,
   CurveStartsBySlot: 6381,
+  FornadaLegIsDemonstration: 6382,
   NotLedgerPoster: 6396,
   LedgerRuleNotAllowed: 6397,
   LedgerRangeMismatch: 6398,

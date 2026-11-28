@@ -17060,6 +17060,11 @@
       "msg": "The curve's launch is set by slot, not by time, so it has no clock time to count a window from"
     },
     {
+      "code": 6382,
+      "name": "FornadaLegIsDemonstration",
+      "msg": "A house demonstration is never a leg of a Fornada"
+    },
+    {
       "code": 6396,
       "name": "NotLedgerPoster",
       "msg": "Only LedgerRules' poster posts a ledger total"
