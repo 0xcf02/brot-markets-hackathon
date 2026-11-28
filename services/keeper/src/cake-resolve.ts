@@ -29,7 +29,7 @@ export const CLAIM_WAIT_MS = 3_600_000;
 export async function resolve(
   deps: CakeDutyDeps,
   landing: LandingContext,
-  of: { campaign: Address; cakeAt: Address; pot: boolean; cake?: Cake },
+  of: { campaign: Address; cakeAt: Address; pot: boolean; cake?: Cake; minSlot?: bigint | null },
   run: { nowMs: number; report: CakeReport; alert: CakeTask["alert"] },
 ) {
   const { campaign, cakeAt, pot } = of;
@@ -43,7 +43,7 @@ export async function resolve(
     const own = `claim:${cakeAt}`;
     if (!deps.memory.mayTry(own, nowMs)) return;
     try {
-      radius = await guessClaim(deps.memory, landing.rpc, { address: campaign, cake: guess, opensAt });
+      radius = await guessClaim(deps.memory, landing.rpc, { address: campaign, cake: guess, opensAt, minSlot: of.minSlot });
       deps.memory.done(own);
     } catch (error) {
       const unread = noteUnread(deps.memory, claimKey(campaign, opensAt), nowMs);

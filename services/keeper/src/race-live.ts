@@ -12,31 +12,27 @@
  *          (`cake_grace_ending` early, ending and spent, `cake_feed_unfetchable`) are the price records'. A percent race's liveness waits for its
  *          subject's baseline (the program refuses it before). A race with a touch needs none. `liveKnown` is the verdict's side: whether
  *          `cake_resolve` of a no-touch race can decide now (every subject made, a stale or changed-exponent mark, or the grace over).
- *          The instruction is built by the Codama client directly (the SDK's `buildCakeRecord` has no `liveness` word yet: lane qw's, asked
- *          for in `s52-qs-needs-from-qw.txt`); swap it for the builder when it lands.
- * Version: 0.1.0
- * Sprint:  52 (lane qs: the fix round)
+ *          The instruction is the SDK's `buildCakeRecord({ what: "liveness" })` and the masks are read by the SDK's `cakeLiveness` (Sprint 53).
+ * Version: 0.2.0 (Sprint 53: the SDK's builder and reader; 0.1.0)
+ * Sprint:  52 (lane qs: the fix round); 53
  */
-import { AccountRole, type Address, type Instruction } from "@solana/kit";
-import { CakeState, Format, potCakeAddress, type Cake } from "@brot/sdk/read";
+import type { Address, Instruction } from "@solana/kit";
+import { cakeLiveness, CakeState, Format, type Cake } from "@brot/sdk/read";
+import { buildCakeRecord } from "@brot/sdk/tx";
 
-import { getCakeRecordInstruction } from "../../../packages/sdk/src/idl/generated/instructions";
 import { bit, isPriceSource, type Missing } from "./cake-rules";
 import { isPercent, priceSubjects } from "./race-rules";
 
 /** `cake_record`'s `what` of a liveness record. */
 export const LIVE = 5;
 
-const u32At = (b: ArrayLike<number>, at: number) =>
-  ((b[at] ?? 0) | ((b[at + 1] ?? 0) << 8) | ((b[at + 2] ?? 0) << 16) | ((b[at + 3] ?? 0) << 24)) >>> 0;
 const has = (mask: number, i: number) => ((mask >>> i) & 1) === 1;
 
 /** The Cake's three liveness masks (reserve 8, 12 and 16): made, stale (a record published over 60 s after the deadline), exponent changed. */
-export const liveMarks = (cake: Pick<Cake, "reserved">) => ({
-  made: u32At(cake.reserved, 8),
-  stale: u32At(cake.reserved, 12),
-  exponent: u32At(cake.reserved, 16),
-});
+export const liveMarks = (cake: Pick<Cake, "reserved">) => {
+  const l = cakeLiveness(cake); // the SDK's reader (Sprint 53), not a second copy of the offsets
+  return { made: l.made, stale: l.stale, exponent: l.exponentChanged };
+};
 
 /** A race pot's Cake on Pyth prices with no touch recorded: its "none" needs liveness. */
 const onPrices = (cake: Cake) =>
@@ -71,9 +67,9 @@ export function liveKnown(cake: Cake, now: bigint): boolean {
   return now > cake.content.deadlineAt + BigInt(cake.priceGraceSecs);
 }
 
-/** `cake_record` `what` 5 for one subject with its posted proof: anyone sends it, top level, never paused. */
+/** `cake_record` `what` 5 for one subject with its posted proof: anyone sends it, top level, never paused. Built by the SDK's builder. */
 export async function cakeLiveIx(cake: Address, owner: Address, subject: number, proof: Address): Promise<Instruction> {
-  const ix = getCakeRecordInstruction({ cake, owner, what: LIVE, subjects: 1 << subject, at: 0n });
-  if ((await potCakeAddress(owner)) !== cake) throw new Error(`the Cake ${cake} is not pot ${owner}'s Cake`);
-  return { ...ix, accounts: [...(ix.accounts ?? []), { address: proof, role: AccountRole.READONLY }] };
+  const ix = await buildCakeRecord({ owner, pot: true, what: "liveness", subjects: [subject], accounts: [proof] });
+  if (ix.accounts?.[0]?.address !== cake) throw new Error(`the Cake ${cake} is not pot ${owner}'s Cake`);
+  return ix;
 }

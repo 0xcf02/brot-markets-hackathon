@@ -54,16 +54,18 @@ export async function readGuessEntries(
   rpc: SolanaRpc,
   pot: Address,
   expected?: { joinCount: number; entryCount: number },
+  minSlot?: bigint | null,
 ): Promise<GuessFacts["entries"]> {
+  const bound = minSlot === null || minSlot === undefined ? {} : { minContextSlot: minSlot }; // Sprint 53 (L2): never an older node's answer
   const bytes = pot as unknown as Base58EncodedBytes;
   const filters = [
     ...accountFilters("potJoin"),
     { memcmp: { offset: JOIN_POT_OFFSET, bytes, encoding: "base58" as const } },
   ];
   const raw = (await withRetry(() =>
-    rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", commitment: "confirmed", filters }).send(),
+    rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", commitment: "confirmed", filters, ...bound }).send(),
   )) as unknown as Raw[];
-  const found = await withRetry(() => listPotEntries(rpc, pot, "confirmed"));
+  const found = await withRetry(() => listPotEntries(rpc, pot, "confirmed", minSlot ?? undefined));
   const byEntry = new Map<string, GuessFacts["entries"][number]>(
     found.map((e) => [String(e.address), { guess: e.entry.guess, joins: [] }]),
   );
@@ -104,14 +106,16 @@ const of = <T>(store: WeakMap<object, Map<string, T>>, holder: object): Map<stri
 export type ClaimReader = (
   rpc: SolanaRpc,
   pot: Address,
+  minSlot?: bigint | null,
 ) => Promise<{ opensAt: bigint; entriesCloseAt: bigint; entries: GuessFacts["entries"] }>;
 
 /** The chain's own reader: the pot's account, then its joins and entries, held to the counts the pot states. */
-export const readClaimFacts: ClaimReader = async (rpc, address) => {
-  const held = (await withRetry(() => fetchMany(rpc, [address]))).accounts.get(address) ?? null;
+export const readClaimFacts: ClaimReader = async (rpc, address, minSlot) => {
+  const held = (await withRetry(() => fetchMany(rpc, [address], minSlot ?? undefined))).accounts.get(address) ?? null;
   if (held === null) throw new Error("the pot's account is not there");
   const pot: Pot = decodePot(held);
-  const entries = await readGuessEntries(rpc, address, { joinCount: pot.joinCount, entryCount: pot.entryCount });
+  const counts = { joinCount: pot.joinCount, entryCount: pot.entryCount };
+  const entries = await readGuessEntries(rpc, address, counts, minSlot);
   return { opensAt: pot.opensAt, entriesCloseAt: pot.entriesCloseAt, entries };
 };
 
@@ -123,7 +127,7 @@ export const readClaimFacts: ClaimReader = async (rpc, address) => {
 export async function guessClaim(
   holder: object,
   rpc: SolanaRpc,
-  at: { address: Address; cake: Cake; opensAt: bigint },
+  at: { address: Address; cake: Cake; opensAt: bigint; minSlot?: bigint | null },
   read: ClaimReader = readClaimFacts,
 ): Promise<bigint> {
   const [cache, key] = [of(claims, holder), claimKey(at.address, at.opensAt)];
@@ -133,7 +137,7 @@ export async function guessClaim(
   // the keeper reads nothing and claims 0 (a negative radius is refused outright: BadInstructionData).
   const measured = at.cake.records[0]?.measure ?? 0n;
   if (measured <= 0n) return 0n;
-  const facts = await read(rpc, at.address);
+  const facts = await read(rpc, at.address, at.minSlot);
   const claimed = claimOf({ measured, ...facts }, at.cake.infoAt);
   const radius = claimed < 0n ? 0n : claimed; // a distance is never negative; the program refuses a negative claim
   cache.set(key, radius);
@@ -172,6 +176,7 @@ export function pruneClaims(
   holder: object,
   pots: readonly { address: string; cake: Pick<Cake, "format" | "state" | "content"> | null }[] | null | undefined,
 ) {
-  const open = (pots ?? []).filter((p) => p.cake !== null && p.cake.format === Format.Guess && p.cake.state === CakeState.Open);
+  if (pots === null || pots === undefined) return; // Sprint 53 (L1): the cycle read no pots (a failed read): nothing is forgotten
+  const open = pots.filter((p) => p.cake !== null && p.cake.format === Format.Guess && p.cake.state === CakeState.Open);
   forgetClaims(holder, new Set(open.map((p) => claimKey(p.address, p.cake!.content.opensAt))));
 }
