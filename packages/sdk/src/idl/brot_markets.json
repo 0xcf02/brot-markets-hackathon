@@ -17050,6 +17050,16 @@
       "msg": "This price is not Pyth's first one published at or after the moment the record measures"
     },
     {
+      "code": 6380,
+      "name": "PoolHasNoSolSide",
+      "msg": "The pool has no wrapped-SOL side, so it has no SOL counter to read"
+    },
+    {
+      "code": 6381,
+      "name": "CurveStartsBySlot",
+      "msg": "The curve's launch is set by slot, not by time, so it has no clock time to count a window from"
+    },
+    {
       "code": 6396,
       "name": "NotLedgerPoster",
       "msg": "Only LedgerRules' poster posts a ledger total"
