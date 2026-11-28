@@ -6,7 +6,7 @@
  *          the fee, the share, the prize and the close, a second resolution, a second record of each kind, a second
  *          confirm, a re-read, a late join, a team void), mixed with the next step that is due. After every instruction that
  *          moves a book the books equal the vault (I25). However the calls fall, the radius that is confirmed and the V the
- *          snapshot stores are the sort's (rule (a), written in the kit), the Cake's radius is the claim (I24), and the pot
+ *          snapshot stores (the stake of every wallet within it, counting or not) are the sort's (rule CN, written in the kit), the Cake's radius is the claim (I24), and the pot
  *          closes with every unit at a named payee. Seeds 0 to 29 in SOL and 0 to 5 in USDC;
  *          the walk counts what it drew and what the program took, by instruction, and asserts it drew every one (a measure, a stamp, a touch,
  *          a Clock crossing, a liveness record and an unknown kind of `cake_record` included; a contest and the admin's confirmation, and, in
@@ -16,7 +16,10 @@
  *          `TeamVoidNotAutomatic` in every order, so the walk's `pot_void` is drawn and never taken, and only the admin's void ends a decided pot as a refund
  *          here (`pot_decide_void`, taken); a void the program decides by itself (a measure at or below zero, StaleFeed) is in
  *          questions-guess-fixround.test.ts, not in this walk, whose measure is always a price above zero.
- * Version: 0.3.0 (Sprint 53: Turbo, the claim, rule CN; 0.2.0, Sprint 52 fix round: every instruction drawn and counted)
+ *          Sprint 53 fix round: a join in four is under the pot's minimum (wallets that never count, or count after a top-up), three
+ *          seeds in four measure on the half-unit so the claims are distances of the grid and the median can confirm after a wrong claim,
+ *          and V is asserted (the confirmed stake within), not only that some wallet is within.
+ * Version: 0.4.0 (Sprint 53 fix round: dust, grid claims, V; 0.3.0, Sprint 53: Turbo, the claim, rule CN; 0.2.0, Sprint 52 fix round: every instruction drawn and counted)
  * Sprint:  52 (the typed guess); 53
  */
 import { afterAll, describe, expect, test } from "bun:test";
@@ -90,26 +93,45 @@ async function walk(seed: number, usdc: boolean) {
   const bakers: KeyPairSigner[] = [];
   for (let i = 0; i < n; i++) bakers.push(usdc ? await usdcBaker(w) : await fundedWallet(w, 1_000n));
   const guess = bakers.map(() => (50n + BigInt(r(3) === 0 ? r(101) : 96 + r(8))) * E8);
-  const rows = bakers.map((_, i) => ({ guess: guess[i]!, weighted: 0n }));
+  const min = pot0.guess_count_min as bigint;
+  // `amount` is the wallet's stake (without Turbo): it counts when it reaches the pot's minimum (rule CN).
+  const rows = bakers.map((_, i) => ({ guess: guess[i]!, weighted: 0n, amount: 0n }));
   // Joins at rising random times through the entry period.
   let t = opens;
   for (let k = 0; k < 2 * n; k++) {
     t += BigInt(r(Number((close - opens) / BigInt(2 * n + 1))));
     setTime(w.client, t);
     const i = r(n);
-    const amount = BigInt(1 + r(5)) * unit;
+    // Sprint 53 fix round (red team L2): one join in four is under the pot's minimum, so wallets that never count (or that count only
+    // when a later join tops them up) are in the walk, and the sort and V below take them as the program does.
+    const amount = r(4) === 0 ? min / 2n : BigInt(1 + r(5)) * unit;
     // Sprint 53 (delta red team L5): one join in three carries Turbo, half its amount, in SOL and in USDC.
     const turbo = r(3) === 0 ? amount / 2n : 0n;
     const joined = await joinPot(w, bakers[i]!, at, 0, amount, { guess: guess[i]!, turbo });
     if (joined.ok) {
       rows[i]!.weighted += weighted(amount, weightOf(opens, close, t));
+      rows[i]!.amount += amount;
       if (turbo > 0n) turbos[usdc ? 1 : 0]!++;
     }
   }
   const live = bakers.map((_, i) => i).filter((i) => rows[i]!.weighted > 0n);
-  const crowd = live.map((i) => rows[i]!);
-  const measured = (90n + BigInt(r(20))) * E8 + BigInt(r(E8 > 1n ? 1_000_000 : 1));
-  const claims = [0n, 1n, E8, 100n * E8, BigInt(r(10) * 100_000_000), sortedRadius(crowd, measured) ?? 0n];
+  const crowd = live.map((i) => ({ guess: rows[i]!.guess, counts: rows[i]!.amount >= min }));
+  // Sprint 53 fix round (red team L2): three seeds in four measure on the half-unit, so the grid's distances are 0.5, 1.5, ... and the
+  // claims below ARE distances of the grid (the pair forms and the median can confirm after a wrong one); the fourth keeps a random
+  // sub-unit, where no claim is a distance but the sort's own.
+  const half = r(4) !== 0;
+  const measured = (90n + BigInt(r(20))) * E8 + (half ? E8 / 2n : BigInt(r(E8 > 1n ? 1_000_000 : 1)));
+  const grid = (k: number) => E8 / 2n + BigInt(k) * E8;
+  const claims = [
+    0n,
+    1n,
+    grid(0),
+    grid(r(100)),
+    grid(r(100)),
+    grid(r(100)),
+    BigInt(r(10) * 100_000_000),
+    sortedRadius(crowd, measured) ?? 0n,
+  ];
   const claim = claims[r(claims.length)]!;
   const right = sortedRadius(crowd, measured);
   const wallets = [w.creator.address, ...bakers.map((b) => b.address)];
@@ -267,8 +289,11 @@ async function walk(seed: number, usdc: boolean) {
         expect(now.guess.radius_confirmed).toBe(right);
         const within = (x: { guess: bigint }) =>
           (x.guess > measured ? x.guess - measured : measured - x.guess) <= right;
-        const v = live.filter((i) => within(rows[i]!)).length;
-        expect(v > 0).toBe(true);
+        // V: the stake of every wallet within the confirmed radius (counting or not), exactly the snapshot's.
+        const v = live.filter((i) => within(rows[i]!)).reduce((sum, i) => sum + rows[i]!.amount, 0n);
+        expect(v > 0n).toBe(true);
+        expect(now.guess.stake_within).toBe(v);
+        if (now.settle_mode === 0) expect(now.snapshot.early_right).toBe(v);
       }
       expect(readCake(w, at.cake).radius).toBe(proofsFor.radius);
       expect(readCake(w, at.cake).radius).toBe(claim);
