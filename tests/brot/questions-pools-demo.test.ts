@@ -4,55 +4,44 @@
  *          `seeder_join_campaign`, `sponsor_join_campaign`) the house opener, the team keys, the admin and the two operator
  *          keys `house_open_campaign` copied into the campaign's reserve (`OperatorCannotJoin`); any other wallet joins; a
  *          campaign a wallet opened refuses none of them. The keys ride an optional 64-byte trailer of the instruction's data:
- *          what it stores (offsets 766 to 829, byte 765 untouched) and what it refuses. Kinds 11 to 14 run on the pools of
- *          ./questions-pools-kit.ts, kind 9 (Sprint 46's house opening, whose rule this sprint adds) on the Clock. Needs the
- *          SBF build (the devnet one). Filter: `bun test tests/ -t "house demonstration of kinds"`.
- * Version: 0.1.0
+ *          what it stores (offsets 766 to 829, byte 765 untouched, written once) and what it refuses. Kinds 11, 13 and 14 run on
+ *          the pools of ./questions-pools-kit.ts (kind 12 is not listed: it opens nowhere); what the rule changed for Sprint 46's
+ *          kinds 9 and 10 is ./questions-pools-behaviour.test.ts's. Needs the SBF build (the devnet one). Filter:
+ *          `bun test tests/ -t "house demonstration of kinds"`.
+ * Version: 0.2.0 (Sprint 53's fix round: no kind 12, kind 14's deadline, "once" asserted, the joins in ./questions-pools-joins.ts)
  * Sprint:  53 (kinds 11 to 14 and the house demonstrations)
  */
 import { describe, expect, test } from "bun:test";
-import { getAddressEncoder, type Address, type KeyPairSigner } from "@solana/kit";
+import { getAddressEncoder, type Address } from "@solana/kit";
 
-import { join } from "./flows";
-import { version } from "./p1-support";
+import { join, readCampaign } from "./flows";
 import * as P from "./program";
-import { CLOCK_SYSVAR, opened as openedClock, questionsWorld, S0 } from "./questions-clock-kit";
-import { DAMM_POOL, KINDS, openedPool, openPool, poolsWorld, REAL } from "./questions-pools-kit";
-import { sealedEntry } from "./sealed-support";
-import { accountData, expectError, expectOk, fundedWallet, now, type Sent } from "./setup";
-import type { UsdcWorld } from "./usdc-support";
-import { load, seed, spend } from "./vouchers";
+import { DAMM_POOL, OPEN_KINDS, poolsWorld, REAL, windowDeadline, type PoolsWorld } from "./questions-pools-kit";
+import { fourJoins } from "./questions-pools-joins";
+import { openedPool, openPool } from "./questions-pools-open";
+import { accountData, expectError, expectOk, fundedWallet, now } from "./setup";
 
 const WEEK = 7n * P.DAY;
 const K = P.ReaderKind;
 const targets: Record<number, bigint> = {
   [K.DammV2FeesAtLeast]: REAL.dammProtocolA + 17n * P.SOL,
-  [K.AmmLockedLpAtLeast]: 1_500_000n,
   [K.ClmmFeesAtLeast]: REAL.clmmFees0 + 300n * P.SOL,
   [K.DbcGraduatedWithin]: 3n * P.DAY,
 };
 const key = (a: Address) => getAddressEncoder().encode(a) as Uint8Array;
+/** A week out, and for kind 14 the window's end on the grid. */
+const deadlineOf = (w: PoolsWorld, kind: number) =>
+  kind === K.DbcGraduatedWithin ? windowDeadline(w, targets[kind]!) : now(w.client) + WEEK;
 
-/** Each of the four joins by `who` on `campaign`: the user join, a voucher's, a seeder's, a sealed one. */
-async function fourJoins(w: UsdcWorld, who: KeyPairSigner, campaign: Address): Promise<Sent[]> {
-  const sent: Sent[] = [];
-  sent.push(await join(w, who, campaign, { side: P.Side.Yes, amount: P.SOL }));
-  expectOk(await load(w, w.voucherAuthority, who.address, P.SOL));
-  sent.push(await spend(w, who, campaign));
-  sent.push(await seed(w, who, campaign, 10n, { expectedParamsVersion: await version(w) }));
-  sent.push(await sealedEntry(w, who, campaign, { side: P.Side.No, entryUsd: 10n }));
-  return sent;
-}
-
-describe("house demonstration of kinds 11 to 14", () => {
-  for (const kind of KINDS) {
+describe("house demonstration of kinds 11, 13 and 14", () => {
+  for (const kind of OPEN_KINDS) {
     test(`kind ${kind}: its operators, the house opener, a team key and the admin cannot join it, on any of the four paths`, async () => {
       const w = await poolsWorld();
       const [op1, op2] = [await fundedWallet(w), await fundedWallet(w)];
       const o = await openedPool(w, {
         kind,
         target: targets[kind]!,
-        deadlineAt: now(w.client) + WEEK,
+        deadlineAt: deadlineOf(w, kind),
         operators: [op1.address, op2.address],
       });
       for (const who of [op1, op2, w.opener, w.team, w.admin])
@@ -62,32 +51,47 @@ describe("house demonstration of kinds 11 to 14", () => {
     });
   }
 
-  test("the two keys are stored at offsets 766 to 829, once, and byte 765 is untouched", async () => {
+  test("the two keys are stored at offsets 766 to 829 once, byte 765 is untouched, and nothing later rewrites them", async () => {
     const w = await poolsWorld();
-    const [op1, op2] = [await fundedWallet(w), await fundedWallet(w)];
+    const [op1, op2, op3] = [await fundedWallet(w), await fundedWallet(w), await fundedWallet(w)];
     const kind = K.DammV2FeesAtLeast;
-    const deadlineAt = now(w.client) + WEEK;
-    const named = await openedPool(w, {
-      kind,
-      target: targets[kind]!,
-      deadlineAt,
-      operators: [op1.address, op2.address],
-    });
-    const data = accountData(w, named.campaign);
-    expect([...data.slice(766, 798)]).toEqual([...key(op1.address)]);
-    expect([...data.slice(798, 830)]).toEqual([...key(op2.address)]);
-    expect(data[765]).toBe(0);
-    // One key only: the second slot stays zero, and a trailer of two zero keys writes nothing.
-    const one = await openedPool(w, { kind, target: targets[kind]! + 1n, deadlineAt, operators: [op1.address] });
-    const oneData = accountData(w, one.campaign);
-    expect([...oneData.slice(766, 798)]).toEqual([...key(op1.address)]);
-    expect(oneData.slice(798, 830).every((b) => b === 0)).toBe(true);
-    const none = await openedPool(w, { kind, target: targets[kind]! + 2n, deadlineAt, operators: [] });
+    const deadlineAt = deadlineOf(w, kind);
+    const ask = { kind, target: targets[kind]!, deadlineAt };
+    const named = await openedPool(w, { ...ask, operators: [op1.address, op2.address] });
+    const keysOf = (campaign: Address) => accountData(w, campaign).slice(766, 830);
+    const written = [...key(op1.address), ...key(op2.address)];
+    const before = accountData(w, named.campaign);
+    expect([...keysOf(named.campaign)]).toEqual(written);
+    expect(before[765]).toBe(0);
+    expect(before.slice(830).every((b) => b === 0)).toBe(true);
+    // Once: the same question opened a second time by the house, with other keys, is refused and leaves the first's alone ...
+    expectError((await openPool(w, { ...ask, operators: [op3.address] })).sent, "DuplicateQuestion");
+    expect([...keysOf(named.campaign)]).toEqual(written);
+    // ... and a baker's join, which rewrites the campaign's counters, leaves the keys and byte 765 as they were.
+    expectOk(await join(w, await fundedWallet(w), named.campaign, { side: P.Side.Yes, amount: P.SOL }));
+    expect([...keysOf(named.campaign)]).toEqual(written);
+    expect(accountData(w, named.campaign)[765]).toBe(0);
+    expect(readCampaign(w, named.campaign).origin).toBe(P.Origin.House);
+    // One key only: the second slot stays zero; a trailer of two zero keys and no trailer at all leave the reserve zero.
+    const one = await openedPool(w, { ...ask, target: ask.target + 1n, operators: [op1.address] });
+    expect([...keysOf(one.campaign).slice(0, 32)]).toEqual([...key(op1.address)]);
     expect(
-      accountData(w, none.campaign)
-        .slice(765, 830)
+      keysOf(one.campaign)
+        .slice(32)
         .every((b) => b === 0),
     ).toBe(true);
+    const empty: [bigint, Address[] | undefined][] = [
+      [2n, []],
+      [3n, undefined],
+    ];
+    for (const [extra, operators] of empty) {
+      const none = await openedPool(w, { ...ask, target: ask.target + extra, operators });
+      expect(
+        accountData(w, none.campaign)
+          .slice(765, 830)
+          .every((b) => b === 0),
+      ).toBe(true);
+    }
   });
 
   test("a house campaign with no operator is still a demonstration: the house, the team and the admin cannot join it", async () => {
@@ -95,7 +99,7 @@ describe("house demonstration of kinds 11 to 14", () => {
     const o = await openedPool(w, {
       kind: K.ClmmFeesAtLeast,
       target: targets[K.ClmmFeesAtLeast]!,
-      deadlineAt: now(w.client) + WEEK,
+      deadlineAt: deadlineOf(w, K.ClmmFeesAtLeast),
     });
     for (const who of [w.opener, w.team, w.admin])
       for (const sent of await fourJoins(w, who, o.campaign)) expectError(sent, "OperatorCannotJoin");
@@ -107,7 +111,7 @@ describe("house demonstration of kinds 11 to 14", () => {
     const o = await openedPool(w, {
       kind: K.DammV2FeesAtLeast,
       target: targets[K.DammV2FeesAtLeast]!,
-      deadlineAt: now(w.client) + WEEK,
+      deadlineAt: deadlineOf(w, K.DammV2FeesAtLeast),
       path: "paid",
     });
     expectOk(await join(w, w.team, o.campaign, { side: P.Side.Yes, amount: P.SOL }));
@@ -119,7 +123,11 @@ describe("house demonstration of kinds 9 to 18, the trailer", () => {
   test("a trailer rides only a kind 9 to 18, and only whole: any other length or kind is BadInstructionData", async () => {
     const w = await poolsWorld();
     const op = await fundedWallet(w);
-    const ask = { kind: K.DammV2FeesAtLeast, target: targets[K.DammV2FeesAtLeast]!, deadlineAt: now(w.client) + WEEK };
+    const ask = {
+      kind: K.DammV2FeesAtLeast,
+      target: targets[K.DammV2FeesAtLeast]!,
+      deadlineAt: deadlineOf(w, K.DammV2FeesAtLeast),
+    };
     // Kind 1 (SupplyAtMost) takes no operator: two zero keys after its arguments are refused all the same.
     const supply = await openPool(w, { ...ask, kind: K.SupplyAtMost, metric: DAMM_POOL, operators: [] });
     expectError(supply.sent, "BadInstructionData");
@@ -128,18 +136,33 @@ describe("house demonstration of kinds 9 to 18, the trailer", () => {
     expectOk((await openPool(w, { ...ask, operators: [op.address, op.address] })).sent);
   });
 
-  test("kind 9, Sprint 46's house opening, now refuses the house, the team and the admin as well", async () => {
-    const w = await questionsWorld();
-    const deadlineAt = now(w.client) + WEEK;
-    const o = await openedClock(w, {
-      kind: K.ClockAtLeast,
-      metric: CLOCK_SYSVAR,
-      target: S0 + 2_000_000n,
-      deadlineAt,
-      path: "house",
-    });
-    for (const who of [w.opener, w.team, w.admin])
-      for (const sent of await fourJoins(w, who, o.campaign)) expectError(sent, "OperatorCannotJoin");
-    expectOk(await join(w, await fundedWallet(w), o.campaign, { side: P.Side.Yes, amount: P.SOL }));
+  test("a 143-byte house_open_campaign is accepted on kinds 9 to 18 and is BadInstructionData on every other kind", async () => {
+    const w = await poolsWorld();
+    const ask = { target: targets[K.DammV2FeesAtLeast]!, deadlineAt: deadlineOf(w, K.DammV2FeesAtLeast) };
+    const trailer = new Uint8Array(64);
+    // Kinds 1 to 4 (kinds 5, 7 and 19 need the curve's config, the pool's four accounts or a Cake, which the SDK builder asks for first): the trailer is refused before anything else is read (kind 6 is retired and refused earlier; kinds 0 and 8
+    // name a price feed, which the kit's zero feed fails first with FeedNotOnList, so their trailer is the host test's: every kind 0 to 19).
+    for (const kind of [1, 2, 3, 4]) {
+      const sent = (await openPool(w, { ...ask, kind, metric: DAMM_POOL, trailer })).sent;
+      try {
+        expectError(sent, "BadInstructionData");
+      } catch (error) {
+        throw new Error(`kind ${kind}: ${(error as Error).message}`);
+      }
+    }
+    // Kinds 12 and 15 to 18 have no reader (12 is not listed, 15 to 18 are unbuilt): the trailer passes its own check and the
+    // opening stops where it stopped without one, at the kind's switch, never at the trailer.
+    for (const kind of [12, 15, 16, 17, 18]) {
+      const sent = (await openPool(w, { ...ask, kind, metric: DAMM_POOL, trailer })).sent;
+      expect(!sent.ok && sent.error.includes("BadInstructionData")).toBe(false);
+      expect(sent.ok).toBe(false);
+    }
+    for (const kind of [0, 8])
+      expectError((await openPool(w, { ...ask, kind, metric: DAMM_POOL, trailer })).sent, "FeedNotOnList");
+    // Kinds 11, 13 and 14 open with it (their worlds are the tests above); kinds 9 and 10 are ./questions-pools-behaviour's.
+    for (const kind of OPEN_KINDS)
+      expectOk(
+        (await openPool(w, { ...ask, kind, target: targets[kind]!, deadlineAt: deadlineOf(w, kind), trailer })).sent,
+      );
   });
 });

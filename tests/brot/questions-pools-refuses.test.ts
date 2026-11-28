@@ -1,16 +1,26 @@
 /**
  * Purpose: what an opening of kinds 11 to 14 refuses on the binary in LiteSVM (QUESTION-FORMATS-SPEC sections 3.2, 5.3, 6.1 and
- *          12; Sprint 53): a wallet without the public bits (`SourceNotPublic`), a source whose floor is zero (`SubjectBelowFloor`),
- *          the formats section unset, each reader's rows in their order, kind 14's config and window. The openings that succeed
- *          and settle are ./questions-pools.test.ts's. Needs the SBF build (the devnet one). Filter:
- *          `bun test tests/ -t "what an opening refuses"`.
- * Version: 0.1.0
+ *          12; Sprint 53): a wallet without the public bits (`SourceNotPublic`), a source whose floor is zero
+ *          (`SubjectBelowFloor`), the formats section unset, kind 12 on every path (`ReaderKindNotOpen`: not listed, no real byte)
+ *          and kind 14's rows, its deadline being the window's end included. The readers' own rows are
+ *          ./questions-pools-readers.test.ts's; the openings that succeed and settle, ./questions-pools.test.ts's. Needs the SBF
+ *          build (the devnet one). Filter: `bun test tests/ -t "what an opening refuses"`.
+ * Version: 0.2.0 (Sprint 53's fix round: kind 12's refusal, kind 14's deadline; the readers' rows moved out)
  * Sprint:  53 (kinds 11 to 14 and the house demonstrations)
  */
 import { describe, expect, test } from "bun:test";
 
 import * as P from "./program";
-import { CLMM_POOL, DAMM_POOL, openPool, poolsWorld, REAL, setPools, type PoolsWorld } from "./questions-pools-kit";
+import {
+  CLMM_POOL,
+  OPEN_KINDS,
+  poolsWorld,
+  REAL,
+  setPools,
+  windowDeadline,
+  type PoolsWorld,
+} from "./questions-pools-kit";
+import { openPool } from "./questions-pools-open";
 import { setFixture } from "./readers";
 import { expectError, expectOk, now } from "./setup";
 
@@ -26,16 +36,15 @@ const TARGETS: Record<number, bigint> = {
 };
 
 describe("kinds 11 to 14: what an opening refuses", () => {
-  const week = (w: PoolsWorld) => now(w.client) + WEEK;
   const ask = (w: PoolsWorld, kind: number, over: Record<string, unknown> = {}) => ({
     kind,
     target: TARGETS[kind]!,
-    deadlineAt: week(w),
+    deadlineAt: kind === K.DbcGraduatedWithin ? windowDeadline(w, WINDOW) : now(w.client) + WEEK,
     ...over,
   });
 
   test("a wallet needs the kind's and the source's public bits; the house does not", async () => {
-    for (const kind of [K.DammV2FeesAtLeast, K.AmmLockedLpAtLeast, K.ClmmFeesAtLeast, K.DbcGraduatedWithin]) {
+    for (const kind of OPEN_KINDS) {
       const closed = await poolsWorld({ public: false });
       expectError((await openPool(closed, { ...ask(closed, kind), path: "paid" })).sent, "SourceNotPublic");
       expectOk((await openPool(closed, { ...ask(closed, kind), path: "house" })).sent);
@@ -48,7 +57,6 @@ describe("kinds 11 to 14: what an opening refuses", () => {
     const floors = (source: number) => Array.from({ length: 14 }, (_, i) => (i === source ? 0 : 50_000));
     for (const [kind, source] of [
       [K.DammV2FeesAtLeast, 6],
-      [K.AmmLockedLpAtLeast, 7],
       [K.ClmmFeesAtLeast, 8],
       [K.DbcGraduatedWithin, 5],
     ] as const) {
@@ -60,17 +68,14 @@ describe("kinds 11 to 14: what an opening refuses", () => {
     expectError((await openPool(unset, ask(unset, K.DammV2FeesAtLeast))).sent, "FormatsSectionUnset");
   });
 
-  test("the readers' rows on the binary: owner, layout, the target reached, too close, and a pool with no SOL side", async () => {
+  test("kind 12 opens nowhere: with its bits, its section, its floor and its public bits all set, the house's and a wallet's opening are ReaderKindNotOpen", async () => {
+    // The reader is built and tested on SYNTHETIC bytes (offset 395 is on no real byte), so the program does not list it.
     const w = await poolsWorld();
-    const kind = K.DammV2FeesAtLeast;
-    expectError((await openPool(w, ask(w, kind, { target: REAL.dammProtocolA }))).sent, "TargetAlreadyTouched");
-    expectError((await openPool(w, ask(w, kind, { target: REAL.dammProtocolA + 1n }))).sent, "TargetTooClose");
-    expectError((await openPool(w, ask(w, kind, { metric: CLMM_POOL }))).sent, "ReaderWrongOwner");
-    expectError((await openPool(w, ask(w, K.ClmmFeesAtLeast, { metric: DAMM_POOL }))).sent, "ReaderWrongOwner");
-    setFixture(w.client, "damm-sol-usdc", { mutate: (data) => data.fill(7, 168, 232) });
-    expectError((await openPool(w, ask(w, kind))).sent, "PoolHasNoSolSide");
-    setFixture(w.client, "damm-sol-usdc", { mutate: (data) => (data[0] ^= 1) });
-    expectError((await openPool(w, ask(w, kind))).sent, "ReaderBadLayout");
+    for (const path of ["house", "paid"] as const)
+      expectError((await openPool(w, { ...ask(w, K.AmmLockedLpAtLeast), path })).sent, "ReaderKindNotOpen");
+    // A zero floor does not change it: the kind never reaches the section's rows.
+    const zero = await poolsWorld({ floors: Array.from({ length: 14 }, (_, i) => (i === 7 ? 0 : 50_000)) });
+    expectError((await openPool(zero, ask(zero, K.AmmLockedLpAtLeast))).sent, "ReaderKindNotOpen");
   });
 
   test("kind 14's rows: the config, a launch by slot, the window's bounds and end, a curve already graduated, a window already over", async () => {
@@ -81,10 +86,6 @@ describe("kinds 11 to 14: what an opening refuses", () => {
     expectError((await openPool(w, { ...ok, config: CLMM_POOL })).sent, "CurveConfigMismatch");
     expectError((await openPool(w, { ...ok, target: 59n })).sent, "WindowOutOfRange");
     expectError((await openPool(w, { ...ok, target: 31_536_001n })).sent, "WindowOutOfRange");
-    expectError(
-      (await openPool(w, { ...ok, target: WINDOW, deadlineAt: now(w.client) + P.DAY })).sent,
-      "WindowOutOfRange",
-    );
     setPools(w, { dbc: { launch: w.launch - 4n * P.DAY } });
     expectError((await openPool(w, ok)).sent, "AnswerImpossibleAtBirth");
     setPools(w, { dbc: { launch: w.launch, graduatedAt: w.launch + 5n } });
@@ -99,5 +100,15 @@ describe("kinds 11 to 14: what an opening refuses", () => {
     setPools(w, {});
     setFixture(w.client, "dbc-config-85sol", { mutate: (data) => (data[234] = 0) });
     expectError((await openPool(w, ok)).sent, "CurveStartsBySlot");
+  });
+
+  test("kind 14's deadline is the window's end on the 300 s grid: a week later, a grid step later or a second before it is WindowOutOfRange", async () => {
+    const w = await poolsWorld();
+    const end = w.launch + WINDOW;
+    const at = (deadlineAt: bigint) => openPool(w, { ...ask(w, K.DbcGraduatedWithin), deadlineAt });
+    // The old rule took any deadline after the end (red team M2): a week out left the money parked 601,801 s after the window.
+    for (const deadlineAt of [now(w.client) + WEEK, end + 300n, end - 1n])
+      expectError((await at(deadlineAt)).sent, "WindowOutOfRange");
+    for (const deadlineAt of [end, end + 299n]) expectOk((await at(deadlineAt)).sent);
   });
 });

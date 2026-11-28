@@ -3,11 +3,12 @@
  *          questions 26, 27, 28, 31 and 35, Sprint 53), in SOL and in USDC: opened by the house with two operator keys,
  *          joined on both sides, resolved YES (the counter reaches its target, or the curve graduates inside its window),
  *          NO (it does not, or the curve graduates after the window) and voided when the pool is gone, then settled to the
- *          close. Kinds 11 and 13 run on REAL mainnet bytes (a DAMM v2 pool; Raydium's CLMM pool re-owned to the devnet
- *          program), kind 14 on REAL DBC bytes with two fields edited, kind 12 on a SYNTHETIC pool (no account of
- *          Meteora's older AMM is in the fixtures). What an opening refuses is ./questions-pools-refuses.test.ts's. Needs the
- *          SBF build (the devnet one). Filter: `bun test tests/ -t "kinds 11 to 13"`.
- * Version: 0.1.0
+ *          close. Kinds 11 and 13 run on REAL mainnet bytes (a DAMM v2 pool; Raydium's CLMM pool RE-OWNED to the devnet
+ *          program), kind 14 on REAL DBC bytes with two fields EDITED. Kind 12 (a SYNTHETIC older-AMM pool: no account of
+ *          Meteora's older AMM is in the fixtures) is not listed in the program's `has_reader`, so it opens nowhere and has no
+ *          case here: its refusal is ./questions-pools-refuses.test.ts's, with what an opening refuses. Needs the SBF build
+ *          (the devnet one). Filter: `bun test tests/ -t "kinds 11 to 13"`.
+ * Version: 0.2.0 (Sprint 53's fix round: no kind 12, kind 14's deadline is the window's end, met_late as kind 5's)
  * Sprint:  53 (kinds 11 to 14 and the house demonstrations)
  */
 import { describe, expect, test } from "bun:test";
@@ -18,7 +19,8 @@ import { readCampaign } from "./flows";
 import * as P from "./program";
 import { clockAt } from "./questions-clock-kit";
 import { bake } from "./questions-clock-settle";
-import { METRIC, openedPool, openPool, poolsWorld, REAL, setPools, type PoolsWorld } from "./questions-pools-kit";
+import { openedPool } from "./questions-pools-open";
+import { METRIC, poolsWorld, REAL, setPools, windowDeadline, type PoolsWorld } from "./questions-pools-kit";
 import { settleHouse } from "./questions-pools-settle";
 import { setFixture } from "./readers";
 import { expectError, expectOk, fundedWallet, now, send } from "./setup";
@@ -29,7 +31,14 @@ const K = P.ReaderKind;
 const GAP = 10_000_000_000n;
 
 /** One kind's question: its target, how its pool reaches it, and the scenarios' outcomes. */
-type Case = { name: string; kind: number; target: bigint; reach: (w: PoolsWorld) => void };
+type Case = {
+  name: string;
+  kind: number;
+  target: bigint;
+  reach: (w: PoolsWorld) => void;
+  /** The deadline: a week out, unless the kind's rule says otherwise (kind 14's is the window's end). */
+  deadline?: (w: PoolsWorld) => bigint;
+};
 const w14 = (w: PoolsWorld, graduatedAt: bigint) => setPools(w, { dbc: { launch: w.launch, graduatedAt } });
 const cases: Case[] = [
   {
@@ -37,12 +46,6 @@ const cases: Case[] = [
     kind: K.DammV2FeesAtLeast,
     target: REAL.dammProtocolA + 17n * P.SOL,
     reach: (w) => setPools(w, { damm: REAL.dammProtocolA + 17n * P.SOL }),
-  },
-  {
-    name: "question 31: the pool locks 1.5 million LP (kind 12, SYNTHETIC pool)",
-    kind: K.AmmLockedLpAtLeast,
-    target: 1_500_000n,
-    reach: (w) => setPools(w, { amm: 1_500_000n }),
   },
   {
     name: "question 28: the CLMM pool collects 300 more SOL in fees (kind 13)",
@@ -58,9 +61,10 @@ async function run(
   usdc: boolean,
   act: (w: PoolsWorld, deadlineAt: bigint) => void,
   expected: [number, number],
+  metLate = false,
 ) {
   const w = await poolsWorld();
-  const deadlineAt = now(w.client) + WEEK;
+  const deadlineAt = c.deadline ? c.deadline(w) : now(w.client) + WEEK;
   const ops = [(await fundedWallet(w)).address, (await fundedWallet(w)).address];
   const o = await openedPool(w, { kind: c.kind, target: c.target, deadlineAt, usdc, operators: ops });
   const { bakers, stake, spent } = await bake(w, o.campaign, usdc);
@@ -68,7 +72,7 @@ async function run(
   expectOk(await send(w, [buildResolveCampaign({ campaign: o.campaign, metricAccount: METRIC[c.kind]! })]));
   const k = readCampaign(w, o.campaign);
   expect([k.outcome, k.void_reason]).toEqual(expected);
-  expect(k.met_late).toBe(false);
+  expect(k.met_late).toBe(metLate);
   const settled = await settleHouse(w, o.campaign, bakers);
   expect(settled.gone).toBe(true);
   if (k.outcome !== Void) {
@@ -84,7 +88,7 @@ const after = (w: PoolsWorld, deadlineAt: bigint) => {
   clockAt(w, { slot: c.slot, epoch: c.epoch, unix: deadlineAt + 1n });
 };
 
-describe("kinds 11 to 13: a pool's counter reaches its target", () => {
+describe("kinds 11 to 13: a pool's counter reaches its target (REAL mainnet bytes: the CLMM pool RE-OWNED, the counter EDITED to reach it)", () => {
   for (const usdc of [false, true])
     for (const c of cases) {
       test(`${usdc ? "USDC" : "SOL"}: ${c.name}: YES at the target before the deadline, settled to the close`, async () => {
@@ -123,9 +127,15 @@ describe("kinds 11 to 13: a pool's counter reaches its target", () => {
 
 /** Question 35: the curve graduates within three days of its launch (kind 14). The launch is `w.launch`, ten minutes ago. */
 const WINDOW = 3n * P.DAY;
-const within: Case = { name: "question 35", kind: K.DbcGraduatedWithin, target: WINDOW, reach: () => {} };
+const within: Case = {
+  name: "question 35",
+  kind: K.DbcGraduatedWithin,
+  target: WINDOW,
+  reach: () => {},
+  deadline: (w) => windowDeadline(w, WINDOW),
+};
 
-describe("kind 14: a curve graduates within its window", () => {
+describe("kind 14: a curve graduates within its window (REAL DBC bytes with the launch, the config and the stamp EDITED)", () => {
   for (const usdc of [false, true]) {
     test(`${usdc ? "USDC" : "SOL"}: graduated inside the window is YES at once, settled to the close`, async () => {
       const k = await run(within, usdc, (w) => w14(w, w.launch + 100n), [Yes, P.VoidReason.None]);
@@ -134,16 +144,16 @@ describe("kind 14: a curve graduates within its window", () => {
     test(`${usdc ? "USDC" : "SOL"}: graduated at the window's last second is YES`, async () => {
       await run(within, usdc, (w) => w14(w, w.launch + WINDOW), [Yes, P.VoidReason.None]);
     });
-    test(`${usdc ? "USDC" : "SOL"}: graduated a second after the window is NO after the deadline, not flagged late`, async () => {
-      await run(within, usdc, (w, d) => (w14(w, w.launch + WINDOW + 1n), after(w, d)), [No, P.VoidReason.None]);
+    test(`${usdc ? "USDC" : "SOL"}: graduated a second after the window is NO after the deadline, flagged met late as kind 5's`, async () => {
+      await run(within, usdc, (w, d) => (w14(w, w.launch + WINDOW + 1n), after(w, d)), [No, P.VoidReason.None], true);
     });
     test(`${usdc ? "USDC" : "SOL"}: never graduating is NO after the deadline`, async () => {
       await run(within, usdc, after, [No, P.VoidReason.None]);
     });
   }
-  test("before the deadline a late graduation waits, and a curve with a stamp of zero is NO flagged late", async () => {
+  test("before the deadline a late graduation waits; after it, a late stamp and a stamp of zero are NO flagged met late", async () => {
     const w = await poolsWorld();
-    const deadlineAt = now(w.client) + WEEK;
+    const deadlineAt = windowDeadline(w, WINDOW);
     const o = await openedPool(w, { kind: K.DbcGraduatedWithin, target: WINDOW, deadlineAt });
     w14(w, w.launch + WINDOW + 1n);
     expectError(

@@ -1,9 +1,11 @@
 /**
  * Purpose: section 13's budget for kinds 11 to 14 (QUESTION-FORMATS-SPEC: `resolve_campaign`, kinds 9 to 18, 60k CU): one
  *          opened campaign per kind and path (YES, NO after the deadline, a pool that is gone), the pool moved there, and the
- *          `resolve_campaign` to measure; ./questions-pools-cu.test.ts holds the least and the greatest of 24 runs under the
- *          budget and scripts/measure-cu.ts prints one run of each.
- * Version: 0.1.0
+ *          `resolve_campaign` to measure; and the OPENING of each kind by the house WITH the operators' 64-byte trailer (kind 14's
+ *          with its `PoolConfig` as the tenth account), which the specification gives no line for [PROP: 40,000 CU: the least of 24
+ *          is 14,000 to 18,000 and the greatest moves by 1,500 CU a bump try, up to 30,400 measured for kind 14 (8 tries)]. ./questions-pools-cu.test.ts holds the least and the greatest of 24 runs
+ *          under each line and scripts/measure-cu.ts prints one run of each. Kind 12 is not listed in the program: no rows.
+ * Version: 0.2.0 (Sprint 53's fix round: the openings, kind 14's deadline, no kind 12)
  * Sprint:  53 (kinds 11 to 14)
  */
 import type { Instruction } from "@solana/kit";
@@ -12,12 +14,15 @@ import { buildResolveCampaign } from "@brot/sdk/tx";
 
 import * as P from "./program";
 import { clockAt } from "./questions-clock-kit";
-import { METRIC, openedPool, poolsWorld, REAL, setPools, type PoolsWorld } from "./questions-pools-kit";
+import { METRIC, poolsWorld, REAL, setPools, windowDeadline, type PoolsWorld } from "./questions-pools-kit";
+import { openedPool, openingOf } from "./questions-pools-open";
 import { setFixture } from "./readers";
-import { now } from "./setup";
+import { fundedWallet, now } from "./setup";
 
 /** Section 13: `resolve_campaign` for kinds 9 to 18. */
 export const POOLS_RESOLVE_BUDGET = 60_000;
+/** The opening of kinds 11 to 14 with the trailer: no line in the specification, proposed here. */
+export const POOLS_OPEN_BUDGET = 40_000;
 const K = P.ReaderKind;
 const WINDOW = 3n * P.DAY;
 const GAP = 300n * P.SOL;
@@ -29,7 +34,6 @@ const CASES: Record<string, Case> = {
     target: REAL.dammProtocolA + 17n * P.SOL,
     reach: (w) => setPools(w, { damm: REAL.dammProtocolA + 17n * P.SOL }),
   },
-  "kind 12": { kind: K.AmmLockedLpAtLeast, target: 1_500_000n, reach: (w) => setPools(w, { amm: 1_500_000n }) },
   "kind 13": {
     kind: K.ClmmFeesAtLeast,
     target: REAL.clmmFees0 + GAP,
@@ -42,25 +46,52 @@ const CASES: Record<string, Case> = {
   },
 };
 
+/** A week out, and for kind 14 the window's end on the grid. */
+const deadlineOf = (w: PoolsWorld, c: Case) =>
+  c.kind === K.DbcGraduatedWithin ? windowDeadline(w, WINDOW) : now(w.client) + 7n * P.DAY;
+
 const after = (w: PoolsWorld, deadlineAt: bigint) => {
   const c = w.client.svm.getClock();
   clockAt(w, { slot: c.slot, epoch: c.epoch, unix: deadlineAt + 1n });
 };
 
+export type Make = () => Promise<{ w: PoolsWorld; ix: Instruction }>;
+
 /** Each case's world, its campaign opened by the house, the pool moved, and the `resolve_campaign` to send. */
-export const POOLS_RESOLVES: Record<string, () => Promise<{ w: PoolsWorld; ix: Instruction }>> = Object.fromEntries(
+export const POOLS_RESOLVES: Record<string, Make> = Object.fromEntries(
   Object.entries(CASES).flatMap(([name, c]) =>
     (["YES", "NO", "a pool that is gone"] as const).map((what) => [
       `resolve_campaign (${name}, ${what})`,
       async () => {
         const w = await poolsWorld();
-        const deadlineAt = now(w.client) + 7n * P.DAY;
+        const deadlineAt = deadlineOf(w, c);
         const o = await openedPool(w, { kind: c.kind, target: c.target, deadlineAt });
         if (what === "YES") c.reach(w);
         else after(w, deadlineAt);
         if (what === "a pool that is gone")
           setFixture(w.client, "damm-sol-usdc", { at: METRIC[c.kind]!, owner: P.SPL_TOKEN_PROGRAM_ID });
         return { w, ix: buildResolveCampaign({ campaign: o.campaign, metricAccount: METRIC[c.kind]! }) };
+      },
+    ]),
+  ),
+);
+
+/** The house's opening of each kind with two operator keys in the trailer (kind 14: and its config account), in SOL and in USDC. */
+export const POOLS_OPENS: Record<string, Make> = Object.fromEntries(
+  Object.entries(CASES).flatMap(([name, c]) =>
+    [false, true].map((usdc) => [
+      `house_open_campaign (${name}, with the trailer${c.kind === K.DbcGraduatedWithin ? " and the config" : ""}, ${usdc ? "USDC" : "SOL"})`,
+      async () => {
+        const w = await poolsWorld();
+        const operators = [(await fundedWallet(w)).address, (await fundedWallet(w)).address];
+        const { ix } = await openingOf(w, {
+          kind: c.kind,
+          target: c.target,
+          deadlineAt: deadlineOf(w, c),
+          usdc,
+          operators,
+        });
+        return { w, ix };
       },
     ]),
   ),

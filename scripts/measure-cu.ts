@@ -3,7 +3,7 @@
  *          size, in the Sprint 03 "Measurements" table's shape (T3). Runs in LiteSVM against
  *          target/deploy/brot_markets.so, so it needs the built binary (integration, not now).
  * Usage:   bun scripts/measure-cu.ts
- * Version: 0.0.7 (Sprint 53, part B: kinds 11 to 14's resolutions; 0.0.6, Sprint 52 fix round: F9, F10, F11, the race join and the ten-curve opening, and the note on what a figure is; 0.0.5, Sprint 52, part B: a race's touch, liveness and resolution; 0.0.4, Sprint 49: the pot, section 13; 0.0.3, Sprint 47: kind 19 and the Cake, QUESTION-FORMATS-SPEC section 13; 0.0.2, Sprint 46: kinds 9 and 10)
+ * Version: 0.0.8 (Sprint 53, part B's fix round: kinds 11, 13 and 14's openings with the trailer; 0.0.7, part B: kinds 11 to 14's resolutions; 0.0.6, Sprint 52 fix round: F9, F10, F11, the race join and the ten-curve opening, and the note on what a figure is; 0.0.5, Sprint 52, part B: a race's touch, liveness and resolution; 0.0.4, Sprint 49: the pot, section 13; 0.0.3, Sprint 47: kind 19 and the Cake, QUESTION-FORMATS-SPEC section 13; 0.0.2, Sprint 46: kinds 9 and 10)
  * Sprint:  04 (lane F); 46; 47; 49; 52; 53
  */
 import { statSync } from "node:fs";
@@ -14,7 +14,7 @@ import { PROGRAM_SO } from "../tests/brot/program";
 import { CAKE_CU } from "../tests/brot/questions-cake-cu";
 import { GUESS_CU } from "../tests/brot/questions-guess-cu";
 import { RESOLVES } from "../tests/brot/questions-clock-cu";
-import { POOLS_RESOLVES } from "../tests/brot/questions-pools-cu";
+import { POOLS_OPENS, POOLS_RESOLVES } from "../tests/brot/questions-pools-cu";
 import { NEW_CU } from "../tests/brot/questions-new-cu-rows";
 import { POT_CU } from "../tests/brot/questions-pot-cu";
 import { RACE_CU } from "../tests/brot/questions-race-cu";
@@ -33,8 +33,10 @@ const rows: string[] = ["| Instruction (LiteSVM, integrated binary) | Compute un
 const all = [
   ...Object.entries(BASELINES),
   ...Object.entries(RESOLVES),
-  // Sprint 53: kinds 11 to 14's resolutions, against section 13's 60,000 CU (tests/brot/questions-pools-cu.ts).
+  // Sprint 53: kinds 11 to 14's resolutions, against section 13's 60,000 CU, and their openings with the operators' trailer
+  // (tests/brot/questions-pools-cu.ts; fix round: the openings, 30,000 CU proposed).
   ...Object.entries(POOLS_RESOLVES),
+  ...Object.entries(POOLS_OPENS),
   ...Object.entries(CAKE_CU),
   ...Object.entries(POT_CU),
   // Sprint 52: the typed guess (tests/brot/questions-guess-cu.ts); `PotGuessRecount` is in BASELINES.

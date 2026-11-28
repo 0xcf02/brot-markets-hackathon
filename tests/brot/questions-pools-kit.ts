@@ -4,31 +4,31 @@
  *          the formats section set (the four sources public only when asked); the captured pools written into it (DAMM
  *          v2's two mainnet pools as they are; Raydium's CLMM pool re-owned to a program the devnet build reads; a DBC
  *          pool edited into a time-launched curve, REAL bytes with two fields changed; a SYNTHETIC older-AMM pool); and an
- *          opening of any of the four by the paid path or by the house's, which appends kind 14's `PoolConfig` account and
- *          the operator keys' 64-byte trailer that the SDK's builder does not know yet (lane qw's).
- * Version: 0.1.0
+ *          opening of any of the four is ./questions-pools-open.ts's. Kind 12 is out of the
+ *          program's `has_reader` (no real byte): its bit is switched on here so a test can show it still opens nowhere.
+ * Version: 0.2.0 (Sprint 53's fix round: `OPEN_KINDS`, `windowDeadline`, an optional edited DAMM pool for the mode byte)
  * Sprint:  53 (kinds 11 to 14 and the house demonstrations)
  */
-import { AccountRole, address, getAddressEncoder, type Address, type Instruction } from "@solana/kit";
-
-import { Currency } from "@brot/sdk/read";
-import { buildHouseOpenCampaign, buildOpenCampaign } from "@brot/sdk/tx";
+import { address, type Address } from "@solana/kit";
 
 import { DEFAULT_LIMITS, DEFAULT_SWITCHES } from "./config-defaults";
-import { newId } from "./flows";
 import { defaultFormats } from "./formats-kit";
 import { grant } from "./free-openings";
 import * as I from "./instructions";
-import { version } from "./p1-support";
 import * as P from "./program";
-import { questionMarkerOf } from "./question";
 import { FIXTURES, setFixture, setRawAccount } from "./readers";
 import { expectOk, now, send, type World } from "./setup";
-import { USD, usdcWorld, V1_ON, type UsdcWorld } from "./usdc-support";
+import { usdcWorld, V1_ON, type UsdcWorld } from "./usdc-support";
 
 export const KINDS = [
   P.ReaderKind.DammV2FeesAtLeast,
   P.ReaderKind.AmmLockedLpAtLeast,
+  P.ReaderKind.ClmmFeesAtLeast,
+  P.ReaderKind.DbcGraduatedWithin,
+] as const;
+/** The kinds the program lists in `has_reader`: kind 12 has a reader but is not listed (no captured pool), so it opens nowhere. */
+export const OPEN_KINDS = [
+  P.ReaderKind.DammV2FeesAtLeast,
   P.ReaderKind.ClmmFeesAtLeast,
   P.ReaderKind.DbcGraduatedWithin,
 ] as const;
@@ -42,6 +42,7 @@ export const AMM_V1 = address("Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB");
 /** The offsets the tests edit: DAMM v2's `total_protocol_a_fee`, the CLMM's `total_fees_token_0`, the older AMM's locked LP,
  * the DBC pool's activation point, migration progress and stamp, and the DBC config's activation type. */
 export const AT = {
+  collectFeeMode: 484,
   dammProtocolA: 600,
   dammProtocolB: 608,
   clmmFees0: 1032,
@@ -73,11 +74,15 @@ const u64 = (v: bigint) => {
 export type PoolsWorld = UsdcWorld & { launch: bigint };
 
 export async function poolsWorld(
-  o: { public?: boolean; formats?: boolean; floors?: number[] } = {},
+  o: { public?: boolean; formats?: boolean; floors?: number[]; fornada?: boolean } = {},
 ): Promise<PoolsWorld> {
   const base = await usdcWorld();
   const w = { ...base, launch: now(base.client) - 600n };
-  const switches = { kinds_enabled: DEFAULT_SWITCHES.kinds_enabled | KIND_BITS, features_enabled: V1_ON };
+  const FORNADA_BIT = 1_024;
+  const switches = {
+    kinds_enabled: DEFAULT_SWITCHES.kinds_enabled | KIND_BITS,
+    features_enabled: V1_ON | (o.fornada ? FORNADA_BIT : 0),
+  };
   expectOk(await send(w, [await I.setSwitchesIx(w.admin, switches)]));
   const limits = { ...DEFAULT_LIMITS, house_kinds: DEFAULT_LIMITS.house_kinds | KIND_BITS };
   expectOk(await send(w, [await I.setLimitsIx(w.admin, limits)]));
@@ -89,14 +94,30 @@ export async function poolsWorld(
   return w;
 }
 
+/** Kind 14's deadline for a window: the window's end on the 300 s grid, from the end to less than 300 s after it. */
+export const windowDeadline = (w: { launch: bigint }, window: bigint) => {
+  const end = w.launch + window;
+  return end + ((300n - (end % 300n)) % 300n);
+};
+
 /** The pools as the tests need them, rewritten whenever a scenario moves a counter (`edit`: a value at an offset). */
 export function setPools(
   w: World & { launch: bigint },
-  edit: { damm?: bigint; clmm?: bigint; amm?: bigint; dbc?: { launch: bigint; graduatedAt?: bigint; raised?: bigint } },
+  edit: {
+    damm?: bigint;
+    dammMode?: number;
+    clmm?: bigint;
+    amm?: bigint;
+    dbc?: { launch: bigint; graduatedAt?: bigint; raised?: bigint };
+  },
 ) {
   const damm = edit.damm;
+  const mode = edit.dammMode;
   setFixture(w.client, "damm-sol-usdc", {
-    mutate: (data) => damm !== undefined && data.set(u64(damm), AT.dammProtocolA),
+    mutate: (data) => {
+      if (damm !== undefined) data.set(u64(damm), AT.dammProtocolA);
+      if (mode !== undefined) data[AT.collectFeeMode] = mode;
+    },
   });
   const clmm = edit.clmm;
   setFixture(w.client, "pool-clmm-sol-usdc", {
@@ -128,68 +149,3 @@ export const METRIC: Record<number, Address> = {
   [P.ReaderKind.ClmmFeesAtLeast]: CLMM_POOL,
   [P.ReaderKind.DbcGraduatedWithin]: DBC_POOL,
 };
-
-export type Ask = {
-  kind: number;
-  target: bigint;
-  deadlineAt: bigint;
-  usdc?: boolean;
-  path?: "paid" | "house";
-  operators?: Address[];
-  /** The trailer's raw bytes, whatever their length, in place of `operators`. */
-  trailer?: Uint8Array;
-  metric?: Address;
-  /** Kind 14's `PoolConfig`, passed by default; `false` omits it. */
-  config?: Address | false;
-};
-
-const concat = (...parts: ArrayLike<number>[]) => Uint8Array.from(parts.flatMap((p) => Array.from(p)));
-
-/** An opening of `a`: the SDK's builder, then what it does not know: kind 14's config at the tenth slot and the operators'
- * trailer. */
-export async function openPool(w: PoolsWorld, a: Ask) {
-  const id = newId();
-  const currency = a.usdc ? Currency.Usdc : Currency.Sol;
-  const usdc = a.usdc ? w.usdc : undefined;
-  const metric = a.metric ?? METRIC[a.kind]!;
-  const question = {
-    id,
-    kind: a.kind,
-    direction: P.Direction.Above,
-    feedId: new Uint8Array(32),
-    target: a.target,
-    deadlineAt: a.deadlineAt,
-    epoch: 0n,
-    expectedParamsVersion: await version(w),
-    currency,
-  };
-  let ix: Instruction =
-    (a.path ?? "house") === "house"
-      ? await buildHouseOpenCampaign({ opener: w.opener, args: question, metricAccount: metric, usdc })
-      : await buildOpenCampaign({
-          creator: w.creator,
-          args: { ...question, tier: P.Tier.Loaf, maxLamports: a.usdc ? 500n * USD : 10n * P.SOL },
-          metricAccount: metric,
-          usdc,
-        });
-  const accounts = [...ix.accounts!];
-  const config =
-    a.kind === P.ReaderKind.DbcGraduatedWithin && a.config !== false ? (a.config ?? DBC_CONFIG) : undefined;
-  if (config) accounts.splice(10, 0, { address: config, role: AccountRole.READONLY });
-  const keys = (a.operators ?? []).map((k) => getAddressEncoder().encode(k) as Uint8Array);
-  const trailer =
-    a.trailer ??
-    (a.operators ? concat(...keys, ...Array.from({ length: 2 - keys.length }, () => new Uint8Array(32))) : undefined);
-  ix = { ...ix, accounts, data: trailer ? concat(ix.data!, trailer) : ix.data };
-  const asked = { kind: a.kind, direction: P.Direction.Above, metric, target: a.target };
-  const marker = await questionMarkerOf({ ...asked, deadlineAt: a.deadlineAt, epoch: 0n, currency });
-  const sent = await send(w, [I.withSlot(ix, 4, { address: marker })]);
-  return { sent, campaign: await P.campaignPda(id), marker };
-}
-
-/** `openPool` that must succeed. */
-export async function openedPool(w: PoolsWorld, a: Ask) {
-  const o = await openPool(w, a);
-  expectOk(o.sent);
-  return o;
-}
