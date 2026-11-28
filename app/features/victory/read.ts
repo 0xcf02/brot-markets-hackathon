@@ -13,6 +13,7 @@ import { address, signature as toSignature } from "@solana/kit";
 import { entryAddress, type DecodedEvent, type SolanaRpc } from "@brot/sdk/read";
 
 import { eventsIn } from "@/features/my-entries/events-in";
+import { stopped } from "@/features/my-entries/patient-rpc";
 import { receivedOf, walkWin, type Win } from "./model";
 
 const PAGE = 25;
@@ -53,11 +54,14 @@ export async function readEntryWin(rpc: SolanaRpc, campaign: string, baker: stri
   let before: string | undefined;
   let ended = false;
   for (let page = 0; page < PAGES && !ended; page++) {
+    // The reader was let go (Sprint 53, red team L1): nothing more is asked, and nothing of this partial read is kept.
+    if (stopped(rpc)) return NONE;
     const listed = await signatures(rpc, at, before);
     ended = listed.length < PAGE;
     before = listed.at(-1)?.signature;
     const landed = listed.filter((s) => s.landed).map((s) => s.signature);
     for (let i = 0; i < landed.length; i += AT_ONCE) {
+      if (stopped(rpc)) return NONE;
       const batch = await Promise.all(landed.slice(i, i + AT_ONCE).map((sig) => eventsIn(rpc, sig)));
       for (const found of batch) {
         // Transactions come newest first; a transaction's own events are reversed to match.

@@ -41,6 +41,8 @@ export function PotWinBox({ pot }: { pot: PotSummary }) {
       );
     return () => {
       live = false;
+      // The wallet's win screen leaves the component's memory with the wallet (Sprint 53, privacy L2).
+      setFound(null);
       // The last surface to let go stops this wallet's reads under way and forgets its reader (Sprint 53, red team L8).
       letGo();
     };

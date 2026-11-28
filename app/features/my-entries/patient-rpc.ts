@@ -6,8 +6,10 @@
  *          (about 1, 2, 4 and 8 seconds, a little random so parallel reads do not come back together) outlast one
  *          window; any other error, or a fifth 429, fails as before. Each read gets its own client tied to a signal, so
  *          a read the page no longer wants (another wallet, the page left) stops instead of spending the limit.
- * Version: 0.1.1 (bigints as plain numbers, bug #10; 0.1.0, the creator's page)
- * Sprint:  the creator's page (after Sprint 19's creation box); bug #10 (2026-11-17)
+ *          Since Sprint 53's fix round a request made on a signal that is already aborted is never sent (the kit's transport only
+ *          listens for an abort that comes later), and `stopped(rpc)` tells a look's loops that their reader was let go.
+ * Version: 0.2.0 (Sprint 53: no request after the abort, `stopped`; 0.1.1 bigints as plain numbers, bug #10; 0.1.0, the creator's page)
+ * Sprint:  the creator's page (after Sprint 19's creation box); bug #10 (2026-11-17); 53 (red team L1)
  */
 import {
   createDefaultRpcTransport,
@@ -51,6 +53,8 @@ export function patient(
   return async <TResponse>(config: Parameters<RpcTransport>[0]) => {
     const request = { ...config, signal: config.signal ?? signal };
     for (let attempt = 0; ; attempt++) {
+      // Sprint 53 (red team L1): a read that starts after its signal aborted is refused here, not sent.
+      if (request.signal?.aborted) throw request.signal.reason;
       try {
         return await transport<TResponse>(request);
       } catch (error) {
@@ -66,4 +70,18 @@ export function patient(
  * numbers, as the site's main client's do (the SDK's withPlainIntegers: an extension's BigInt toJSON, bug #10).
  */
 export const patientRpc = (url: string, signal?: AbortSignal): SolanaRpc =>
-  createSolanaRpcFromTransport(patient(withPlainIntegers(createDefaultRpcTransport({ url })), { signal }));
+  readsStopWith(
+    createSolanaRpcFromTransport(patient(withPlainIntegers(createDefaultRpcTransport({ url })), { signal })),
+    signal,
+  );
+
+const STOPS = new WeakMap<object, AbortSignal>();
+
+/** Ties a reader to the signal that stops it, so a look's loops can ask `stopped`. Returns the reader. */
+export function readsStopWith<T extends object>(rpc: T, signal: AbortSignal | undefined): T {
+  if (signal) STOPS.set(rpc, signal);
+  return rpc;
+}
+
+/** Whether the reader's signal has aborted (its page or wallet is gone): a loop of reads ends instead of walking its page. */
+export const stopped = (rpc: object): boolean => STOPS.get(rpc)?.aborted === true;

@@ -15,8 +15,11 @@ import { belongsToLive, closedOpeningOf } from "@/features/pot/own-pots";
 import { CLOSED_PAGES_MAX, LIST_PAGE, OPEN_PAGES_MAX, type PotListApi } from "@/features/pot/own-reads";
 import type { PotLookup } from "./pot-wins";
 
-/** A lookup over the shared lists, whose pages it keeps for the look. */
-export function sharedPotLookup(api: PotListApi): PotLookup {
+/**
+ * A lookup over the shared lists, whose pages it keeps for the look. `gone` says the look was let go of: no page is asked after it
+ * (Sprint 53, differential L6; at most the 3 + 5 pages a look walks, none after the wallet left).
+ */
+export function sharedPotLookup(api: PotListApi, gone: () => boolean = () => false): PotLookup {
   const pages = new Map<string, Promise<PotSummary[]>>();
   const page = (closed: boolean, n: number) => {
     const key = `${closed}:${n}`;
@@ -26,6 +29,7 @@ export function sharedPotLookup(api: PotListApi): PotLookup {
   /** The pot's summary in the open list (every page until found or the bound). */
   const live = async (pot: string): Promise<PotSummary | null> => {
     for (let n = 0; n < OPEN_PAGES_MAX; n++) {
+      if (gone()) return null;
       const items = await page(false, n);
       const hit = items.find((s) => s.pot === pot);
       if (hit) return hit;
@@ -37,6 +41,7 @@ export function sharedPotLookup(api: PotListApi): PotLookup {
   const closed = async (pot: string, slot: bigint): Promise<PotSummary | null> => {
     const seen: PotSummary[] = [];
     for (let n = 0; n < CLOSED_PAGES_MAX; n++) {
+      if (gone()) return null;
       const items = await page(true, n);
       seen.push(...items);
       const oldest = items.at(-1);

@@ -12,6 +12,7 @@ import type { GlobalConfig, SolanaRpc } from "@brot/sdk/read";
 
 import { potItemShown, potSurfaceOpen } from "@/features/pot/gate";
 import type { PotListApi } from "@/features/pot/own-reads";
+import { stopped } from "@/features/my-entries/patient-rpc";
 import { findPotWins, paidPots, type PotLook } from "./pot-wins";
 import { sharedPotLookup } from "./pot-win-lists";
 import { signaturesOnce, type SignaturesOnce } from "./signatures";
@@ -27,7 +28,12 @@ export async function potWinLook(a: {
 }): Promise<PotLook> {
   if (!potSurfaceOpen(a.config, a.cluster)) return { wins: [], complete: true };
   const read = await paidPots(a.rpc, a.wallet, a.listed ?? signaturesOnce(a.rpc, a.wallet));
-  return findPotWins(read, a.wallet, sharedPotLookup(a.api), (p) =>
-    potItemShown(a.config, p.names, a.wallet, a.cluster),
+  const gone = () => stopped(a.rpc);
+  return findPotWins(
+    read,
+    a.wallet,
+    sharedPotLookup(a.api, gone),
+    (p) => potItemShown(a.config, p.names, a.wallet, a.cluster),
+    gone,
   );
 }
