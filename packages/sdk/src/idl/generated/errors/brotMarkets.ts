@@ -624,6 +624,12 @@ export const BROT_MARKETS_ERROR__HOUSE_FAILURE_RELABEL = 0x18e9; // 6377
 export const BROT_MARKETS_ERROR__CAKE_NOT_TOP_LEVEL = 0x18ea; // 6378
 /** RecordProofNotFirst: This price is not Pyth's first one published at or after the moment the record measures */
 export const BROT_MARKETS_ERROR__RECORD_PROOF_NOT_FIRST = 0x18eb; // 6379
+/** PoolHasNoSolSide: The pool has no wrapped-SOL side, so it has no SOL counter to read */
+export const BROT_MARKETS_ERROR__POOL_HAS_NO_SOL_SIDE = 0x18ec; // 6380
+/** CurveStartsBySlot: The curve's launch is set by slot, not by time, so it has no clock time to count a window from */
+export const BROT_MARKETS_ERROR__CURVE_STARTS_BY_SLOT = 0x18ed; // 6381
+/** FornadaLegIsDemonstration: A house demonstration is never a leg of a Fornada */
+export const BROT_MARKETS_ERROR__FORNADA_LEG_IS_DEMONSTRATION = 0x18ee; // 6382
 /** NotLedgerPoster: Only LedgerRules' poster posts a ledger total */
 export const BROT_MARKETS_ERROR__NOT_LEDGER_POSTER = 0x18fc; // 6396
 /** LedgerRuleNotAllowed: This rule is not on LedgerRules' allowlist */
@@ -687,6 +693,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__CURVE_CONFIG_MISMATCH
   | typeof BROT_MARKETS_ERROR__CURVE_HAS_TRANSFER_HOOK
   | typeof BROT_MARKETS_ERROR__CURVE_NOT_IN_SOL
+  | typeof BROT_MARKETS_ERROR__CURVE_STARTS_BY_SLOT
   | typeof BROT_MARKETS_ERROR__CURVE_TOO_SMALL
   | typeof BROT_MARKETS_ERROR__CUTOFF_NOT_FINAL
   | typeof BROT_MARKETS_ERROR__CUTOFF_NOT_MOVABLE
@@ -722,6 +729,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_COUNT
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_DUPLICATE
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_HELD
+  | typeof BROT_MARKETS_ERROR__FORNADA_LEG_IS_DEMONSTRATION
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_NOT_FINAL
   | typeof BROT_MARKETS_ERROR__FORNADA_LEG_NOT_OPEN
   | typeof BROT_MARKETS_ERROR__FORNADA_LEGS_MISMATCH
@@ -808,6 +816,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__PAYOUT_BELOW_RENT
   | typeof BROT_MARKETS_ERROR__PAYOUT_EXCEEDS_SNAPSHOT
   | typeof BROT_MARKETS_ERROR__PDA_MISMATCH
+  | typeof BROT_MARKETS_ERROR__POOL_HAS_NO_SOL_SIDE
   | typeof BROT_MARKETS_ERROR__POOL_MINT_AUTHORITY_LIVE
   | typeof BROT_MARKETS_ERROR__POOL_MINT_NOT_ALLOWED
   | typeof BROT_MARKETS_ERROR__POOL_NOT_TRADING
@@ -1001,6 +1010,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__CURVE_CONFIG_MISMATCH]: `Row 2: the config account passed after the nine slots is not the DBC pool's own`,
     [BROT_MARKETS_ERROR__CURVE_HAS_TRANSFER_HOOK]: `Row 2: the DBC pool is a transfer-hook pool, which this kind does not accept`,
     [BROT_MARKETS_ERROR__CURVE_NOT_IN_SOL]: `Row 2: the curve is not priced in SOL: its config's quote mint is not wSOL`,
+    [BROT_MARKETS_ERROR__CURVE_STARTS_BY_SLOT]: `The curve's launch is set by slot, not by time, so it has no clock time to count a window from`,
     [BROT_MARKETS_ERROR__CURVE_TOO_SMALL]: `Row 2: the curve's graduation threshold is below \`DBC_MIN_GRADUATION_LAMPORTS\``,
     [BROT_MARKETS_ERROR__CUTOFF_NOT_FINAL]: `A YES price result is tallied only once its proof is over 60 s old: an earlier proof could still move the cut-off`,
     [BROT_MARKETS_ERROR__CUTOFF_NOT_MOVABLE]: `The proof does not move the cut-off back: not earlier, not a YES price result, or a tally has started`,
@@ -1036,6 +1046,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__FORNADA_LEG_COUNT]: `A Fornada takes 3 to 5 legs`,
     [BROT_MARKETS_ERROR__FORNADA_LEG_DUPLICATE]: `A campaign is a leg of a Fornada once`,
     [BROT_MARKETS_ERROR__FORNADA_LEG_HELD]: `The campaign is a leg of a Fornada that has not recorded its result yet`,
+    [BROT_MARKETS_ERROR__FORNADA_LEG_IS_DEMONSTRATION]: `A house demonstration is never a leg of a Fornada`,
     [BROT_MARKETS_ERROR__FORNADA_LEG_NOT_FINAL]: `A leg is not final yet: its review window or its contest is not over`,
     [BROT_MARKETS_ERROR__FORNADA_LEG_NOT_OPEN]: `A leg must be an open campaign whose entries have not closed`,
     [BROT_MARKETS_ERROR__FORNADA_LEGS_MISMATCH]: `The legs passed are not the Fornada's: its legs in its order to buy, legs it has not recorded to settle`,
@@ -1122,6 +1133,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__PAYOUT_BELOW_RENT]: `This payout would leave an empty wallet below the rent-exempt minimum: anyone may fund the wallet first`,
     [BROT_MARKETS_ERROR__PAYOUT_EXCEEDS_SNAPSHOT]: `A payout would exceed the snapshot's distributable amount`,
     [BROT_MARKETS_ERROR__PDA_MISMATCH]: `The address is not the program-derived address its seeds and bump give`,
+    [BROT_MARKETS_ERROR__POOL_HAS_NO_SOL_SIDE]: `The pool has no wrapped-SOL side, so it has no SOL counter to read`,
     [BROT_MARKETS_ERROR__POOL_MINT_AUTHORITY_LIVE]: `The pool's token still has a mint or a freeze authority`,
     [BROT_MARKETS_ERROR__POOL_MINT_NOT_ALLOWED]: `The pool's token is a Token-2022 mint with an extension other than its name and icon, or not a mint`,
     [BROT_MARKETS_ERROR__POOL_NOT_TRADING]: `The pool does not trade now: its swaps are disabled or it has not opened yet`,
