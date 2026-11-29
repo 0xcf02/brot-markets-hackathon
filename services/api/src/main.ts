@@ -55,6 +55,7 @@ import { createHandler } from "./routes";
 import { createSnapshotter } from "./snapshot-carry";
 import { createStore } from "./store";
 import { createTeamLabels } from "./team-labels";
+import { log, startLoops } from "./loops";
 import { createVisitorGate } from "./visitor-gate";
 
 const config = loadApiConfig();
@@ -147,74 +148,9 @@ console.log(
   }),
 );
 
-const log = (fields: Record<string, unknown>) =>
-  console.log(JSON.stringify({ ts: new Date().toISOString(), ...fields }));
-const pause = () => new Promise((done) => setTimeout(done, config.refreshMs));
 setInterval(() => {
   const [counts, own] = [calls.take(), historyCalls.take()];
   if (counts || own) log({ event: "rpc-minute", counts: counts ?? {}, ...(own ? { history: own } : {}) });
 }, 60_000).unref();
 
-/** The campaign snapshot, which the site's lists and entry panel depend on: never waits for the history. */
-async function snapshotLoop() {
-  for (;;) {
-    await store.refresh();
-    ticks.fire(); // the history loop's turn, never awaited
-    await labels.refresh();
-    await potOpenings.refresh();
-    const snap = store.current();
-    log({
-      event: store.lastError() ? "refresh-error" : "refresh",
-      error: store.lastError(),
-      campaigns: snap?.rows.length ?? null,
-      asOfSlot: snap ? snap.asOfSlot.toString() : null,
-      labelsError: labels.lastError(),
-      potOpeningsError: potOpenings.lastError(),
-    });
-    await pause();
-  }
-}
-
-/** The program's history and the hide list, for the leaderboard only, after each snapshot (or every four refresh
- * periods if none comes); the chain only when the gate says so. A failed read keeps what was read; only the error's
- * name is logged (a message can carry the RPC URL), and never a wallet. */
-async function historyLoop() {
-  for (;;) {
-    hidden.refresh();
-    names.refresh();
-    if (historyGate.due(history)) {
-      const error = await history.refresh().then(
-        () => null,
-        (caught: unknown) => (caught instanceof Error ? caught.name : "Error"),
-      );
-      historyGate.ran();
-      log({
-        event: error ? "history-error" : "history",
-        error,
-        events: history.events().length,
-        complete: history.complete(),
-        skipped: history.skipped(),
-        hidden: hidden.current().size,
-        hiddenError: hidden.lastError(),
-      });
-    }
-    await ticks.next(config.refreshMs * 4);
-  }
-}
-
-/** The display price, every API_PRICE_REFRESH_MS: its source and a named error. */
-async function priceLoop() {
-  for (;;) {
-    await price.refresh();
-    log({
-      event: price.lastError() ? "price-error" : "price",
-      source: price.current()?.source ?? null,
-      error: price.lastError(),
-    });
-    await new Promise((done) => setTimeout(done, config.priceRefreshMs));
-  }
-}
-
-void snapshotLoop();
-void historyLoop();
-void priceLoop();
+startLoops({ config, store, labels, potOpenings, history, historyGate, ticks, hidden, names, price });

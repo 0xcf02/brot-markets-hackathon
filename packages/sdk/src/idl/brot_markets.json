@@ -4545,7 +4545,14 @@
           ]
         }
       ],
-      "args": [],
+      "args": [
+        {
+          "name": "potGuessRecountArgs",
+          "type": {
+            "defined": "PotGuessRecountArgs"
+          }
+        }
+      ],
       "discriminant": {
         "type": "u8",
         "value": 69
@@ -7524,11 +7531,56 @@
             ]
           },
           {
+            "name": "guessCountMin",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "guessCountTotal",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "guessCountWithin",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "guessCountInside",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "guessFlags",
+            "type": "u8"
+          },
+          {
+            "name": "guessRadiusB",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "guessB",
+            "type": {
+              "defined": "PotGuessB"
+            }
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                110
+                33
               ]
             },
             "attrs": [
@@ -11221,6 +11273,48 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "countWithin",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "countInside",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "countTotal",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "radiusB",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "countWithinB",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "countInsideB",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -13573,6 +13667,21 @@
       }
     },
     {
+      "name": "PotGuessRecountArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "radius",
+            "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "SponsorAddPrizeArgs",
       "type": {
         "kind": "struct",
@@ -14799,6 +14908,56 @@
           {
             "name": "radiusConfirmed",
             "type": "i128",
+            "attrs": [
+              "idl-type"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PotGuessB",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "stakeWithin",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "turboWithin",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "weightedWithin",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "weightedTurboWithin",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "countWithin",
+            "type": "u32",
+            "attrs": [
+              "idl-type"
+            ]
+          },
+          {
+            "name": "countInside",
+            "type": "u32",
             "attrs": [
               "idl-type"
             ]
@@ -16889,6 +17048,21 @@
       "code": 6379,
       "name": "RecordProofNotFirst",
       "msg": "This price is not Pyth's first one published at or after the moment the record measures"
+    },
+    {
+      "code": 6380,
+      "name": "PoolHasNoSolSide",
+      "msg": "The pool has no wrapped-SOL side, so it has no SOL counter to read"
+    },
+    {
+      "code": 6381,
+      "name": "CurveStartsBySlot",
+      "msg": "The curve's launch is set by slot, not by time, so it has no clock time to count a window from"
+    },
+    {
+      "code": 6382,
+      "name": "FornadaLegIsDemonstration",
+      "msg": "A house demonstration is never a leg of a Fornada"
     },
     {
       "code": 6396,

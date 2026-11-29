@@ -112,12 +112,18 @@ const money = (units: string, usdc: boolean) =>
   usdc ? formatScaled(BigInt(units), -6).replace(/\.?0+$/, "") : formatSol(BigInt(units)).replace(/\.?0+$/, "");
 
 /** What a listed guess pot says of its winners: the closest guesses, never "Answer 1" (Sprint 52, red team M1). */
-const guessLineOf = (state: PotStateWord, won: boolean): string | null =>
+const guessLineOf = (state: PotStateWord, won: boolean, mode: string | null | undefined): string | null =>
   state === "Void" || state === "Refunded"
     ? null
-    : won && (state === "Paid" || state === "Settled")
-      ? GUESS.card.paid
-      : GUESS.card.open;
+    : // A one-sided settlement paid no winner: its own line once settled, none while the payments run (Sprint 53, red team M1).
+      mode === "OneSided"
+      ? // The list route names no snapshot, so it cannot know what lay outside: the line that is true either way (fix round, D19).
+        state === "Settled"
+        ? GUESS.nobodyPaid
+        : null
+      : won && (state === "Paid" || state === "Settled")
+        ? GUESS.card.paid
+        : GUESS.card.open;
 
 /** A listed pot as a card: every answer in order with its money, never sorted or hidden by it. */
 export function cardOf(p: PotSummary, now: bigint): PotListCard {
@@ -138,7 +144,7 @@ export function cardOf(p: PotSummary, now: bigint): PotListCard {
           winner: (p.winners ?? []).includes(i),
         })),
     question: guess ? guessQuestion(p.names) : null,
-    guessLine: guess ? guessLineOf(state, (p.winners ?? []).length > 0) : null,
+    guessLine: guess ? guessLineOf(state, (p.winners ?? []).length > 0, p.settle_mode) : null,
     demo:
       p.house_demo === true
         ? POT_COPY.demo
@@ -174,7 +180,7 @@ export function rowCardOf(row: PotWalletRow, now: bigint): PotListCard {
             winner: (row.winners ?? []).includes(a.answer),
           })),
     question: guess ? guessQuestion(row.names) : null,
-    guessLine: guess ? guessLineOf(state, walletWon(row)) : null,
+    guessLine: guess ? guessLineOf(state, walletWon(row), row.settle_mode) : null,
     demo:
       row.house_demo === true
         ? POT_COPY.demo

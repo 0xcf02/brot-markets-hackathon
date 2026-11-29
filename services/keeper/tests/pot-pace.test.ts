@@ -4,7 +4,7 @@
  *          deadline cost 5,760 cycles a day, each with the head batch and the pots' batch: 11,520 reads of the free plan's 13,600. After: an
  *          Open pot of a question that reads Pyth prices alone is quiet until two minutes before its record is due (the idle cadence,
  *          40 s, and the pots' batch read every ten minutes: 2,304 reads a day, counted here by walking a day of the real rules); a race, F9,
- *          a pool, a curve or a counter stays hot as before; an in-review pot is quiet until its question is final, and a final or settling
+ *          a pool, a curve or a counter was hot as before until Sprint 53 (now polled, s53-keeper.test.ts); an in-review pot is quiet until its question is final, and a final or settling
  *          pot holds the cadence only while the last run of the pots sent something.
  * Version: 0.1.0
  * Sprint:  52 (lane qs: the fix round)
@@ -66,11 +66,10 @@ describe("a pot's turn on the clock", () => {
     expect(potTurn(guess(), chainAt(DEADLINE + 5n)).hot).toBe(true); // due
   });
 
-  test("a pot whose duties follow no moment the plan can name stays hot, as before", () => {
-    expect(potTurn(guess(cakeOf({ format: Format.Race })), chainAt(BASE)).hot).toBe(true); // a race's book and its scan
-    expect(potTurn(guess(cakeOf({ format: Format.When })), chainAt(BASE)).hot).toBe(true); // F9's crossing
-    expect(potTurn(guess(cakeOf({ source: SubjectSource.StakePoolYield })), chainAt(BASE)).hot).toBe(true); // a pool's epoch
-    expect(potTurn(guess(cakeOf({ source: SubjectSource.DbcGraduation })), chainAt(BASE)).hot).toBe(true); // a curve's stamp
+  test("a pot whose duties follow no moment the plan can name is polled, hot only when decidable or due (Sprint 53, I2: it was hot for its life)", () => {
+    for (const over of [{ format: Format.Race }, { format: Format.When, source: SubjectSource.Clock }, { source: SubjectSource.DbcGraduation }])
+      expect(potTurn(guess(cakeOf(over)), chainAt(BASE))).toMatchObject({ hot: false, work: false, rereadMs: 60_000 }); // a race, F9, a curve
+    expect(potTurn(guess(cakeOf({ source: SubjectSource.StakePoolYield })), chainAt(BASE)).hot).toBe(true); // a pool whose epoch has lapsed
     expect(potTurn(guess(null), chainAt(BASE)).hot).toBe(true); // a Cake that does not read
     expect(potTurn({} as PotAt, chainAt(BASE)).hot).toBe(true); // nothing can be told
     expect(potTurn(guess(cakeOf({ state: CakeState.Resolved })), chainAt(BASE)).hot).toBe(true);

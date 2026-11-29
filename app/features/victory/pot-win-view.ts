@@ -4,7 +4,7 @@
  *          several answers (./pot-wins.ts `potWinOf`: every answer it was paid on a winning one, the pot a split, more back than in, no
  *          house demonstration) in the campaigns' own screen (./present.ts `winView`), with the answers it held for its sides, the winning
  *          answers for the result, the pot's own tile and its page. Nothing here names a wallet. A settlement is shareable by link only when
- *          the wallet has one settled entry in the pot (the link names one settlement, and its card shows what the read API sums for the wallet on that answer: its own money and its Turbo, never a voucher part): with several
+ *          the wallet has one settled entry in the pot (the link names one settlement, and its card shows what the read API sums for the wallet in the whole opening, every answer it entered: its own money and its Turbo, never a voucher part): with several
  *          the dialog and its picture are the wallet's own, and no link says more than the one entry could. Pure, so a test reads it.
  * Version: 0.1.0
  * Sprint:  52 (lane qw)

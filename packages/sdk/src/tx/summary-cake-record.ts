@@ -7,13 +7,13 @@
  *          only). A Clock crossing (4): exactly ONE subject, `at` zero and NO account: the cluster's own clock is read (a pot's
  *          only). Any other `what`, and a minute on anything but a touch, is `BadInstructionData`. Each is said from the bytes,
  *          never from a page: what a record proves is what the program accepts, and nothing else is trusted.
- * Version: 0.1.0
- * Sprint:  51 (lane qw)
+ * Version: 0.2.0 (Sprint 53: a liveness record trusted only where the program takes it, and its sentence; 0.1.0)
+ * Sprint:  51 (lane qw); 53
  */
 import { AccountRole, type Address } from "@solana/kit";
 
 import type { Cake } from "../idl/generated/accounts";
-import { Format } from "../idl/generated/types";
+import { Format, SubjectSource } from "../idl/generated/types";
 import { firstTouchMinute } from "../read/first-minute";
 import { formatUtc } from "../read/format";
 import { plainRecordRefused } from "./builders/pot-record";
@@ -32,9 +32,13 @@ export function recordExtras(
 ): string | null {
   if (d.what > 5) return "the program refuses these arguments (BadInstructionData)";
   if (d.what === 5 && owner === "campaign")
-    return "a liveness record, which the program refuses on a kind 19 campaign's Cake (InstructionNotBuilt): only a pot's race takes it";
+    return "a liveness record, which the program refuses on a kind 19 campaign's Cake (InstructionNotBuilt): only a pot's question of which gets there first takes it";
+  // Sprint 53 (red team L6): a liveness record is trusted only on a pot's Cake the screen read as a race, for ONE subject the Cake has
+  // (`subjectCount`) whose source is a Pyth price (`record_live::live_source`: a race on curves reads no price, `BadInstructionData`).
+  if (d.what === 5 && cake === undefined)
+    return "a liveness record is trusted only on a pot's Cake the screen read as one of which gets there first: the program refuses it on any other question (InstructionNotBuilt)";
   if (d.what === 5 && cake !== undefined && cake.format !== Format.Race)
-    return "a liveness record is a race's: the program refuses it on any other question (InstructionNotBuilt)";
+    return "a liveness record belongs to a question of which gets there first: the program refuses it on any other (InstructionNotBuilt)";
   if (d.what >= 2 && owner === "campaign")
     return "a stamp, a touch or a Clock crossing, which the program refuses on a kind 19 campaign's Cake (InstructionNotBuilt): only a pot's Cake reads them";
   // Lane qp's fix round (C1): a plain baseline or measure is refused on a race (a percent race's baseline excepted) and on F9. The
@@ -50,10 +54,18 @@ export function recordExtras(
     if (owner === "pot" && cake?.createdAt !== undefined && d.at < firstTouchMinute({ createdAt: cake.createdAt }))
       return `a touch's minute is not before the first whole minute at or after the Cake's creation (${formatUtc(firstTouchMinute({ createdAt: cake.createdAt }))}): the program refuses an earlier one (RecordOutOfWindow)`;
   } else if (d.at !== 0n) return "the program refuses these arguments (BadInstructionData)";
-  if (d.what === 5)
+  if (d.what === 5) {
+    const subject = bitsOf(d.subjects)[0];
+    if (named === 1 && subject !== undefined && cake !== undefined) {
+      if (subject >= cake.subjectCount)
+        return `subject ${subject} is not one of the Cake's ${cake.subjectCount}: the program refuses it (BadInstructionData)`;
+      if (cake.subjects[subject]?.source !== SubjectSource.PythPrice)
+        return "a liveness record proves a Pyth price's first update: the program refuses a subject on a DBC curve (BadInstructionData)";
+    }
     return named === 1 && d.at === 0n && extra.length === 1 && allReadOnly(extra)
       ? null
       : "a liveness record names exactly one subject, no minute, and takes the one price account that proves it, read-only, after the listed accounts (BadInstructionData)";
+  }
   if (d.what === 4)
     return named === 1 && extra.length === 0
       ? null
@@ -81,7 +93,7 @@ export function recordText(
   if (d.what === 3)
     return `Record that subject ${named} ${of} reached its target at ${formatUtc(d.at)}, proved by the price account ${from}: the program accepts it only as the first price update at or after that minute, fresh within a minute, in the subject's own scale and at or past its target, no earlier than the first whole minute at or after the Cake's creation, while the question's book is open, and refuses a later minute than one already recorded`;
   if (d.what === 5)
-    return `Record that the price feed of subject ${named} ${of} was alive at the deadline, proved by the price account ${from}: the program accepts it only as the feed's first update at or after the deadline, once for the subject, from the deadline to the end of the price grace; it writes no touch and no price, and a race with no touch pays "none" only when every price subject has one (a first update more than a minute after the deadline, or in another scale, is a technical failure that gives everything back)`;
+    return `Record that the price feed of subject ${named} ${of} was alive at the deadline, proved by the price account ${from}: the program accepts it only as the feed's first update at or after the deadline, once for the subject, from the deadline to the end of the price grace, and on a percent question only after the subject's baseline is recorded; it writes no touch and no price; when no touch decides the question, a first update more than a minute after the deadline, or in another scale, is a technical failure that gives everything back, and the question pays "none" only when every price subject has one`;
   if (d.what === 4)
     return `Record the Clock's crossing for subject ${named} ${of}, read from the cluster's own clock (no account is passed): the program accepts it only once the clock has passed the question's target, inside its window, and each record is written once`;
   if (d.what === 2)

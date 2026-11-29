@@ -7,8 +7,8 @@
  *          review is drawn only for the answer it was prepared for. After a landed join, "Join another answer". A refusal
  *          says the page's own words; any other failure its own short line by what is known of it, never the preparation's
  *          text (the privacy review, L1).
- * Version: 0.3.0 (Sprint 52: a typed guess's input on its grid; 0.2.0, Sprint 50's fix round: the quote by amount, the keyed panel, the answer named, a way on after a join; 0.1.0)
- * Sprint:  50 (lane qw); 52
+ * Version: 0.4.0 (Sprint 53: an unreadable guess offers no Sign, and a landed guess goes on to "Add to your guess"; 0.3.0, Sprint 52: a typed guess's input on its grid; 0.2.0, Sprint 50's fix round: the quote by amount, the keyed panel, the answer named, a way on after a join; 0.1.0)
+ * Sprint:  50 (lane qw); 52; 53
  */
 "use client";
 
@@ -20,6 +20,7 @@ import { POT_COPY } from "./copy";
 import { POT_FAILED, saidText } from "./copy-open";
 import { GUESS } from "./guess-copy";
 import { reviewOf, type JoinFlow } from "./join-flow";
+import { PotJoinReview } from "./pot-join-review";
 import { usePotJoin } from "./use-pot-join";
 
 /** An amount typed in SOL or USDC, in lamports or units; `null` for anything that is not a positive amount. */
@@ -107,36 +108,20 @@ export function PotJoinPanel(props: {
         </p>
       ))}
       {shown ? (
-        <div className="grid gap-2" data-testid="pot-review">
-          <p className="text-sm font-semibold">
-            {props.guess
-              ? `${GUESS.label}: ${shown.ready.guess === null ? "unreadable" : props.guess.show(shown.ready.guess)}`
-              : J.answerIs(shown.ready.answerName ?? `${shown.answer + 1}`)}
-          </p>
-          {props.guess && !props.guess.mine ? (
-            <p className="text-sm text-muted" data-testid="guess-review-note">
-              {GUESS.reviewNote[0]} {GUESS.reviewNote[1]}
-            </p>
-          ) : null}
-          <p className="text-sm">{J.lead}</p>
-          <ul className="grid gap-1 text-sm">
-            {shown.ready.summary.lines.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          <div className="flex gap-2">
-            <Button onClick={() => void sign()}>{J.sign}</Button>
-            <Button variant="secondary" onClick={reset}>
-              {J.back}
-            </Button>
-          </div>
-        </div>
+        <PotJoinReview
+          shown={shown}
+          guess={props.guess}
+          answerName={J.answerIs(shown.ready.answerName ?? `${shown.answer + 1}`)}
+          onSign={() => void sign()}
+          onBack={reset}
+        />
       ) : flow.step === "landed" ? (
         <div className="grid gap-2">
           <Notice tone="info">{J.landed}</Notice>
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={props.onClose}>
-              {J.another}
+            {/* A guess has no other answer: after it landed, the wallet may add money to its one guess (the panel starts again). */}
+            <Button variant="secondary" onClick={props.guess ? reset : props.onClose}>
+              {props.guess ? GUESS.add : J.another}
             </Button>
           </div>
         </div>

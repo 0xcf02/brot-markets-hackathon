@@ -37,7 +37,11 @@ export async function potKeeperOn(w: World, o: PotKeeperOptions = {}) {
     ...{ timing: { rebroadcastMs: 0, maxWaitMs: 5_000 }, dryRun: false },
   };
   const alerts: string[] = [];
-  const alerter = { alert: (kind: string, key: string) => alerts.push(`${kind}:${key}`) > 0 };
+  /** Sprint 53's fix round: each alert's detail too, so a test can read the figures an alert carries. */
+  const alertDetails: { kind: string; key: string; detail: Record<string, unknown> }[] = [];
+  const alerter = {
+    alert: (kind: string, key: string, detail: Record<string, unknown> = {}) => (alertDetails.push({ kind, key, detail }), alerts.push(`${kind}:${key}`) > 0),
+  };
   const stand = standInPoster(w, o);
   const usdc = createUsdcState();
   const scan = createPotScan();
@@ -60,5 +64,5 @@ export async function potKeeperOn(w: World, o: PotKeeperOptions = {}) {
     const pots = deps.pot ? await potDuties(deps.pot, landing, view) : null;
     return { report, pots, view };
   };
-  return { cycle, asked: stand.asked, alerts, logs, deps, landing, chain, payer, usdc, scan };
+  return { cycle, asked: stand.asked, alerts, alertDetails, logs, deps, landing, chain, payer, usdc, scan };
 }

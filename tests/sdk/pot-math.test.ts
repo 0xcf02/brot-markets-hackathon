@@ -158,21 +158,21 @@ describe("the pot's math in the SDK", () => {
     expect(() => R.potSnapshot(loaf(bad))).toThrow("InvariantViolated");
   });
 
-  test("the guess: the nearest US$210 of US$2,100 win, each winning dollar about US$9.40", () => {
+  test("the guess (rule CN): the nearest 30 of 300 wallets win, US$300 of US$2,100, each winning dollar about US$6.58", () => {
     const joins: R.GuessJoin[] = [
       ...Array.from({ length: 200 }, (_, i) => ({ guess: BigInt(i), amount: 10n * U })),
       ...Array.from({ length: 100 }, (_, i) => ({ guess: BigInt(1_000 + i), amount: 1n * U })),
-    ].map((j) => ({ ...j, turbo: 0n, weighted: j.amount, weightedTurbo: 0n }));
+    ].map((j) => ({ ...j, turbo: 0n, weighted: j.amount, weightedTurbo: 0n, counts: true }));
     const pass = R.emptyGuessSums();
-    for (const j of joins) R.addGuessJoin(pass, j, 0n, 20n);
-    expect([pass.stakeWithin, pass.stakeInside]).toEqual([210n * U, 200n * U]);
-    expect(R.radiusVerdict(pass, 2_100n * U)).toBe("Confirmed");
+    for (const j of joins) R.addGuessJoin(pass, j, 0n, 29n);
+    expect([pass.stakeWithin, pass.countWithin, pass.countInside]).toEqual([300n * U, 30, 29]);
+    expect(R.radiusVerdict(pass, 300)).toBe("Confirmed");
     const smaller = R.emptyGuessSums();
-    for (const j of joins) R.addGuessJoin(smaller, j, 0n, 19n);
-    expect(R.radiusVerdict(smaller, 2_100n * U)).toBe("TooSmall");
+    for (const j of joins) R.addGuessJoin(smaller, j, 0n, 28n);
+    expect(R.radiusVerdict(smaller, 300)).toBe("TooSmall");
     const sums = R.guessPotSums(pass, 2_100n * U, 0n, 0n, 0n);
     const s = R.potSnapshot(loaf(sums, { prize: 0n, guess: true }));
     expect([s.mode, s.fee, s.share, s.distributable]).toEqual([R.PotSettleMode.Split, 105n * U, 21n * U, 1_974n * U]);
-    expect(R.weightedShare(1n * U, s.distributable, s.weightedRight)).toBe(9_400_000n);
+    expect(R.weightedShare(1n * U, s.distributable, s.weightedRight)).toBe(6_580_000n);
   });
 });

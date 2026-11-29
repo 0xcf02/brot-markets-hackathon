@@ -36,6 +36,8 @@ export type CakeMemory = {
   failed(key: string, nowMs: number): boolean;
   /** `key` is done: forgotten. */
   done(key: string): void;
+  /** Sprint 53: when `key`'s back-off ends (this machine's ms), or null when it has none (the pace reads it: pot-waiting.ts). */
+  retryAt(key: string): number | null;
   tries(key: string): number;
   poolUpdated(pool: string, epoch: bigint): void;
   poolUpdatedIn(pool: string, epoch: bigint): boolean;
@@ -76,6 +78,7 @@ export function createCakeMemory(race?: RaceScans, raceCap = new RaceCap(Infinit
       return count === TASK_BUDGET;
     },
     done: (key) => void tries.delete(key),
+    retryAt: (key) => tries.get(key)?.nextAt ?? null,
     tries: (key) => tries.get(key)?.count ?? 0,
     poolUpdated(pool, epoch) {
       if ((pools.get(pool) ?? -1n) < epoch) pools.set(pool, epoch);

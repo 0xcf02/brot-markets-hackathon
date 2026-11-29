@@ -9,13 +9,13 @@
  * Version: 0.1.0
  * Sprint:  52 (lane qw, fix round)
  */
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 
 import * as R from "@brot/sdk/read";
 
-import { gatedPotWin } from "../../app/features/victory/pot-card-gate";
+import { ConfigUnreadable, gatedPotWin } from "../../app/features/victory/pot-card-gate";
 import { potCardResponse } from "../../app/features/victory/pot-card-route";
-import { potSiteOf } from "../../app/features/victory/pot-site";
+import { forgetSiteWarning, potSiteOf } from "../../app/features/victory/pot-site";
 import { potWinMetadata } from "../../app/features/victory/pot-win-meta";
 import { sharedPotWinOf, type SharedPotWin } from "../../app/features/victory/shared-pot-win-api";
 import * as P from "../brot/program";
@@ -42,6 +42,18 @@ const winOf = (more: Record<string, unknown> = {}): SharedPotWin =>
     settled_at: "1800700000",
     pot: summary({ phase: "closed", settle_mode: "Split", winners: [2], house_demo: false, ...more }),
   })!;
+
+const ORIGIN = "https://v5.brot.markets";
+let saved: string | undefined;
+beforeAll(() => {
+  saved = process.env.SITE_ORIGIN;
+  process.env.SITE_ORIGIN = ORIGIN;
+});
+afterAll(() => {
+  if (saved === undefined) delete process.env.SITE_ORIGIN;
+  else process.env.SITE_ORIGIN = saved;
+  forgetSiteWarning();
+});
 
 describe("the pot's share card gate", () => {
   test("nothing is read off devnet, before the config, or with every format off; a format that is off or a source that is not public shows nothing", async () => {
@@ -87,7 +99,7 @@ describe("the pot's share card gate", () => {
     // Open: the preview names the win, with the address from the configuration and no request header anywhere.
     const meta = await potWinMetadata(ADDR, query, { config: async () => on, read });
     expect(meta?.title).toContain("Called it:");
-    expect(JSON.stringify(meta?.openGraph?.images)).toContain(`${potSiteOf().origin}/p/${ADDR}/win/${KEY}/qa-d.png`);
+    expect(JSON.stringify(meta?.openGraph?.images)).toContain(`${ORIGIN}/p/${ADDR}/win/${KEY}/qa-d.png`);
     expect(asked).toBe(1);
     const failing = await potCardResponse(
       { pot: ADDR, key: KEY, flags },
@@ -105,10 +117,57 @@ describe("the pot's share card gate", () => {
     ).toBe(404);
   });
 
-  test("the address printed on a card is the configured origin, never a forwarded host", () => {
-    expect(potSiteOf(undefined)).toEqual({ host: "brot.markets", origin: "https://brot.markets" });
-    expect(potSiteOf("https://staging.brot.markets").origin).toBe("https://staging.brot.markets");
-    expect(potSiteOf("javascript:alert(1)").origin).toBe("https://brot.markets");
-    expect(potSiteOf("not a url").host).toBe("brot.markets");
+  test("an unreadable config is a 503 (not a missing win); an account that is not there is a 404", async () => {
+    const read = async () => winOf();
+    const unreadable = async () => {
+      throw new ConfigUnreadable("down");
+    };
+    const flags = "qa-d.png";
+    const failed = await potCardResponse({ pot: ADDR, key: KEY, flags }, { config: unreadable, read }, draw);
+    expect([failed.status, failed.headers.get("cache-control")]).toEqual([503, "no-store"]);
+    const missing = await potCardResponse({ pot: ADDR, key: KEY, flags }, { config: async () => null, read }, draw);
+    expect(missing.status).toBe(404);
+    // The preview keeps the page's usual one in both cases.
+    expect(await potWinMetadata(ADDR, { w: KEY, s: "qa-d" }, { config: unreadable, read })).toBeNull();
+  });
+
+  test("SITE_ORIGIN unset fails closed: no card (a 404) and no preview image, with one fixed line in the log (D21)", async () => {
+    const on = await config({ formats: 1 << R.Format.MultipleChoice });
+    const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+    const keep = process.env.SITE_ORIGIN;
+    try {
+      delete process.env.SITE_ORIGIN;
+      forgetSiteWarning();
+      let drawn = 0;
+      const read = async () => winOf();
+      const card = await potCardResponse(
+        { pot: ADDR, key: KEY, flags: "qa-d.png" },
+        { config: async () => on, read },
+        () => {
+          drawn++;
+          return draw();
+        },
+      );
+      expect([card.status, card.headers.get("cache-control"), drawn]).toEqual([404, "no-store", 0]);
+      expect(await potWinMetadata(ADDR, { w: KEY, s: "qa-d" }, { config: async () => on, read })).toBeNull();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]![0])).toContain("SITE_ORIGIN is not set");
+    } finally {
+      process.env.SITE_ORIGIN = keep;
+      warn.mockRestore();
+      forgetSiteWarning();
+    }
+  });
+
+  test("the address printed on a card is the configured origin, never a forwarded host; unset or bad is no address", () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      expect(potSiteOf("https://staging.brot.markets")?.origin).toBe("https://staging.brot.markets");
+      for (const bad of ["", "   ", "javascript:alert(1)", "not a url", "https://brot.markets/v5"])
+        expect([bad, potSiteOf(bad)]).toEqual([bad, null]);
+    } finally {
+      warn.mockRestore();
+      forgetSiteWarning();
+    }
   });
 });

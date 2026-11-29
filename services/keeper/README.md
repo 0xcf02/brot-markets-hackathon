@@ -419,16 +419,16 @@ QUESTION-FORMATS-SPEC 1.0.5 sections 3.4 and 6.8 to 6.11. Nothing here acts on a
 
 ## Sprint 52's fix round (lane qs)
 
-- **The guess claim** (`guess-radius.ts`, `cake-resolve.ts`): the radius is computed from the public joins by the SDK's one rule, read at `confirmed` (both
-  `getProgramAccounts`), held to the pot's own `join_count` and `entry_count` (a truncated, lagging or empty answer, or a join that does not decode, is a
-  failed read, never a claim, never cached), kept under the pot AND its `opens_at` and pruned each run. A failed read has its own counter: `claim_unread` after
+- **The guess claim** (`guess-radius.ts`, `cake-resolve.ts`): the radius is computed from the public data by the SDK's one rule, read at `confirmed` (the pot's
+  account and its entries, with the cycle's slot as `minContextSlot`), held to the pot's own `entry_count` (a truncated, lagging or empty answer, or an entry that
+  does not decode, is a failed read, never a claim, never cached; since Sprint 53 no join is read), kept under the pot AND its `opens_at` and pruned each run. A failed read has its own counter: `claim_unread` after
   three, the claim 0 only after an hour of failed reads (`claim_zero`), never the resolution's tries.
-- **What a hostile first claim costs, and the bound.** Anyone may resolve with a wrong radius; the program's recount takes no claim, so a pot then needs up
-  to `ceil(log2(points))` more passes of one zero-join tally per entry. The keeper lists a pass's entries once a run, sends the passes from the second on at
+- **What a hostile first claim costs, and the bound.** Anyone may resolve with a wrong radius; the program's passes then go on (since the pair pass every recount carries the keeper's own claim beside the
+  program's median: at most `floor(log2(distinct distances)) + 1` passes in all) of one zero-join tally per entry. The keeper lists a pass's entries once a run, sends the passes from the second on at
   most 200 transactions a pot a UTC day (`guess-budget.ts`, `daily_bound`), and says `extra_pass` once a pot a day. The worst cases for 200 and for 20,000
   entries are in `deploy/vps/runbooks/guess-pass.md`; the program-side fix is carried to Sprint 53 (the finding stays OPEN as a residual).
 - **The pace** (`pot-pace.ts`): a known pot no longer keeps the 15 s cadence for its life. It is hot only while a step is due or near (an open price pot: two
-  minutes before its record's moment; a race, F9, a pool, a curve or a counter: always, as before); an in-review pot waits for its review's end; a final or
+  minutes before its record's moment; a race, F9, a pool, a curve or a counter: always, as before; polled once a minute since Sprint 53); an in-review pot waits for its review's end; a final or
   settling pot holds the cadence while the last run of the pots sent something. A quiet pot's batch is read every 10 minutes. One guess pot waiting 7 days
   for its deadline: 2,304 reads a day instead of 11,520 (a test walks the day).
 - **The race cap** (`race-cap.ts`): a burst of 429s is one pause (30 s, doubling per burst to 10 minutes); every race the cap or the pause holds back is
@@ -442,3 +442,37 @@ QUESTION-FORMATS-SPEC 1.0.5 sections 3.4 and 6.8 to 6.11. Nothing here acts on a
   the key in that file, installing this unit switches ON what the deployed keeper did not do before: kind 19's price records and the races' scan.**
   A new key: restart the pusher AND the keeper. The launcher cuts the key in a bare file, a `Bearer` line and Pyth's curl example.
 - **The BD statement and the rebate** do not count pots (the founders have not ruled): the pots' volume is a separate informational list that feeds no band.
+
+## Sprint 53, part B1: rule CN and the pair pass (lane qs)
+
+- **The claim is the SDK's one function** (`guess-radius.ts`): `rightGuessRadius(entries {guess, amount}, measured, countMin)` with each wallet's `PotEntry.amount`
+  and the pot's `guessCountMin` (no join is read: `pot_tally` closes it); which wallets count, and the floor of two, are the function's. No copy of the rule is
+  in `services/`.
+- **Every `pot_guess_recount` carries the claim** (`guess-recount-claim.ts`, called by `pot-round.ts`): the claim is read once for the pot and kept while its passes
+  run or have failed (a pot another wallet resolved with a wrong radius has none from the resolution); a failed read keeps the recount out of the round, says
+  `claim_unread` after three (key `<Cake>:claim_unread:recount`) and after an hour sends the claim 0 (`claim_zero`). The builder is never asked for a recount without
+  its radius.
+- **The bound on the passes** is the program's: `floor(log2(distinct distances)) + 1` in all (`passBound`, from the SDK's `guessPassBound`; 21 on 2^20 points, 6 on
+  question 79's grid read on a grid point), whatever the claims. With the keeper's claim in every recount a hostile first claim costs ONE more pass.
+- **The indexer** names the confirmed radius from the last count's second radius when its counts are the ones that confirm (`indexer/src/guess-confirmed.ts`).
+
+## Sprint 53's fix round: the keeper's day in calls (lane qs; decision D27)
+
+- **One budget of RPC calls a UTC day for the whole keeper** (`call-budget.ts`; `KEEPER_DAILY_CALLS`, default 12,000 [PROP: the number is the founders'], a whole number from 1,000 to
+  1,000,000): counted at the transport, where `rpcFor` counts the methods (every read, simulation, send, status check and rebroadcast, answered or not). The free plan's 13,600 is for EVERY
+  service on the key, so the budget is 1,600 under it. Pot work that can wait is held once `used` plus the idle cost of the rest of the day (4,000 with `KEEPER_PACE=on`, 8,000 with it off:
+  the highest counted idle days, rounded up) reaches the limit: a guess pot's counting passes, the first included (`guess-budget.ts` `heldByCalls`, `pot-round.ts`), until the next UTC
+  midnight, with one `guess_pass` alert `calls_spent` a day; open pots stop holding the cycle at 15 s (`calm`, `pot-pace.ts`). **Never held:** a confirmed pot's `pot_finalize`, the last count
+  (at most 24 entries left), the payments, the campaigns' duties, an open pot's records and resolution, the last day before a pot's backstop. A transaction that does not land is 12 sends of 3 calls
+  (`send.ts` `MAX_SENDS`), not 61 to 97.
+- **The pace reads the records' own back-offs** (`pot-waiting.ts`): an open pot whose every due record is in its own back-off (`price:`, `stamprec:`, `clockrec:`, `poolrec:`), or can never
+  be tried (no service key, KEEPER_CAKE=off, a feed the devnet build does not record), waits for the earliest retry or the window's end instead of holding the cycle at 15 s for the
+  whole price grace (11,904 to 11,908 calls a day for one pot). A curve pot in which a curve did not graduate (by design the case of question 68) costs the idle day plus about 50 tries.
+- **The counted days** are in `tests/day-walk*.test.ts`, asserted: the days that send, the budget armed on the transport. See the session log for the table.
+- **The rate of a pass** is what the keeper sends (`passSends`: rounds of 24 steps cut into chunks of 10; a USDC transaction holds 6), and the runbook's thresholds are `maxEntries` of it
+  (2,396, 3,682 and 7,992 entries in SOL on the widest grid, on 10,001 points and on 101 points at 200 a day; 1,436, 2,208 and 4,796 in USDC).
+- **The grid** is `guessMin`, `guessMax` and `guessStep` of the Cake (`targets` is F8's and is zero on a guess Cake), so `passBound` is the program's on every real pot.
+- **The claim**: its unread hour is the recount's own, survives a cycle that did not list the pot and (with `KEEPER_RACE_STATE`) a restart (`claim-unread.ts`); the claim a failed pass
+  carried is read again (`guess-recount-claim.ts`); a zero measure claims 0 unread only for a price.
+- **The scripts** (`scripts/`) print no RPC URL, host or key, whatever fails (`redact-errors.ts`): one line, the error's name and message with every URL cut. `guess-count.ts` takes `--radius`.
+

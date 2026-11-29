@@ -2,16 +2,15 @@
  * Purpose: one run of the keeper's duties for the open kind 19 campaigns (QUESTION-FORMATS-SPEC 1.0.3 sections 3.4, 4.1
  *          and 6.2 to 6.3), from the Cakes the last cycle's batched read holds (no read of its own). Since the fix round
  *          [ORCH 2026-11-24] it runs off the cycle (cake-runner.ts), within a time budget: no new Cake or moment starts
- *          once it is spent. Per Cake, in its own try (one Cake's error never skips another, with its own back-off):
- *          the backstop alert; once the program would decide the Cake, `cake_resolve` then `resolve_campaign` in one
+ *          once it is spent. Per Cake, in its own try (one Cake's error never skips another, with its own back-off): the backstop alert; once the program would decide the Cake, `cake_resolve` then `resolve_campaign` in one
  *          transaction; its due price records gathered by moment for every Cake at once (cake-moments.ts); its pools
  *          (cake-pool-duty.ts). With `backstopOnly` (KEEPER_CAKE=off) only a Cake past its 30-day backstop is resolved.
- *          Since Sprint 50 the open pots' Cakes are in the same run (`openCakes`), a pot's resolution being `cake_resolve`.
- *          Since Sprint 51 a pot's Cake that is a race is also scanned for its touches (race-duty.ts); one that is F9 on the
- *          Clock has its crossing recorded by crossing-duty.ts, planned by the runner (cake-runner.ts), which times it.
- * Version: 0.4.0 (Sprint 51: touches; 0.3.0, Sprint 50: the pots' Cakes; 0.2.0, the fix round: the time budget, a try per Cake, the moments, the
- *          backstop-only mode, dry runs as tries, the spent resolution's alert; 0.1.0, the first pass)
- * Sprint:  47 (lane qs: the Cake and kind 19); 50
+ *          Since Sprint 50 the open pots' Cakes are in the same run (`openCakes`), a pot's resolution being `cake_resolve`. Since Sprint 51 a
+ *          pot's Cake that is a race is also scanned for its touches (race-duty.ts); one that is F9 on the Clock has its crossing recorded by
+ *          crossing-duty.ts, planned by the runner (cake-runner.ts), which times it.
+ * Version: 0.4.1 (Sprint 53: the no-key marks, the claim's slot; 0.4.0, Sprint 51: touches; 0.3.0, Sprint 50: the pots' Cakes; 0.2.0, the fix
+ *          round: the time budget, a try per Cake, the moments, the backstop-only mode, dry runs as tries, the spent resolution's alert; 0.1.0)
+ * Sprint:  47 (lane qs: the Cake and kind 19); 50; 51; 53
  */
 import { address, type Address } from "@solana/kit";
 import { CakeState, QUESTION_CONSTANTS, Status, decodeCake, type Cake } from "@brot/sdk/read";
@@ -26,6 +25,7 @@ import { resolve } from "./cake-resolve";
 import { liveMissing } from "./race-live";
 import type { CakeMemory } from "./cake-memory";
 import { gather, recordMoments, type Moment } from "./cake-moments";
+import { noKeyMarks } from "./cake-nokey";
 import { poolTasks } from "./cake-pool-duty";
 import type { postProofs, PriceDeps } from "./cake-price";
 import {
@@ -157,7 +157,7 @@ export async function cakeDuties(
         alert("cake_backstop_near", cakeAt, { campaign, backstopAt: Number(limit) });
       if (deps.backstopOnly ? now > limit : cakeDecidable(cake, now, epoch, pot, view.chain.slot)) {
         if (race) closedRace(task); // a book closed on an unread span is alerted before the resolution (red team H3)
-        await resolve(deps, landing, { campaign, cakeAt, pot, cake }, { nowMs, report, alert });
+        await resolve(deps, landing, { campaign, cakeAt, pot, cake, minSlot: view.contextSlot ?? null }, { nowMs, report, alert });
         continue;
       }
       if (deps.backstopOnly) continue;
@@ -165,9 +165,10 @@ export async function cakeDuties(
       const missing = task.missing;
       warnPools(task);
       const due = missing.filter((m) => isPriceSource(m.source) && m.window === "due" && now >= m.at! + SETTLE_SECS);
-      if (due.length > 0 && !deps.price)
+      if (due.length > 0 && !deps.price) {
         alert("cake_feed_unfetchable", `${cakeAt}:${due[0]!.at}`, { campaign, why: "no Pyth service key" });
-      else gather(moments, task, due, deps.recordable ?? null);
+        noKeyMarks(task, due, now); // Sprint 53 (L4): the grace's own marks
+      } else gather(moments, task, due, deps.recordable ?? null);
       report.recorded += (await poolTasks(task)) + (await clockTasks(task)) + (await stampTasks(task));
       if (race) raceTasks.push(task); // Sprint 51: its touches run in the races' pass, after the other duties
       deps.memory.done(key);

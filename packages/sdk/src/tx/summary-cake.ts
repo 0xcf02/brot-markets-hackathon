@@ -154,7 +154,7 @@ export function describeCake(type: B, a: Slots, d: Record<string, any>, extra: r
         const claim =
           (d.radius as bigint) === 0n && !guessCake
             ? ""
-            : `; it claims the radius ${d.radius} (a distance from the measured value, in the question's own units): the program checks it by a pass over every entry and, when it cannot be the right one, tries its own radius instead`;
+            : `; it claims the radius ${d.radius} (a distance from the measured value, in the question's own units): the program counts every entry in a first pass that tries this radius beside its own (the middle of the distances still possible), the claim only when it is one of the distances the question's grid has and lies strictly inside what is still possible and is not that middle one, and either radius that confirms is the pot's`;
         return {
           text: `Resolve the Cake ${cake} of pot ${a.owner.address} on its records: the winning answers, or a void with its reason, and put the pot in review for the window it copied at opening${claim}`,
           lamports: 0n,

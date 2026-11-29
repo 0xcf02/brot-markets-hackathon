@@ -275,8 +275,8 @@ describe("sdk builders match the test kit", () => {
       ...(await sdkPairs50(who, other)).map(([, sdk, kit]): [Instruction, Instruction] => [sdk, kit]),
       // Sprint 52: the typed guess's recount (69), against the kit's scaffold table.
       [
-        T.buildPotGuessRecount({ pot: (await potSlots(who.address)).pot }),
-        stubIx(stub("PotGuessRecount"), who, {}, await potSlots(who.address)),
+        T.buildPotGuessRecount({ pot: (await potSlots(who.address)).pot, radius: 0n }),
+        stubIx(stub("PotGuessRecount"), who, { radius: 0n }, await potSlots(who.address)),
       ],
       // Sprint 44: the formats section (78), every field away from its default (./formats-sample.ts).
       [

@@ -14,8 +14,9 @@
  *          [--rpc <url>] [--hermes <https URL on Pyth's hosts>] [--send]
  *        bun services/keeper/scripts/cake-record.ts --reclaim [--keypair <wallet.json>] [--rpc <url>] [--send]
  *        The key: `HERMES_API_KEY_FILE=<a file holding it>`, or `read -rs HERMES_API_KEY; export HERMES_API_KEY` first,
- *        so it never reaches argv or the shell's history. It is never printed; the RPC and the service are printed by
- *        their origin only. It simulates and sends nothing unless --send.
+ *        so it never reaches argv or the shell's history. It is never printed; the service is printed by its origin only and the
+ *        RPC by where its URL came from (`RPC_URL_FILE`, `RPC_URL` or `--rpc`: a keyed URL belongs in the file), never its host. It
+ *        simulates and sends nothing unless --send.
  */
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -42,6 +43,8 @@ import type { LandingContext } from "../src/landing";
 import { closeStrandedVaas, listPosted, needsOf, reclaim, reclaimable } from "../src/price-accounts";
 import { hermesClient, type HermesClient } from "../src/pyth-hermes";
 import { loadKeeperSigner } from "../src/signer";
+import { rpcUrlOf } from "./race-record";
+import { installRedactingHandler } from "./redact-errors";
 
 export type RecordRun = {
   rpc: SolanaRpc;
@@ -141,17 +144,18 @@ export async function runReclaim(o: { rpc: SolanaRpc; payer: TransactionSigner; 
 }
 
 if (import.meta.main) {
+  installRedactingHandler(); // an uncaught error never prints the RPC URL, its host or its key (red team M5)
   const arg = (name: string) => {
     const at = process.argv.indexOf(`--${name}`);
     return at > 0 ? process.argv[at + 1] : undefined;
   };
   const send = process.argv.includes("--send");
-  const rpcUrl = arg("rpc") ?? "https://api.devnet.solana.com";
+  const rpcUrl = rpcUrlOf(arg("rpc"), process.env); // a file, the environment or `--rpc`: never printed, not even its host (red team M5)
   const payer = await loadKeeperSigner(arg("keypair") ?? join(homedir(), ".config/solana/id.json"));
-  const rpc = rpcFor(rpcUrl);
+  const rpc = rpcFor(rpcUrl.url);
   const show = (v: unknown) => console.log(JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : x), 2));
   if (process.argv.includes("--reclaim")) {
-    show({ rpc: new URL(rpcUrl).origin, wallet: payer.address, send, ...(await runReclaim({ rpc, payer, send })) });
+    show({ rpc: rpcUrl.from, wallet: payer.address, send, ...(await runReclaim({ rpc, payer, send })) });
   } else {
     const campaign = arg("campaign");
     if (!campaign) throw new Error("usage: --campaign <kind 19 campaign> | --reclaim; see the header");
@@ -159,7 +163,7 @@ if (import.meta.main) {
     if ("refused" in url) throw new Error(url.refused.replace("KEEPER_HERMES_URL", "--hermes"));
     const file = process.env.HERMES_API_KEY_FILE?.trim();
     const apiKey = file ? keyFromText(readFileSync(file, "utf8")) : (process.env.HERMES_API_KEY?.trim() ?? null);
-    show({ rpc: new URL(rpcUrl).origin, hermes: new URL(url.url).origin, wallet: payer.address, send });
+    show({ rpc: rpcUrl.from, hermes: new URL(url.url).origin, wallet: payer.address, send });
     show(
       await runRecord({ rpc, payer, campaign, send, hermes: apiKey ? hermesClient({ url: url.url, apiKey }) : null }),
     );

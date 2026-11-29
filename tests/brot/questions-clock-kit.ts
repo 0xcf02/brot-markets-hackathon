@@ -88,6 +88,8 @@ export type Ask = {
   epoch?: bigint;
   usdc?: boolean;
   path?: Path;
+  /** The house path's operator keys: raw bytes appended to the instruction's data (Sprint 53; the SDK's builder does not know them). */
+  trailer?: Uint8Array;
 };
 
 /** An opening of `a` by its path (the creator pays, the KOL's credit, the house opener), the marker from the kit. */
@@ -121,6 +123,7 @@ export async function openQuestion(w: QuestionsWorld, a: Ask) {
     ix = await buildOpenWithCredit({ creator: w.kol, args: { ...question, tier: P.Tier.Loaf }, metricAccount, usdc });
   } else {
     ix = await buildHouseOpenCampaign({ opener: w.opener, args: question, metricAccount, usdc });
+    if (a.trailer) ix = { ...ix, data: Uint8Array.from([...ix.data!, ...a.trailer]) };
   }
   const slot = path === "credit" ? 5 : 4;
   const asked = { kind: a.kind, direction: P.Direction.Above, metric: a.metric, target: a.target };

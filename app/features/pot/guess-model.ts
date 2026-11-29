@@ -14,6 +14,7 @@ import {
   formatUtc,
   onGuessGrid,
   potPublicState,
+  PotSettleMode,
   type Cake,
   type ChainTime,
   type GuessGrid,
@@ -24,7 +25,7 @@ import {
 
 import type { Said } from "./copy-open";
 import { GUESS } from "./guess-copy";
-import { moneyText } from "./model-parts";
+import { guessAllWithin, moneyText, stateKeyOf } from "./model-parts";
 import { targetText } from "./question-new";
 
 export type GuessGridView = GuessGrid & { exponent: number };
@@ -85,6 +86,12 @@ export type GuessPage = {
   /** The radius pass or the confirmed radius in words, `null` before a result. */
   radiusLine: Said | null;
   backstopLine: string | null;
+  /** Set once the pot settled one-sided: no winner was paid, so no "won" and no "share the pot" line stands beside it. */
+  oneSided: string | null;
+  /** No winner is or will be paid (settled one-sided, or confirmed with nothing outside the radius): no "win and share" line, no count, no band. */
+  unpaid: boolean;
+  /** The snapshot split the pot among the closest guesses: only then is "N winning guesses" told. */
+  shared: boolean;
   open: boolean;
   view: PotGuessView | undefined;
 };
@@ -107,16 +114,39 @@ export function guessPageModel(a: {
   const t = (v: bigint) => guessText(v, grid.exponent);
   const own = (a.entries ?? []).find((e) => e.amount > 0n) ?? null;
   const measured = view && view.phase !== "none" ? a.cake.measured : null;
-  const radius = view?.confirmed ? view.radius : null;
+  const confirmedRadius = view?.confirmed ? view.radius : null;
+  // What the snapshot decided (`null` until `pot_finalize`): a one-sided pot paid no winner; a split shares the pot among the closest.
+  const mode = state.settleMode;
+  const unpaidSoon = view?.confirmed === true && mode === null && guessAllWithin(a.pot);
+  const unpaid = mode === PotSettleMode.OneSided || unpaidSoon;
+  const shared = mode === PotSettleMode.Split;
+  // No band over a pot that paid no winner: it would read as the winners' (fix round, the picture's band).
+  const radius = unpaid ? null : confirmedRadius;
   const low = measured !== null && radius !== null ? (measured > radius ? measured - radius : 0n) : null;
+  // Past the snapshot (`pot_finalize` ran: Paid or Refunded) no count can run any more and `final` is no longer told by the state, so a
+  // pot nobody entered is still "nobody" and a refunded one with entries is not "being counted" (Sprint 53, red team L3).
+  const past = state.state === "Paid" || state.state === "Refunded";
   const nobody =
-    view !== undefined && view.final && view.entryCount === 0 && view.phase !== "confirmed" && view.phase !== "none";
+    view !== undefined &&
+    (view.final || past) &&
+    view.entryCount === 0 &&
+    view.phase !== "confirmed" &&
+    view.phase !== "none";
+  // Settled one-sided and the payments done (never before: the entries are still being paid): nothing outside the radius is told as "among
+  // the closest", guesses outside as "nobody was paid as a winner" (fix round, D19).
+  const oneSided =
+    view?.confirmed === true && mode === PotSettleMode.OneSided && stateKeyOf(state) === "Settled"
+      ? guessAllWithin(a.pot)
+        ? GUESS.oneSided
+        : GUESS.nobodyPaid
+      : null;
   // The value is in, but no count can run before the question is final; a count that missed waits for someone to ask for the next.
   const radiusLine: Said | null =
-    view === undefined || view.phase === "none"
+    view === undefined || view.phase === "none" || unpaid || (past && view.phase !== "confirmed" && !nobody)
       ? null
       : view.phase === "confirmed" && radius !== null && low !== null && measured !== null
-        ? GUESS.confirmed(t(radius), t(low), t(measured + radius))
+        ? // Who shares is the snapshot's to say: before it, the closest guesses are known, nothing more (red team L2).
+          (shared ? GUESS.confirmed : GUESS.known)(t(radius), t(low), t(measured + radius))
         : nobody
           ? GUESS.nobody
           : !view.final
@@ -130,7 +160,9 @@ export function guessPageModel(a: {
     grid,
     gridLine: GUESS.grid(t(grid.min), t(grid.max), t(grid.step)),
     publicNote: GUESS.publicNote,
-    paysLine: GUESS.pays,
+    paysLine: GUESS.pays(
+      pot.guessCountMin > 0n ? `${moneyText(pot.guessCountMin, usdc)} ${usdc ? "USDC" : "SOL"}` : null,
+    ),
     standing: GUESS.standing(pot.entryCount, `${moneyText(pot.books.pool[0] ?? 0n, usdc)} ${usdc ? "USDC" : "SOL"}`),
     mine: own
       ? { guess: own.guess, text: t(own.guess), money: `${moneyText(own.amount, usdc)} ${usdc ? "USDC" : "SOL"}` }
@@ -141,6 +173,9 @@ export function guessPageModel(a: {
     measuredLine: measured !== null ? GUESS.measured(t(measured)) : null,
     radiusLine,
     backstopLine: view?.backstopAt ? GUESS.backstop(formatUtc(view.backstopAt)) : null,
+    oneSided,
+    unpaid,
+    shared,
     open: state.state === "Open",
     view,
   };

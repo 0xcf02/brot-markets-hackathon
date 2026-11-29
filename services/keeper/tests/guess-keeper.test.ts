@@ -2,7 +2,7 @@
  * Purpose: the keeper alone drives a typed guess (question 79's shape: the SOL/USD price at the deadline, guesses on a grid of US$100 to US$200
  *          in steps of US$1) from an opened pot with guesses to a closed one on LiteSVM, in SOL and in USDC (Sprint 52, lane qs;
  *          QUESTION-FORMATS-SPEC 1.0.5 section 6.7; lane qp's interface), against lane qp's program and lane qw's SDK: the keeper records the
- *          measure at the deadline, claims the radius it computes from the public joins in `cake_resolve` (ONE pass confirms it), tallies every
+ *          measure at the deadline, claims the radius it computes from the public joins in `cake_resolve` (ONE pass confirms it, Sprint 53: rule CN), tallies every
  *          entry once the question is final, finalizes, pays and closes to the last unit; the guesses inside the radius are paid and the
  *          others lose. With a HOSTILE wrong claim made first by another wallet, the pass fails and the keeper recounts (`pot_guess_recount`,
  *          then each entry tallied with zero joins) until the program confirms a radius, within its bound, and the pot closes to the last unit
@@ -27,10 +27,15 @@ import { served } from "./kit/served";
 
 const FORMATS = 0b1_0000_1111; // the guess kit's: the formats the world switches on
 const MEASURED = 150n * E8;
-/** Five guesses and their stakes, in units of the pot's unit: the weighted band (a tenth of 13) is reached by the two nearest. */
+/**
+ * Five guesses and their stakes, in units of the pot's unit (rule CN, Sprint 53): the band is a tenth of the COUNTING wallets, so ONE wallet. The
+ * guess ON the value stakes the pot's minimum entry, which is under the counting minimum (ten times it): it does not count, so the band is the
+ * nearest counting wallet (distance 5) and the radius 5, as the weighted band's was; the dust inside it wins without having counted.
+ */
+const DUST = 0n; // the pot's own minimum entry, read at the opening
 const GUESSES: [bigint, bigint][] = [
   [140n * E8, 1n], // distance 10
-  [150n * E8, 1n], // distance 0
+  [150n * E8, DUST], // distance 0, a stake below the counting minimum
   [155n * E8, 1n], // distance 5
   [190n * E8, 5n], // distance 40
   [100n * E8, 5n], // distance 50
@@ -47,9 +52,10 @@ async function opened(usdc: boolean, o: { guessers?: boolean; measured?: bigint 
   const at = await openPot(w, a, "paid", { extra: [P.SOL_USD_ACCOUNT] });
   expectOk(at.sent);
   const unit = usdc ? 10n * USD : 1_000_000_000n;
+  const dust = readPot(w, at.pot).min_entry_lamports as bigint;
   if (o.guessers !== false)
     for (const [i, [guess, n]] of GUESSES.entries())
-      expectOk(await joinPot(w, people[i]!, at, 0, n * unit, { guess }));
+      expectOk(await joinPot(w, people[i]!, at, 0, n === DUST ? dust : n * unit, { guess }));
   const accounts = [at.pot, at.vault, at.cake, at.question];
   return { w, k, at, people, wallets, before, usdc, accounts, deadline: readPot(w, at.pot).deadline_at as bigint };
 }
@@ -67,9 +73,9 @@ async function toResolve(l: Awaited<ReturnType<typeof opened>>, hostile?: bigint
   else {
     const b = gpa();
     expect((await k.cycle()).report.resolved).toBe(1);
-    // The claim reads the pot's joins and its entries ONCE (two getProgramAccounts), whatever the number of guesses: a 200-guess pot
-    // is the same two calls (the program accounts are filtered by the pot's own address), and a retry sends the cached claim.
-    expect(gpa() - b - record).toBe(2);
+    // The claim lists the pot's entries ONCE (one getProgramAccounts; Sprint 53: it was two, the joins' too, but a tally closes the joins and a recount
+    // needs the claim as well), whatever the number of guesses: a 200-guess pot is the same call (filtered by the pot's own address), and a retry sends the cached claim.
+    expect(gpa() - b - record).toBe(1);
   }
   expect(readPot(w, at.pot).status).toBe(Status.InReview);
 }
@@ -93,7 +99,7 @@ describe("the keeper drives a typed guess", () => {
       await toResolve(l);
       const cake = readCake(l.w, l.at.cake);
       expect(cake.measured).toBe(MEASURED);
-      expect(cake.radius).toBe(5n * E8); // the two nearest (0 and 5) reach a tenth of the weighted stake
+      expect(cake.radius).toBe(5n * E8); // the nearest counting wallet (5) is a tenth of the four that count; the dust at 0 is inside it and wins
       expect(readPot(l.w, l.at.pot)).toMatchObject({ guess_state: 1, guess_radius: 5n * E8 });
       const open = await served(l.k, l.w, l.at.pot, "in_review");
       expect(open.view).toMatchObject({ kind: "guess", final: true, claimed_radius: String(5n * E8), measured: String(MEASURED) });
@@ -121,9 +127,12 @@ describe("the keeper drives a typed guess", () => {
     for (const account of l.accounts) expect(gone(l.w, account)).toBe(true);
     expect(await total(l.w, l.wallets, l.accounts, false)).toEqual(l.before);
     const closed = await served(l.k, l.w, l.at.pot, "closed");
-    expect(closed.view.pass_count).toBeGreaterThan(1);
+    // Sprint 53: the recount carries the keeper's own right claim (5) beside the program's median, so the second pass confirms it: two passes in all (the
+    // test said `> 1`, any number). The median alone would bisect the 51 distances for several passes.
+    expect(closed.view.pass_count).toBe(2);
     expect(closed.view).toMatchObject({ state: "confirmed", confirmed_radius: String(5n * E8), winners: 2 });
     expect(closed.view.passes[0]).toEqual({ pass: 1, radius: String(40n * E8) });
+    expect(closed.view.passes[1]).toEqual({ pass: 2, radius: String(5n * E8), confirmed_radius: String(5n * E8) }); // the claim of the recount: the right radius, and the pass names what it confirmed
     expect(l.k.alerts.filter((a) => a.startsWith("pot_step_spent"))).toEqual([]);
     // A recount that finishes inside one run is still heard of (coordinator M1): one `extra_pass` a pot a day, whatever the passes.
     expect(l.k.alerts.filter((a) => a.startsWith("guess_pass"))).toHaveLength(1);
@@ -139,7 +148,7 @@ describe("the keeper drives a typed guess", () => {
     const cycle = gpa() - start; // what a cycle lists with the pot known: the same each cycle
     const before = gpa();
     expect((await k.cycle()).report.resolved).toBe(1);
-    expect(gpa() - before).toBe(cycle); // nothing more: the claim of a right price costs two more (guess-keeper's first test)
+    expect(gpa() - before).toBe(cycle); // nothing more: the claim of a right price costs one more (guess-keeper's first test)
     expect(k.logs.filter((e) => e.event === "guess-claim")).toEqual([]);
     expect(readPot(w, at.pot)).toMatchObject({ status: Status.InReview, void_reason: VoidReason.StaleFeed });
     const view = await served(k, w, at.pot, "in_review");

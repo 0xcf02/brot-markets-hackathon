@@ -73,7 +73,9 @@ export async function buildPotStep(step: PotStep, mint: Address | null, escrow =
     case "finalize":
       return buildPotFinalize(step);
     case "guessRecount":
-      return buildPotGuessRecount(step);
+      // Sprint 53: every recount carries the claim (guess-recount-claim.ts); the builder's default of 0 is never relied on.
+      if (step.radius === undefined) throw new Error("a pot_guess_recount without its claim");
+      return buildPotGuessRecount({ pot: step.pot, radius: step.radius });
     case "settleEntry":
       return buildPotSettleEntry({ ...step, ...held });
     case "collectFee":

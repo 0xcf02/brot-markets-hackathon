@@ -30,8 +30,15 @@ import type { ReadyMessage } from "@brot/sdk/tx";
 export type Landed = { ok: true; signature: string } | { ok: false; signature: string; error: string; err?: unknown };
 
 /** How often the same bytes are sent again, and the longest the keeper waits on one transaction. */
-export type SendTiming = { rebroadcastMs: number; maxWaitMs: number };
-export const DEFAULT_TIMING: SendTiming = { rebroadcastMs: 2_000, maxWaitMs: 90_000 };
+export type SendTiming = {
+  rebroadcastMs: number;
+  maxWaitMs: number;
+  /** The most times the same bytes are sent: a transaction that does not land costs `3 x maxSends` calls (send, status, block height), not a blockhash's whole life. */
+  maxSends?: number;
+};
+/** Sprint 53's fix round (D27): 12 sends, 36 calls: the 61 to 97 calls an unlanded transaction cost (red team L4) are bounded; the next cycle builds anew. */
+export const MAX_SENDS = 12;
+export const DEFAULT_TIMING: SendTiming = { rebroadcastMs: 2_000, maxWaitMs: 90_000, maxSends: MAX_SENDS };
 
 export type Lifetime = { blockhash: Blockhash; lastValidBlockHeight: bigint };
 
@@ -122,7 +129,7 @@ export async function signAndSend(
   const lastValid = lastValidOf(message);
   const deadline = Date.now() + timing.maxWaitMs;
   let sendError: string | null = null;
-  while (Date.now() < deadline) {
+  for (let sends = 0; Date.now() < deadline && sends < (timing.maxSends ?? MAX_SENDS); sends++) {
     try {
       await rpc.sendTransaction(wire, { encoding: "base64", skipPreflight: true, maxRetries: 0n }).send();
     } catch (error) {
@@ -139,5 +146,5 @@ export async function signAndSend(
     }
   }
   const why = sendError ? `; last send error: ${sendError}` : "";
-  return { ok: false, signature, error: `not confirmed within ${timing.maxWaitMs} ms${why}` };
+  return { ok: false, signature, error: `not confirmed within ${timing.maxWaitMs} ms or ${timing.maxSends ?? MAX_SENDS} sends${why}` };
 }

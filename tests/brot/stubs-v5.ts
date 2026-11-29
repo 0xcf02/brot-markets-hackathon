@@ -63,7 +63,7 @@ const TABLE: readonly (readonly [string, number, string, Layout | null])[] = [
   ["PotReread", 66, "pot:w config cake", null],
   ["AdminPotDecide", 67, "admin:s config pot:w", A.POT_DECIDE_ARGS],
   ["PotTally", 68, "pot:w cake potEntry:w baker:w", null],
-  ["PotGuessRecount", 69, "pot:w cake", null],
+  ["PotGuessRecount", 69, "pot:w cake", A.POT_GUESS_RECOUNT_ARGS],
   ["PotFinalize", 70, "pot:w config:w cake", null],
   ["PotSettleEntry", 71, "potEntry:w pot:w potVault:w baker:w feeVault:w", null],
   ["PotCollectFee", 72, "pot:w potVault:w feeVault:w", null],

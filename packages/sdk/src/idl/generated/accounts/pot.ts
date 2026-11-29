@@ -58,6 +58,8 @@ import {
   getOriginEncoder,
   getPotBooksDecoder,
   getPotBooksEncoder,
+  getPotGuessBDecoder,
+  getPotGuessBEncoder,
   getPotGuessDecoder,
   getPotGuessEncoder,
   getPotSettleModeDecoder,
@@ -82,6 +84,8 @@ import {
   type PotBooksArgs,
   type PotGuess,
   type PotGuessArgs,
+  type PotGuessB,
+  type PotGuessBArgs,
   type PotSettleMode,
   type PotSettleModeArgs,
   type PotSnapshot,
@@ -174,6 +178,13 @@ export type Pot = {
   guessRadius: bigint;
   guessState: number;
   guessWeightedInside: bigint;
+  guessCountMin: bigint;
+  guessCountTotal: number;
+  guessCountWithin: number;
+  guessCountInside: number;
+  guessFlags: number;
+  guessRadiusB: bigint;
+  guessB: PotGuessB;
   reserved: ReadonlyUint8Array;
 };
 
@@ -255,6 +266,13 @@ export type PotArgs = {
   guessRadius: number | bigint;
   guessState: number;
   guessWeightedInside: number | bigint;
+  guessCountMin: number | bigint;
+  guessCountTotal: number;
+  guessCountWithin: number;
+  guessCountInside: number;
+  guessFlags: number;
+  guessRadiusB: number | bigint;
+  guessB: PotGuessBArgs;
   reserved: ReadonlyUint8Array;
 };
 
@@ -338,7 +356,14 @@ export function getPotEncoder(): FixedSizeEncoder<PotArgs> {
     ["guessRadius", getI128Encoder()],
     ["guessState", getU8Encoder()],
     ["guessWeightedInside", getU64Encoder()],
-    ["reserved", fixEncoderSize(getBytesEncoder(), 110)],
+    ["guessCountMin", getU64Encoder()],
+    ["guessCountTotal", getU32Encoder()],
+    ["guessCountWithin", getU32Encoder()],
+    ["guessCountInside", getU32Encoder()],
+    ["guessFlags", getU8Encoder()],
+    ["guessRadiusB", getI128Encoder()],
+    ["guessB", getPotGuessBEncoder()],
+    ["reserved", fixEncoderSize(getBytesEncoder(), 33)],
   ]);
 }
 
@@ -422,7 +447,14 @@ export function getPotDecoder(): FixedSizeDecoder<Pot> {
     ["guessRadius", getI128Decoder()],
     ["guessState", getU8Decoder()],
     ["guessWeightedInside", getU64Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 110)],
+    ["guessCountMin", getU64Decoder()],
+    ["guessCountTotal", getU32Decoder()],
+    ["guessCountWithin", getU32Decoder()],
+    ["guessCountInside", getU32Decoder()],
+    ["guessFlags", getU8Decoder()],
+    ["guessRadiusB", getI128Decoder()],
+    ["guessB", getPotGuessBDecoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 33)],
   ]);
 }
 

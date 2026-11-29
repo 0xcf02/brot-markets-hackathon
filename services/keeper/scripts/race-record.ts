@@ -38,6 +38,7 @@ import { hermesClient, type HermesClient } from "../src/pyth-hermes";
 import { readMinute } from "../src/race-read";
 import { bookOpen, isRace, MINUTE, wantsMinute } from "../src/race-rules";
 import { loadKeeperSigner } from "../src/signer";
+import { installRedactingHandler } from "./redact-errors";
 
 /** The RPC URL: a file, then the environment, then `--rpc`, then the public devnet's; `from` says which (never the URL itself). */
 export function rpcUrlOf(argv: string | undefined, env: Record<string, string | undefined>) {
@@ -113,6 +114,7 @@ export async function runRaceRecord(o: RaceRecordRun) {
 }
 
 if (import.meta.main) {
+  installRedactingHandler(); // an uncaught error never prints the RPC URL, its host or its key (red team M5)
   const arg = (name: string) => {
     const i = process.argv.indexOf(`--${name}`);
     return i > 0 ? process.argv[i + 1] : undefined;

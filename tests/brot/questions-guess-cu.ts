@@ -2,20 +2,21 @@
  * Purpose: a world brought to each instruction of the typed guess that section 13 budgets (Sprint 52): a guess's `pot_join`, a
  *          `pot_tally` page that counts the last entry (the verdict taken), `pot_finalize`, `cake_resolve` and
  *          `pot_guess_recount`; shared by ./questions-guess-cu.test.ts and scripts/measure-cu.ts.
- * Version: 0.1.0
+ * Version: 0.1.2 (Sprint 53, the train: the counting page's rows moved to ./questions-guess-cu-rows.ts; 0.1.1)
  * Sprint:  52 (the typed guess)
  */
 import type { Instruction } from "@solana/kit";
 
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx, minuteOf, proofsAt } from "./questions-cake-flow";
+import { COUNTING_BRANCHES, countingPage, DEAREST, MEASURED } from "./questions-guess-cu-rows";
 import { entriesOfGuess, guessOpened, place, recountIx, resolveGuess, tallyAll } from "./questions-guess-kit";
 import { potConfirmIx, potJoinIx } from "./questions-pot-flow";
 import { E8, FIXTURE, readPot } from "./questions-pot-kit";
-import { potFinalizeIx, potTallyIx } from "./questions-pot-settle-kit";
+import { potFinalizeIx } from "./questions-pot-settle-kit";
 import { expectOk, fundedWallet, send, setTime, type World } from "./setup";
 
-const MEASURED = 99n * E8 + E8 / 2n;
+export { COUNTING_BRANCHES, countingPage, DEAREST };
 type Make = () => Promise<{ w: World; ix: Instruction }>;
 
 /** Three guessers, resolved with `claim`, confirmed; the entries read when `read`. */
@@ -42,15 +43,17 @@ export async function crowd(claim: bigint, read: boolean) {
   return { w, at, entries };
 }
 
+/** The counting page's name, the one budget line the guess has of its own (./questions-guess-cu.test.ts). */
+export const COUNTING_PAGE = "guess pot_tally (a page that counts the last entry and takes the verdict)";
+
 export const GUESS_CU: Record<string, Make> = {
   "guess pot_join": async () => {
     const { w, at } = await guessOpened(false);
     return { w, ix: await potJoinIx(w, await fundedWallet(w, 100n), at, 0, P.SOL, { guess: 100n * E8 }) };
   },
-  "guess pot_tally (a page that counts the last entry and takes the verdict)": async () => {
-    const { w, at, entries } = await crowd(50_000_000n, false);
-    for (const e of entries.slice(1)) expectOk(await send(w, [await potTallyIx(at, e.entry, e.baker, 0, 1)]));
-    return { w, ix: await potTallyIx(at, entries[0]!.entry, entries[0]!.baker, 0, 1) };
+  [COUNTING_PAGE]: async () => {
+    const { w, ix } = await countingPage(DEAREST);
+    return { w, ix };
   },
   "guess pot_finalize": async () => {
     const { w, at } = await crowd(50_000_000n, true);
