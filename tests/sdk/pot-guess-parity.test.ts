@@ -4,7 +4,7 @@
  *          to it (answer 0, the guess on the grid, the wallet's one guess, the estimate floor), each fed to both from the same LiteSVM
  *          world: the SDK's refusal against the program's, error for error, in the program's order. Needs the SBF build.
  *          Filter: `bun test tests/ -t "the typed guess in the SDK"`.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 53, the train: a grid past 64 bits is refused by both)
  * Sprint:  52 (lane qw)
  */
 import { describe, expect, test } from "bun:test";
@@ -93,6 +93,8 @@ describe("the typed guess in the SDK", () => {
       ["a zero step", { values: [10n * E8, 410n * E8, 0n] }],
       ["a negative minimum", { values: [-E8, 410n * E8, E8] }],
       ["a grid past 2^20 points", { values: [0n, 1_048_576n * E8, E8] }],
+      ["a grid whose largest point is 2^63", { values: [0n, 2n ** 63n, 2n ** 63n] }],
+      ["a grid of 101 points at 2^70 (Sprint 53 red team M1)", { values: [2n ** 70n, 2n ** 70n + 100n * E8, E8] }],
       ["a value past the grid", { values: [...GRID, 5n] }],
       ["an epoch", { epochStart: 5n, epochEnd: 6n }],
       ["an order", { orderDesc: true }],
