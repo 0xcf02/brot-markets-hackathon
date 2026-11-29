@@ -4,7 +4,7 @@
  *          to it (answer 0, the guess on the grid, the wallet's one guess, the estimate floor), each fed to both from the same LiteSVM
  *          world: the SDK's refusal against the program's, error for error, in the program's order. Needs the SBF build.
  *          Filter: `bun test tests/ -t "the typed guess in the SDK"`.
- * Version: 0.1.1 (Sprint 53, the train: a grid past 64 bits is refused by both)
+ * Version: 0.1.2 (Sprint 53, the train: a grid past 64 bits is refused by both, one at the bound accepted by both; 0.1.1)
  * Sprint:  52 (lane qw)
  */
 import { describe, expect, test } from "bun:test";
@@ -109,6 +109,12 @@ describe("the typed guess in the SDK", () => {
     }
     expect(await both(w, guess(w))).toEqual({ sdk: "accepted", program: "accepted" });
     expect(await both(w, guess(w))).toEqual({ sdk: "DuplicateQuestion", program: "DuplicateQuestion" });
+    // The bound from below (second delta red team, L2): a grid whose largest point is 2^63 - 1 is ACCEPTED by both, so a smaller
+    // constant in the SDK fails here; 2^63 is refused above.
+    const w4 = await potWorld({ formats: FORMATS });
+    await installLive(w4, ["SOL"]);
+    const top = 2n ** 63n - 1n;
+    expect(await both(w4, guess(w4, { values: [0n, top, top] }))).toEqual({ sdk: "accepted", program: "accepted" });
     // The feed's own live account, and no other.
     const sponsored = await R.sponsoredPriceAddress(R.feedsOf("devnet")[0]![0]);
     const w3 = await potWorld({ formats: FORMATS });
