@@ -2,7 +2,7 @@
  * Purpose: a world brought to each instruction of the typed guess that section 13 budgets (Sprint 52): a guess's `pot_join`, a
  *          `pot_tally` page that counts the last entry (the verdict taken), `pot_finalize`, `cake_resolve` and
  *          `pot_guess_recount`; shared by ./questions-guess-cu.test.ts and scripts/measure-cu.ts.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 53, the train: the four branches again with Turbo on the entry counted last; 0.1.0)
  * Sprint:  52 (the typed guess)
  */
 import type { Instruction } from "@solana/kit";
@@ -10,7 +10,7 @@ import type { Instruction } from "@solana/kit";
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx, minuteOf, proofsAt } from "./questions-cake-flow";
 import { entriesOfGuess, guessOpened, place, recountIx, resolveGuess, tallyAll } from "./questions-guess-kit";
-import { potConfirmIx, potJoinIx } from "./questions-pot-flow";
+import { joinPot, potConfirmIx, potJoinIx } from "./questions-pot-flow";
 import { E8, FIXTURE, readPot, readPotEntry } from "./questions-pot-kit";
 import { potFinalizeIx, potTallyIx } from "./questions-pot-settle-kit";
 import { expectOk, fundedWallet, send, setTime, type World } from "./setup";
@@ -52,7 +52,7 @@ export const COUNTING_PAGE = "guess pot_tally (a page that counts the last entry
  * is the caller's and the program's median is the grid's; `after` is what the pot must show once the page has run, so the test
  * measures the branch it names (`state`, `flags` & 6, the entry's flags & 12).
  */
-export const COUNTING_BRANCHES = [
+const BASE_BRANCHES = [
   {
     name: "(a) a right claim, the entry outside it and inside the median: one verdict, one radius's sums",
     crowd: [
@@ -95,13 +95,26 @@ export const COUNTING_BRANCHES = [
   },
 ];
 
+/**
+ * The same four with Turbo on the entry counted last (the train's fix, red team M1 of Sprint 53, decision D28): such an entry also adds
+ * the Turbo sums, which the saving the fix round kept does not skip, so these pages are the dearest; the worst is (c) with Turbo.
+ * Each row asserts its branch as the plain ones do.
+ */
+export const COUNTING_BRANCHES = [
+  ...BASE_BRANCHES.map((b) => ({ ...b, turbo: false })),
+  ...BASE_BRANCHES.map((b) => ({ ...b, name: `${b.name}, with Turbo on that entry`, turbo: true })),
+];
+
 /** A world one page short of the end of a pass: every entry but `crowd[0]` tallied, and that entry's page is the instruction. */
 export async function countingPage(branch: (typeof COUNTING_BRANCHES)[number]) {
   const { w, at } = await guessOpened(false);
   const bakers = [];
-  for (const [g, u] of branch.crowd) {
+  for (const [i, [g, u]] of branch.crowd.entries()) {
     const b = await fundedWallet(w, 1_000n);
-    expectOk(await place(w, b, at, g * E8, u * P.SOL));
+    const amount = u * P.SOL;
+    expectOk(
+      await joinPot(w, b, at, 0, amount, { guess: g * E8, ...(branch.turbo && i === 0 ? { turbo: amount } : {}) }),
+    );
     bakers.push(b);
   }
   expectOk(await resolveGuess(w, at, MEASURED, branch.claim));
