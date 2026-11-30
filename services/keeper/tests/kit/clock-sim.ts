@@ -3,7 +3,8 @@
  *          at their own pace while the keeper only knows the pace it measured, a timer fires on a virtual clock, every
  *          Clock read is counted (and may fail, as a 429 does), and every resolve is recorded at the Clock it would
  *          read, `resolved` when the program would decide there, `notYet` otherwise, or as the test scripts it.
- * Version: 0.1.0
+ * Version: 0.1.1 (2026-11-30: `runUntil` settles the WebCrypto work a timer started before it moves the clock, the
+ *          flake of crossing-duty and crossing-fallback carried from Sprint 53)
  * Sprint:  46 (lane qs, the fix round)
  */
 import { ReaderKind, type Campaign, type ChainTime } from "@brot/sdk/read";
@@ -16,6 +17,41 @@ import type { AttemptResult } from "../../src/resolve";
 export const S0 = 524_000_000n;
 export const T0 = 1_800_000_000_000; // ms
 export const ACTUAL_MS = 235;
+
+/**
+ * WebCrypto calls in flight. A landing signs its transaction and derives its PDAs through `crypto.subtle`, whose
+ * promises resolve off the event loop's turns: on a loaded machine they outlast any fixed number of turns, so a landing
+ * a timer started reached the cluster after `runUntil` had moved the virtual clock on, and the record was stamped at the
+ * next timer or at `until` (a cycle late: 32 failing runs in 40 of crossing-duty and crossing-fallback with 12 busy
+ * cores, 2026-11-30). Counting them lets `runUntil` wait for that work. The wrapper changes no result.
+ */
+let cryptoInFlight = 0;
+const subtle = globalThis.crypto.subtle as unknown as Record<
+  string,
+  ((...args: unknown[]) => Promise<unknown>) & { counted?: true }
+>;
+for (const name of ["digest", "sign", "verify", "importKey", "exportKey", "generateKey", "deriveBits", "deriveKey"]) {
+  const original = subtle[name];
+  if (typeof original !== "function" || original.counted) continue;
+  const counted = (...args: unknown[]) => {
+    cryptoInFlight += 1;
+    return original.apply(globalThis.crypto.subtle, args).finally(() => {
+      cryptoInFlight -= 1;
+    });
+  };
+  Object.defineProperty(counted, "counted", { value: true });
+  Object.defineProperty(subtle, name, { value: counted, configurable: true, writable: true });
+}
+
+/** Lets the work a timer started finish: no WebCrypto call in flight, then `quiet` event-loop turns in a row. */
+export async function settle(quiet: number) {
+  const giveUp = Date.now() + 10_000;
+  for (let idle = 0; idle < quiet;) {
+    if (Date.now() > giveUp) throw new Error("clock-sim: the work a timer started did not settle in 10 s");
+    await new Promise((done) => setTimeout(done, 0));
+    idle = cryptoInFlight > 0 ? 0 : idle + 1;
+  }
+}
 
 /** A cluster whose slot advances every `actualMs` from `S0` at `T0`, its Clock in whole seconds. */
 export function cluster(actualMs = ACTUAL_MS) {
@@ -38,11 +74,11 @@ export function cluster(actualMs = ACTUAL_MS) {
         timers.shift();
         t = next.at;
         next.run();
-        for (let i = 0; i < 4; i++) await new Promise((done) => setTimeout(done, 0));
+        await settle(4); // the clock moves to the next timer only once this one's work is done
       }
       t = Math.max(t, until);
       // A landing started by the last timer finishes before the caller looks.
-      for (let i = 0; i < 8; i++) await new Promise((done) => setTimeout(done, 0));
+      await settle(8);
     },
   };
 }
