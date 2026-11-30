@@ -37,7 +37,7 @@
 // on 2026-11-30 (mainnet slot 475,845,7xx, devnet 528,020,7xx to 528,020,9xx):
 // - Kind 12, the older AMM (`Eo7WjKq6…`, 952-byte `Pool`): 69,929 pools on mainnet, 49,179 with a non-zero u64 at 395;
 //   4,945 on devnet, 2,794 non-zero. The pool with the largest value on each, and the mainnet one read twice
-//   (`-later`). Whether 395 IS `total_locked_lp` is the program lane's to prove on these bytes; the counts only say
+//   (`-later`, 6,316 slots after the first: the two are byte-identical, so they show no movement). Whether 395 IS `total_locked_lp` is the program lane's to prove on these bytes; the counts only say
 //   the offset is not padding.
 // - Kind 11, DAMM v2 on devnet (34,531 pools; fee modes 0: 9,551, 1: 21,450, 2: 3,530): `983MkBTa…` (mode 0, wSOL as
 //   B), a mode 2 pool with wSOL as B, one with wSOL as A (the rule refuses SOL as A under every mode but 0), and a
