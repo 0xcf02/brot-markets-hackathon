@@ -1627,5 +1627,86 @@
     "slot": 524091817,
     "note": "Sprint 45's regression proof: clock (scripts/capture-fixtures-campaigns.ts)",
     "cluster": "devnet"
+  },
+  "house-kamino-reserve-mainnet": {
+    "address": "d4A2prbA2whesmvHaL88BH6Ewn5N4bTSU2Ze8P6Bc4Q",
+    "owner": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
+    "length": 8624,
+    "sha256": "31639011b0828d5349eda9fcc6062eab502f489514aa3339bdcb2a355cc61fff",
+    "slot": 475826056,
+    "note": "Kamino Lend Reserve (KLend2g3…), the main market (7u3HeHxY…), its SOL reserve (wSOL mint at byte 128), 8,624 bytes, discriminator 2bf2ccca1af73b7f (kind 16, VKL)",
+    "cluster": "mainnet"
+  },
+  "house-kamino-vault-mainnet-a": {
+    "address": "5YxwKgsvyTdT8q2CBgwA4L9BKbnKNrB66K9wUzij5wH",
+    "owner": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+    "length": 62552,
+    "sha256": "8efde88952363d30386cff8df62e28746b40f8cbfd85da7aa69228c0077c6d68",
+    "slot": 475826056,
+    "note": "Kamino Vaults VaultState (KvauGMsp…), 62,552 bytes, discriminator e4c452a562d2eb98; none exists on devnet (kind 17, VKV)",
+    "cluster": "mainnet"
+  },
+  "house-kamino-vault-mainnet-b": {
+    "address": "8AMY55aBV8JboErk4H4hzCsiApnxKxnFtpKi9t8qMTH",
+    "owner": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+    "length": 62552,
+    "sha256": "5e28c712cecfcb15233a9f2c6b96ba2dbbc02d806f340c75889164d967e484d4",
+    "slot": 475826056,
+    "note": "Kamino Vaults VaultState, a second vault for the comparisons (61, 70) (kind 17, VKV)",
+    "cluster": "mainnet"
+  },
+  "house-hub-burnstate-mainnet": {
+    "address": "AmpRKpy32ihbMowZvPqLmCMcXPUj5DGTueLwFdaLWuC3",
+    "owner": "7c5oPs9GvX8vrC5jVFketNx1ZLuPs7HeH8Qc4XJx7b7i",
+    "length": 113,
+    "sha256": "879306aad8875423004c30f7c0dd7564ea5357eebe0a3160b87244970ecfec62",
+    "slot": 475826056,
+    "note": "hub BurnState (7c5oPs9G…), 113 bytes, discriminator 159dd6ecb0854634, the only one on mainnet (kind 18, VHB)",
+    "cluster": "mainnet"
+  },
+  "house-kamino-reserve-devnet": {
+    "address": "HRwMj8uuoGVWCanKzKvpTWN5ZvXjtjKGxcFbn2qTPKMW",
+    "owner": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
+    "length": 8624,
+    "sha256": "7d663b9f0916b4bd98b30801143df7f9cdbeba0983c8cf69ba798c5fa9dfd6f6",
+    "slot": 528003125,
+    "note": "Kamino Lend Reserve on devnet, the one inventory E13 names (kind 16, VKL)",
+    "cluster": "devnet"
+  },
+  "house-pepper-curve-devnet-a": {
+    "address": "mAxWV4hgkYLnvWLGxzGRqPSTD3jKDmCLpr9wxCmyYME",
+    "owner": "CDPwGWGWbAE8FL5f2oVdzfkTutrnsKJcAcgqWktC3dwZ",
+    "length": 196,
+    "sha256": "4d01b3f6ca495bb333c8d0c5f577d306a262ecb49254c7acb91edc94f1969de6",
+    "slot": 528003125,
+    "note": "pepper_curve Curve (CDPwGWGW…), 196 bytes, discriminator bfb4f942b44733b6; none exists on mainnet (kind 15, VPC)",
+    "cluster": "devnet"
+  },
+  "house-pepper-curve-devnet-b": {
+    "address": "3XkgQpjNtHZuWnBNotp8swobNUkDuovvSEFg4ijUmXsV",
+    "owner": "CDPwGWGWbAE8FL5f2oVdzfkTutrnsKJcAcgqWktC3dwZ",
+    "length": 196,
+    "sha256": "b975dce0cba667d8a43f0d4efcbf90624357283f3b39648ed06f4df88a9d1609",
+    "slot": 528003125,
+    "note": "pepper_curve Curve, devnet, a second of the 54 (kind 15, VPC)",
+    "cluster": "devnet"
+  },
+  "house-pepper-curve-devnet-c": {
+    "address": "3w2z2J5yhQxhMPgaUQNxx6v6i6QGKpTMhFf6fdsuFnDh",
+    "owner": "CDPwGWGWbAE8FL5f2oVdzfkTutrnsKJcAcgqWktC3dwZ",
+    "length": 196,
+    "sha256": "5b38f83717ac60e9fe3e502ea6f0bb5f5540e257ded55af44a0773746ea383cb",
+    "slot": 528003125,
+    "note": "pepper_curve Curve, devnet, a third of the 54 (kind 15, VPC)",
+    "cluster": "devnet"
+  },
+  "house-hub-burnstate-devnet": {
+    "address": "AmpRKpy32ihbMowZvPqLmCMcXPUj5DGTueLwFdaLWuC3",
+    "owner": "7c5oPs9GvX8vrC5jVFketNx1ZLuPs7HeH8Qc4XJx7b7i",
+    "length": 113,
+    "sha256": "b77c09b79589cd36ab2a63ed4e6e3516627a54f9b7d236e28ffb0e54a84d4dab",
+    "slot": 528003125,
+    "note": "hub BurnState on devnet, the same address as on mainnet and the only one there (inventory E16) (kind 18, VHB)",
+    "cluster": "devnet"
   }
 }
