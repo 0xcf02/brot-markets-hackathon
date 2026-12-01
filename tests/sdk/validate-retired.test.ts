@@ -35,7 +35,9 @@ const EXPANSION = [9, 10, 13, 18, 19];
 // Sprint 53: kinds 11 to 14 have their readers in the program (their SDK mirrors are lane qw's: until then the join lock below
 // refuses them, and `validateOpenCampaign` stops at the gate and then at the reader's step).
 const NO_READER = [18];
-const NO_LOCK = [13, 18];
+// The join lock of kinds 12 and 15 to 18 is `not_built` in this base (kind 6 is retired); kinds 11, 13 and 14 read their pool first.
+const NO_LOCK = [12, 15, 16, 17, 18];
+const POOL_LOCK = [11, 13, 14];
 const READ = [9, 10, 13, 19];
 const bitsOf = (kinds: number[]) => kinds.reduce((mask, kind) => mask | (1 << kind), 0);
 
@@ -77,13 +79,16 @@ describe("the retired kind and the devnet build's new kinds in the validation mi
     expect(() => R.openingKind(19, "mainnet")).toThrow(R.BrotRefusal);
   });
 
-  test("the join lock refuses kind 6 and kinds 11 to 18 as the program's join does; kinds 9, 10 and 19 read their lock", () => {
+  test("the join lock refuses kind 6, kind 12 and kinds 15 to 18 as the program's join does, and 11, 13 and 14 by their owner check; kinds 9, 10 and 19 read their lock", () => {
     const metric = { address: P.SOL_USD_ACCOUNT, owner: R.SYSTEM_PROGRAM_ID, data: new Uint8Array() };
     const chain = { unixTimestamp: 1n, slot: 1n, epoch: 1n };
     for (const kind of [RETIRED, ...NO_LOCK]) {
       const campaign = { kind } as R.Campaign;
       expect(() => R.outcomeKnowable(campaign, metric, chain)).toThrow("ReaderKindNotOpen");
     }
+    // Kinds 11, 13 and 14 check the metric account's owner before a byte (the program's join, `readers/*_fees.rs`, `dbc_within.rs`).
+    for (const kind of POOL_LOCK)
+      expect(() => R.outcomeKnowable({ kind } as R.Campaign, metric, chain)).toThrow("ReaderWrongOwner");
     // Sprint 46: a Clock campaign whose metric account is no Clock sysvar is bad data (`stored_target`); a stake share
     // locks at its epoch (./questions-join-parity.test.ts holds both to the program).
     const clock = { kind: 9, target: 5n, metricAccount: P.SOL_USD_ACCOUNT, deadlineAt: 9n } as R.Campaign;
