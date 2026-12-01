@@ -98,9 +98,10 @@ const DEVNET: ClusterList = {
     // Sprint 46: the Clock and the stake share (readers/expansion.rs).
     K.ClockAtLeast,
     K.StakeShareAtLeast,
-    // Sprint 53: the pool and curve counters (readers/expansion.rs). Kind 12 (K.AmmLockedLpAtLeast) is built but NOT listed in
-    // `has_reader` until a captured pool proves its offset (fix round, red team M3).
+    // Sprint 53: the pool and curve counters (readers/expansion.rs). Kind 12 left in the fix round (red team M3) and returned in
+    // Sprint 54, its offset proven on three captured pools.
     K.DammV2FeesAtLeast,
+    K.AmmLockedLpAtLeast,
     K.ClmmFeesAtLeast,
     K.DbcGraduatedWithin,
     // Sprint 54: the house-demonstration readers. Kind 16 (K.KaminoReserveFeesAtLeast) is built but NOT listed in `has_reader`:
