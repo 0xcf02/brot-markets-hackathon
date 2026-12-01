@@ -16,7 +16,11 @@ import { QUESTION_CONSTANTS as C } from "../../read/questions-constants";
 /** The trailer's size: two keys. */
 export const OPERATORS_TRAILER_LEN = 64;
 
-/** A kind that may name operators: 9 to 18 (`kind_may_name`). */
+/**
+ * A kind that may name operators: 9 to 18 (`kind_may_name`). Kind 16 is in that range though it is CLOSED [FD 2026-12-01, D54-10]:
+ * the builders still ENCODE a kind 16 opening (a test of the program's own refusal needs the bytes), and the program, the
+ * validation, the join lock, the recheck and the signed-bytes summary all refuse or mark it; no screen offers it.
+ */
 export const kindMayNameOperators = (kind: number): boolean =>
   kind >= C.HOUSE_DEMO_FIRST_KIND && kind <= C.HOUSE_DEMO_LAST_KIND;
 

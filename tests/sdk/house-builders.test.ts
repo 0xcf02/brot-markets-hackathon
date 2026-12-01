@@ -12,6 +12,7 @@ import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner, getAddressEncoder, type Address, type Instruction } from "@solana/kit";
 
 import { clusterReadsKind, EXPANSION_READERS, ReaderKind } from "@brot/sdk/read";
+import { what } from "../../packages/sdk/src/tx/summary-what";
 import * as T from "@brot/sdk/tx";
 
 import * as P from "../brot/program";
@@ -84,6 +85,15 @@ describe("kinds 12, 15, 17 and 18 in the builders", () => {
     expect(await say(K.HubBurnedAtLeast, 2_000_000n)).toContain(
       `HubBurnedAtLeast of hub burn counter ${pool}: YES if the tokens it burned reach 2000000 of the token's smallest units by the deadline`,
     );
+  });
+
+  test("kind 16's line says it is closed, as kind 6's says it is retired (coordinator F8); its opening is untrusted", async () => {
+    const opener = await generateKeyPairSigner();
+    const [pool] = await addresses(1);
+    const target = { kind: K.KaminoReserveFeesAtLeast, direction: 0, feedId: new Uint8Array(32), target: 100n, epoch: 0n };
+    expect(what(target, pool, undefined)).toBe(`KaminoReserveFeesAtLeast (closed: no build opens it) of Kamino reserve ${pool}, target 100`);
+    const item = itemOf(await T.buildHouseOpenCampaign({ opener, args: ask(K.KaminoReserveFeesAtLeast, 100n), metricAccount: pool }));
+    expect(item.trusted).toBe(false);
   });
 
   test("kind 16 is offered nowhere: not in the formats' readers, not in the devnet list, but 15, 17 and 18 are", () => {

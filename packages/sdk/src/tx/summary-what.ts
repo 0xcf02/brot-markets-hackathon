@@ -46,6 +46,10 @@ export function what(t: Target, metric: string, exponent: number | undefined): s
   if (t.kind === ReaderKind.HubBurnedAtLeast) {
     return `HubBurnedAtLeast of hub burn counter ${metric}: YES if the tokens it burned reach ${t.target} of the token's smallest units by the deadline`;
   }
+  // Sprint 54 [FD 2026-12-01, D54-10]: kind 16 is closed (the program opens none, whatever its bit); named so, never as a live question.
+  if (t.kind === ReaderKind.KaminoReserveFeesAtLeast) {
+    return `KaminoReserveFeesAtLeast (closed: no build opens it) of Kamino reserve ${metric}, target ${t.target}`;
+  }
   // Sprint 44: kind 6 is retired (no build opens it); a past campaign of it is still named, in the past tense.
   if (t.kind === ReaderKind.CheckinMirror) {
     return `CheckinMirror (retired: no build opens it) of record ${metric}: YES if at least ${t.target} people checked in on the day the deadline closed, as Brot's mirror copied it from mainnet`;

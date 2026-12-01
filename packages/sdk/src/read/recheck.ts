@@ -2,7 +2,7 @@
  * Purpose: `recheck(campaign, rpcUrl)` (BR-23, "Anyone can re-check. Same account, same answer"): through
  *          any RPC the caller chooses, read the campaign, then the very account and field the program read
  *          to resolve it, and return that value beside the value the program recorded (`observed_value`).
- * Version: 0.2.4 (Sprint 54: kinds 15, 17 and 18 too; 0.2.3, kinds 11, 13 and 14, ./recheck-pools.ts; 0.2.2, Sprint 47: kind 19, its Cake's winners; 0.2.1, Sprint 46: kinds 9 and 10 named, nothing compared; 0.2.0, Sprint 16, the review's F2: the event
+ * Version: 0.2.5 (Sprint 54: kind 16, closed, is refused; 0.2.4, kinds 15, 17 and 18 too; 0.2.3, kinds 11, 13 and 14, ./recheck-pools.ts; 0.2.2, Sprint 47: kind 19, its Cake's winners; 0.2.1, Sprint 46: kinds 9 and 10 named, nothing compared; 0.2.0, Sprint 16, the review's F2: the event
  *          search moved to resolved-event.ts; an incomplete search or an event of another publish time is never compared)
  * Sprint:  05 (SDK); 16 (lane L16P, the keeper lane's note; the red-team review's F2); 46; 47; 54
  *
@@ -84,6 +84,10 @@ export async function recheck(campaign: Address | string, rpcUrl: string, search
   if (!raw) throw new Error(`no campaign at ${at} (closed campaigns are re-checked from their events)`);
   const c = decodeCampaign({ owner: raw.owner, data: raw.data });
   if (c.outcome === Outcome.Unresolved) throw new Error("the campaign is not resolved yet");
+  // Sprint 54 [FD 2026-12-01, D54-10]: kind 16 is closed (the program opens none), so there is nothing to re-read: never another kind's note.
+  if (c.kind === ReaderKind.KaminoReserveFeesAtLeast) {
+    throw new Error("KaminoReserveFeesAtLeast (kind 16) is closed: the program opens no campaign of it, so there is nothing to re-check");
+  }
   const chain = await readChainTime(rpc);
   const base = result(c, at, chain);
   const metric = c.metricAccount;

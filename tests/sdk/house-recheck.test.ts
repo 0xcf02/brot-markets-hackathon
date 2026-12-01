@@ -13,6 +13,8 @@ import { recheck } from "@brot/sdk/read";
 import { buildResolveCampaign } from "@brot/sdk/tx";
 
 import { readCampaign } from "../brot/flows";
+import { rewrite } from "../brot/join-campaign-support";
+import { offsetOf } from "../brot/layouts";
 import * as P from "../brot/program";
 import { houseWorld, HOUSE_METRIC, realValues, setHouse } from "../brot/questions-house-kit";
 import { clockAt } from "../brot/questions-clock-kit";
@@ -20,6 +22,7 @@ import { bake } from "../brot/questions-clock-settle";
 import type { PoolsWorld } from "../brot/questions-pools-kit";
 import { openedPool } from "../brot/questions-pools-open";
 import { expectOk, now, send } from "../brot/setup";
+import { CAMPAIGN } from "../brot/structs";
 import { startFakeRpc, type FakeRpc } from "./fake-rpc";
 
 const K = P.ReaderKind;
@@ -124,6 +127,12 @@ describe("the recheck of kinds 12, 15, 17 and 18", () => {
       expect(await recheck(late.o.campaign, rpc!.url)).toMatchObject({ matches: true, consistent: true });
       rpc!.close();
     }
+  });
+
+  test("kind 16 is closed: no campaign of it can exist, and a recheck of one is refused, never answered with another kind's note", async () => {
+    const { w, o } = await resolved(K.AmmLockedLpAtLeast, REAL.locked * 2n, (w) => setHouse(w, { locked: REAL.locked * 2n }));
+    rewrite(w, o.campaign, (d) => (d[offsetOf(CAMPAIGN, "kind")] = K.KaminoReserveFeesAtLeast));
+    await expect(recheck(o.campaign, rpc!.url)).rejects.toThrow(/KaminoReserveFeesAtLeast \(kind 16\) is closed/);
   });
 
   test("kind 17: the performance fees the program recorded, then more (consistent) or fewer (not)", async () => {
