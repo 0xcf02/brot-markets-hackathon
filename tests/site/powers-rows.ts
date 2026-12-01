@@ -41,6 +41,12 @@ export const ROW: Record<string, string | null> = {
   "pots/join_guess": null,
   "pots/shape_guess": null,
   "pots/tally_gate": null,
+  // Sprint 54 (the Cake's subjects on fee counters): helpers, no instruction of their own.
+  "cakes/counters": null,
+  "cakes/counters_birth": null,
+  "cakes/pot_counters": null,
+  "cakes/record_counters": null,
+  "pots/shape_counters": null,
   "campaigns/open_campaign": "Open a campaign, paying",
   "campaigns/open_with_credit": "Open a campaign with a credit",
   "campaigns/house_open_campaign": "Open a house campaign without paying",
