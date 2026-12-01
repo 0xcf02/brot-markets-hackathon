@@ -4,32 +4,28 @@
  *          resolve task, the settlement task when KEEPER_SETTLE=on, the Pyth watch and the chain watch's alerts. A
  *          cycle that throws is logged and the loop goes on. In standby mode (KEEPER_MODE=standby) the send gate
  *          stays closed until the watchdog has taken over and the primary does not answer. Since keeper v5 (Sprint 31):
- *          the start refuses an RPC of another cluster (cluster-check.ts, mainnet included), the settlement gets the
- *          v5 builders (v5-builders.ts) and names the steps still off, and KEEPER_MODE=house runs the house opener
- *          alone (house-main.ts).
- *          Since Sprint 33's fix round, the watch reads the house schedule (KEEPER_HOUSE_SCHEDULE) once at start, so
- *          only the house opener's scheduled openings stay silent. Since Sprint 37, the settlement keeps its USDC
- *          memory (usdc-state.ts) and, with KEEPER_INDEXER_URL, reads the indexer's owed escrows at start and hourly.
- *          Since Sprint 46, both RPCs are watched for events the build does not know (event-watch.ts), and the cycle
- *          resolves kinds 9 and 10 on time (clock-duty.ts) and waits out P-1c's closed hours (feed-wait.ts).
- *          Since Sprint 47, kind 19's Cake duties (cake-setup.ts), with Pyth's service key from its credential file.
- *          Since the RPC audit (2026-11-18, the Helius Free plan): the cycle keeps its campaign directory
- *          (directory.ts) and its voucher book (voucher-book.ts), and reads Pyth's programs hourly. Since round 2
- *          (2026-11-20) it also holds back a price campaign's stable proof refusal (refusal-hold.ts). Since round 3
- *          (2026-11-23) it logs its RPC calls by method once a minute (`rpc-minute`, the SDK's rpc-calls.ts), and with
- *          KEEPER_PACE=on a quiet cycle waits for the pusher's signal (pace.ts); the Clock duties' slot time is
- *          measured by slot-pace.ts (this branch's `pace.ts` before the merge of `main`). Since Sprint 53's fix round (decision D27) the same counter
- *          is the keeper's day in calls (call-budget.ts, KEEPER_DAILY_CALLS): the `rpc-minute` line also says `day`, the calls counted so far.
- * Version: 0.8.3 (an uncaught error, the boot's included, is told redacted, never with the RPC URL: ../scripts/redact-errors.ts; 0.8.2, Sprint 53's fix round: the day's call budget; 0.8.1, merge of `main`: 0.7.2, round 3: the call count and the pace; 0.7.1, round 2: the refusal hold; 0.7.0,
- *          RPC audit: the directory, the voucher book, the hourly Pyth watch; on this branch 0.8.0, Sprint 47: the Cake
- *          duties; 0.7.0, Sprint 46: unknown events, the Clock's duties; 0.6.0, Sprint 37: USDC; 0.5.1, Sprint 33: the
- *          schedule in the watch; 0.5.0, Sprint 31: keeper v5; 0.4.1, Sprint 16: `settle_invariant`)
+ *          the start refuses an RPC of another cluster (cluster-check.ts, mainnet included), the settlement gets the v5
+ *          builders (v5-builders.ts) and names the steps still off, and KEEPER_MODE=house runs the house opener alone (house-main.ts). Since Sprint 33's fix
+ *          round the watch reads the house schedule once at start; since Sprint 37 the settlement keeps its USDC memory
+ *          (usdc-state.ts) and, with KEEPER_INDEXER_URL, reads the indexer's owed escrows at start and hourly. Since
+ *          Sprint 46 both RPCs are watched for unknown events (event-watch.ts) and the cycle resolves kinds 9 and 10 on
+ *          time (clock-duty.ts) and waits out P-1c's closed hours (feed-wait.ts). Since Sprint 47, kind 19's Cake duties
+ *          (cake-setup.ts), with Pyth's service key from its credential file. Since the RPC audit (2026-11-18): the campaign directory, the voucher book and the hourly
+ *          Pyth watch; round 2 (2026-11-20): the refusal hold (refusal-hold.ts); round 3 (2026-11-23): the `rpc-minute`
+ *          line (the SDK's rpc-calls.ts) and, with KEEPER_PACE=on, a quiet cycle waits for the pusher's signal (pace.ts;
+ *          the Clock duties' slot time: slot-pace.ts). Sprint 53's fix round (D27): the keeper's day in calls
+ *          (call-budget.ts, KEEPER_DAILY_CALLS), `day` on the minute line. Sprint 54 (the keeper's day, stage 1): six
+ *          lane clients over one transport (day-wire.ts, KEEPER_DAY_CALLS and KEEPER_DAY_STATE) that count and tell
+ *          (/healthz `day`, `dayStatus` on the minute line) and shut nothing; the house mode builds no day.
+ * Version: 0.9.0 (Sprint 54: the day's lanes; 0.8.3, an uncaught error is told redacted: ../scripts/redact-errors.ts; 0.8.2, the day's call budget; 0.8.1:
+ *          0.7.2, round 3; 0.7.1, round 2; 0.7.0, RPC audit; 0.8.0, Sprint 47 on this branch; 0.6.0, Sprint 37; 0.5.1, Sprint 33; 0.5.0, Sprint 31)
  * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a); 46 (lane qs); 47 (lane qs); RPC audit,
- *          2026-11-18; 53's carried lows (worked ahead of Sprint 54)
+ *          2026-11-18; 53's carried lows (worked ahead of Sprint 54); 54 (lane qs, the keeper's day)
  *
  * Run: KEEPER_RPC_URL=... KEEPER_KEYPAIR=/path/outside/repo.json bun services/keeper/src/main.ts
  *      KEEPER_DRY_RUN=1 simulates and never sends. KEEPER_SETTLE=on also finalizes, settles and pays.
  */
+import { createDefaultRpcTransport } from "@solana/kit";
 import { configAddress, createRpcCalls, decodeGlobalConfig, fetchRaw, readChainTime, rpcFor } from "@brot/sdk/read";
 
 import { createAlerter } from "./alert";
@@ -50,7 +46,7 @@ import { createDirectory } from "./directory";
 import { startHealth, type KeeperState } from "./health";
 import { log } from "./log";
 import { mainLoop } from "./main-loop";
-import { logStart } from "./main-start";
+import { logStart, startMinuteLine } from "./main-start";
 import { createPythWatch, hourly } from "./pyth-watch";
 import { RefusalHold } from "./refusal-hold";
 import { handleRestart } from "./restart";
@@ -68,6 +64,8 @@ import { createUsdcState } from "./usdc-state";
 import { SDK_V5_BUILDERS, stepsOff } from "./v5-builders";
 import { newVoucherBook } from "./voucher-book";
 import { createCallBudget, dailyCallsFromEnv, IDLE_CALLS_PACE_OFF, IDLE_CALLS_PACE_ON } from "./call-budget";
+import { dayConfigFromEnv } from "./day-config";
+import { onLane, startDay } from "./day-wire";
 import { describeWithStack, installRedactingHandler } from "../scripts/redact-errors";
 
 installRedactingHandler("the keeper", describeWithStack); // first: Bun prints a failed fetch with its keyed URL, and a bare run has no launcher to cut it
@@ -82,10 +80,7 @@ const budget = createCallBudget({
   idle: process.env.KEEPER_PACE === "on" ? IDLE_CALLS_PACE_ON : IDLE_CALLS_PACE_OFF,
 });
 const [calls, callsB] = [budget, createRpcCalls()];
-setInterval(() => {
-  const [counts, countsB] = [calls.take(), callsB.take()];
-  if (counts || countsB) log("rpc-minute", { counts: counts ?? {}, day: budget.used(), ...(countsB ? { rpcB: countsB } : {}) });
-}, 60_000).unref();
+startMinuteLine({ calls, callsB, used: () => budget.used(), day: () => wired, log }); // the `rpc-minute` line, once a minute
 const alerter = createAlerter();
 // Sprint 46: every answer the keeper reads events from is watched for events its build does not know; the keeper goes on.
 const build = keeperBuild(config.cluster);
@@ -95,7 +90,12 @@ const unknown = (u: UnknownEvent) =>
     unknownKey(u),
     unknownDetail(u, build),
   );
-const rpc = watchEvents(rpcFor(config.rpcUrl, calls), build, unknown);
+// Sprint 54, the keeper's day (stage 1: counts and tells, shuts nothing): the mode is read BEFORE the day is built (the house opener builds none and starts
+// as today) and the file is written BEFORE the first call; six clients, one a lane, over one transport, each also feeding `budget`.
+const dayConfig = config.mode === "house" ? null : dayConfigFromEnv();
+dayConfig?.warnings.forEach((warning) => log("day-config", { warning }));
+const wired = dayConfig && startDay({ config: dayConfig, transport: createDefaultRpcTransport({ url: config.rpcUrl }), cluster: config.cluster, cycleMs: config.cycleMs, batchMax: ops.batchMax, also: budget, wrap: (r) => watchEvents(r, build, unknown), plain: true, timer: true });
+const rpc = wired?.rpc ?? watchEvents(rpcFor(config.rpcUrl, calls), build, unknown);
 const rpcB = config.rpcUrlB ? watchEvents(rpcFor(config.rpcUrlB, callsB), build, unknown) : null;
 await checkCluster(rpc, config.cluster);
 log("v5-steps", { off: stepsOff(SDK_V5_BUILDERS) });
@@ -113,7 +113,7 @@ const state: KeeperState = {
   mode: config.mode,
   settle: ops.settle ? "on" : "off",
 };
-const landing = { rpc, payer, fees: ops.fees, batchMax: ops.batchMax };
+const landing = { rpc, payer, fees: ops.fees, batchMax: ops.batchMax, ...(wired ? { lanes: wired.lanes } : {}) };
 // Sprint 47: kind 19's Cake duties in their own loop; KEEPER_CAKE=off keeps only the 30-day backstop's resolution.
 const landingNow = () => ({ ...landing, dryRun: config.dryRun || !allowed() });
 const cakeOff = process.env.KEEPER_CAKE === "off";
@@ -147,6 +147,7 @@ const cycle: CycleContext = {
   cake: cake.runner,
   // Sprint 50: the pots, found only while a pot format is on or a pot is known; KEEPER_POTS=off reads none.
   pots: process.env.KEEPER_POTS === "off" ? null : createPotScan(),
+  day: wired,
 };
 
 const restart =
@@ -159,7 +160,7 @@ const restart =
 const pokes = createPokeWait();
 const wake = wakeFor(config.pace, (slot) => pokes.poke(slot), () => state.last?.pace.slot ?? null);
 // Sprint 46's fix round: /healthz also names the armed Clock duties (red team L4).
-startHealth(config.healthHost, config.healthPort, () => ({ ...state, duties: cycle.clock?.status() ?? null }), restart, wake);
+startHealth(config.healthHost, config.healthPort, () => ({ ...state, duties: cycle.clock?.status() ?? null, day: wired?.day.status() ?? null }), restart, wake);
 logStart({ config, ops, payer, restart: restart !== undefined, rpcB: rpcB !== null, cake });
 
 const standby =
@@ -180,8 +181,8 @@ const slotPace = createPaceCache(
 );
 cycle.build = build;
 cycle.clock = createClockDuties({
-  resolve: (open) => tryResolve({ ...landing, dryRun: config.dryRun || !allowed() }, open),
-  readClock: () => readChainTime(rpc),
+  resolve: (open) => tryResolve(onLane({ ...landing, dryRun: config.dryRun || !allowed() }, "W"), open, "W"),
+  readClock: () => readChainTime(wired?.lanes.W ?? rpc), // the Clock duties ride lane W: their reads, simulation and send
   pace: (maxAgeMs) => slotPace.get(maxAgeMs),
   horizonMs: DUTY_HORIZON_MS,
   active,
@@ -189,11 +190,8 @@ cycle.clock = createClockDuties({
   alert: (reason, campaign, detail) => degraded(reason, campaign, { campaign, ...detail }),
 });
 
-const stop = () => {
-  log("stop");
-  process.exit(0);
-};
+const stop = () => (log("stop"), wired?.stop() /* the day file's clean-stop mark */, process.exit(0));
 process.on("SIGTERM", stop);
 process.on("SIGINT", stop);
 
-await mainLoop({ config, state, cycle, pokes, alerter, allowed });
+await mainLoop({ config, state, cycle, pokes, alerter, allowed, day: wired });

@@ -9,12 +9,12 @@
  *          refusal and nothing moves twice. Since keeper v5 (Sprint 31), each finalized campaign's open sponsor prizes
  *          and, after the campaigns, the expired vouchers (settle-v5.ts), each step off while its builder is absent.
  *          Since Sprint 37 a USDC campaign's round goes through settle-usdc.ts (its token tail, its recipients'
- *          ATAs read first), and the cycle ends with the USDC sweep and the escrow releases (settle-tail.ts).
- * Version: 0.4.0 (Sprint 37: USDC; 0.3.0, Sprint 31: the v5 steps; 0.2.1, Sprint 16: `settle_invariant`)
- * Sprint:  07 carry-over (Sprint 06 DoD); 14 and 15 (lane L14K); 16 (lane L16P); 31 (keeper v5); 37 (lane s37a)
+ *          ATAs read first), and the cycle ends with the USDC sweep and the escrow releases (settle-tail.ts). Since Sprint 54 a round rides
+ *          lane D before the finalization and P after (settle-lane.ts).
+ * Version: 0.5.0 (Sprint 54: the lanes; 0.4.0, Sprint 37: USDC; 0.3.0, Sprint 31: the v5 steps; 0.2.1, Sprint 16: `settle_invariant`)
+ * Sprint:  07 carry-over (Sprint 06 DoD); 14, 15 (lane L14K); 16 (lane L16P); 31 (keeper v5); 37 (lane s37a); 54 (lane qs)
  */
-import type { Address } from "@solana/kit";
-import { Currency, decodeCampaign, fetchRaw, type SolanaRpc } from "@brot/sdk/read";
+import { Currency } from "@brot/sdk/read";
 import {
   buildCloseCampaign,
   buildCollectFee,
@@ -47,6 +47,7 @@ import {
   type Step,
 } from "./settle-plan";
 import { needsSponsors, sponsorPrizeSteps } from "./settle-plan-v5";
+import { reread, roundOf } from "./settle-lane";
 import { settleTail } from "./settle-tail";
 import { buildSettleEntryV5, buildV5Step } from "./settle-v5";
 import { landUsdc } from "./settle-usdc";
@@ -116,12 +117,6 @@ export async function buildStep(step: Step, v5: V5Builders = {}): Promise<Item |
   }
 }
 
-/** The campaign as it stands now, or `null` once it is closed. */
-async function reread(rpc: SolanaRpc, at: Address): Promise<OpenCampaign | null> {
-  const raw = await withRetry(() => fetchRaw(rpc, at));
-  return raw ? { address: at, campaign: decodeCampaign(raw) } : null;
-}
-
 export function record(ctx: SettleContext, report: SettleReport, results: readonly ItemResult[]): void {
   const now = (ctx.now ?? Date.now)();
   for (const result of results) {
@@ -136,12 +131,13 @@ export function record(ctx: SettleContext, report: SettleReport, results: readon
   }
 }
 
-async function settleOne(ctx: SettleContext, first: OpenCampaign, chainNow: bigint, report: SettleReport) {
-  const wall = ctx.now ?? Date.now;
-  const rpc = ctx.landing.rpc;
+async function settleOne(base: SettleContext, first: OpenCampaign, chainNow: bigint, report: SettleReport) {
+  const wall = base.now ?? Date.now;
   let at: OpenCampaign | null = first;
   for (let round = 0; round < MAX_ROUNDS && at; round++) {
     const current: OpenCampaign = at;
+    const ctx = roundOf(base, current.campaign); // Sprint 54: D before the finalization, P after (settle-lane.ts)
+    const rpc = ctx.landing.rpc;
     const entries = needsEntries(current.campaign, chainNow)
       ? await withRetry(() => listEntries(rpc, current.address))
       : null;

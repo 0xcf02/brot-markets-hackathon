@@ -28,6 +28,7 @@ import {
   type FeePolicy,
   type TaskKind,
 } from "./budget";
+import type { LaneClients } from "./day-wire";
 import { latestLifetime, messageWith, signAndSend, SIMULATION_LIFETIME, type Landed, type SendTiming } from "./send";
 
 export type LandingContext = {
@@ -38,6 +39,8 @@ export type LandingContext = {
   /** Instructions per transaction, at most. */
   batchMax: number;
   timing?: SendTiming;
+  /** Sprint 54, the keeper's day: one client a lane (day-wire.ts); absent: every call goes through `rpc`, as before. */
+  lanes?: LaneClients;
 };
 
 export type Item = { key: string; kind: TaskKind; ix: Instruction };

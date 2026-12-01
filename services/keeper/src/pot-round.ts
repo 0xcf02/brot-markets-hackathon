@@ -18,6 +18,7 @@ import { Currency, decodeCake, decodePot, type ChainTime } from "@brot/sdk/read"
 import type { Alerter } from "./alert";
 import { withRetry } from "./backoff";
 import { fetchMany } from "./chain";
+import { onLane } from "./day-wire";
 import { landItems, reservedOnly, type ItemResult, type LandingContext } from "./landing";
 import { chunks, chunksFromEnd } from "./pot-chunks";
 import { sayCallsSpent, sayDailyBound, sayExtraPass } from "./guess-alerts";
@@ -67,7 +68,8 @@ async function reread(landing: LandingContext, at: PotAt): Promise<PotAt | null>
 
 /** A chunk of the round's steps landed: a SOL pot through the plain landing, a USDC pot through its token tail. */
 async function land(run: PotRun, at: PotAt, steps: readonly PotStep[]) {
-  const { deps, landing } = run;
+  const { deps } = run;
+  const landing = onLane(run.landing, steps.some((s) => s.kind === "finalize") ? "D" : "Q"); // Sprint 54: the finalization is a duty with a date
   if (at.pot.currency === Currency.Usdc) {
     const alert = (pot: string, detail: Record<string, string | number>) =>
       deps.alerter?.alert("payout_held", pot, detail);
