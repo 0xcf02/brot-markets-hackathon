@@ -53,6 +53,32 @@ export function setClmm(w: World, at: Address, c: { fees0?: bigint; fees1?: bigi
   });
 }
 
+/** A Kamino Vaults `VaultState`'s offsets (`readers/values/kamino_vault_fees.rs`): the mint, the performance fee and the three cumulative counters. */
+export const VAULT_AT = { mint: 80, perfBps: 256, interest: 58_480, mgmt: 58_496, perf: 58_512 } as const;
+export type Vault = { mint?: Address; perfBps?: bigint; perf?: bigint; mgmt?: bigint; interest?: bigint };
+
+/**
+ * A vault at `at`: mainnet's first captured `VaultState` (it holds no performance fee and a zero counter, so a charging vault is an
+ * EDITED one: said here, as the reader's own tests say it). Counters are whole token units (the program floors the 60-bit fraction).
+ */
+export function setVault(w: World, at: Address, v: Vault = {}) {
+  setFixture(w.client, "house-kamino-vault-mainnet-a", {
+    at,
+    mutate: (data, view) => {
+      const sf = (offset: number, units: bigint) => {
+        const raw = units << 60n;
+        view.setBigUint64(offset, raw & 0xffff_ffff_ffff_ffffn, true);
+        view.setBigUint64(offset + 8, raw >> 64n, true);
+      };
+      if (v.mint !== undefined) data.set(addressBytes(v.mint), VAULT_AT.mint);
+      if (v.perfBps !== undefined) view.setBigUint64(VAULT_AT.perfBps, v.perfBps, true);
+      if (v.perf !== undefined) sf(VAULT_AT.perf, v.perf);
+      if (v.mgmt !== undefined) sf(VAULT_AT.mgmt, v.mgmt);
+      if (v.interest !== undefined) sf(VAULT_AT.interest, v.interest);
+    },
+  });
+}
+
 /** `n` fresh addresses in ascending byte order, the order a canonical question names its subjects. */
 export async function addresses(n: number): Promise<Address[]> {
   const made = await Promise.all(Array.from({ length: n }, async () => (await generateKeyPairSigner()).address));

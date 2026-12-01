@@ -38,6 +38,7 @@ export const Source = {
   DbcGraduation: 5,
   DammV2Fees: 6,
   ClmmFees: 8,
+  KaminoVaultFees: 11,
 } as const;
 export const CakeState = { Open: 0, Resolved: 1, Void: 2 } as const;
 
