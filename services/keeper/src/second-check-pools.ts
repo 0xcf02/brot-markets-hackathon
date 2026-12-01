@@ -8,8 +8,9 @@
  *          proves or disproves the recorded outcome, and nothing is compared. A void read nothing, so it is final; a YES or a NO is "not checked"
  *          and NOT final: the existing rule then queues it as `second_read_unchecked` once, in the review's last hour, so a person looks at every
  *          resolution of these kinds before it can be paid (a house demonstration at most: they open on the house path). No RPC call is made here.
- *          Kinds 12 and 16 are out of the program's readers (kind 12 until its capture, kind 16 because its field is a balance anyone can lower);
- *          their numbers are named too so that a return needs no second edit. Kinds 15 (a curve's `graduated_at`, a stamp the reader reads from the
+ *          Kind 16 is out of the program's readers (its field is a balance anyone can lower, so it does not open; lane qp-b's interface, 2026-12-01)
+ *          and is named so that a return needs no second edit; kind 12 is back in them (its offset proven from the program's layout, not from a
+ *          before and after capture). Kinds 15 (a curve's `graduated_at`, a stamp the reader reads from the
  *          account's own phase), 17 (a vault's performance-fee counter, which only grows) and 18 (the hub's `total_hub_burned`, which a devnet reset can
  *          clear) have no read either that proves the recorded outcome as it stood at the resolution: a later value is only ever a later one.
  * Version: 0.2.0 (Sprint 54: kinds 15 to 18 too; 0.1.0, kinds 11 to 14)
