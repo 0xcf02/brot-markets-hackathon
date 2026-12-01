@@ -5,9 +5,9 @@
  *          `source_of`, `formats_for_opening`): the section set (`FormatsSectionUnset`), and for a paid or credit opening
  *          the kind's bit in `public_kinds` and its source's in `public_sources` (`SourceNotPublic`); the house opens
  *          without them. tests/sdk/contract-clock-stake.test.ts holds each to the program's source.
- * Version: 0.1.0 (`storedFormats` moved here from tx/builders/formats.ts, which re-exports it, so `read` checks openings;
+ * Version: 0.1.1 (Sprint 54's fix round: the floors' comment names every expansion reader but the Clock; 0.1.0, `storedFormats` moved here from tx/builders/formats.ts, which re-exports it, so `read` checks openings;
  *          the fix round removed `pythFailureSwitchOn`, which the fee page no longer reads, FD 2026-11-24)
- * Sprint:  44 (lane qw: `storedFormats`); 46 (lane qw: the gate of kinds 9 and 10)
+ * Sprint:  44 (lane qw: `storedFormats`); 46 (lane qw: the gate of kinds 9 and 10); 54
  */
 import type { GlobalConfig } from "../idl/generated/accounts";
 import { getFormatsSectionDecoder, ReaderKind, SubjectSource, type FormatsSection } from "../idl/generated/types";
@@ -61,7 +61,7 @@ export function requireFormatsForOpening(kind: number, config: Pick<GlobalConfig
   if (!expansionHasReader(kind)) return;
   const section = storedFormats(config);
   if (section === null) return refuse("FormatsSectionUnset");
-  // Sprint 53 (`readers/subject_floor.rs`): kinds 10 to 14 need their source's floor above zero, the house's opening too.
+  // Sprint 53 and 54 (`readers/subject_floor.rs`): every expansion reader but the Clock (kinds 10 to 15, 17 and 18) needs its source's floor above zero, the house's opening too.
   const floored = (EXPANSION_READERS as Partial<Record<number, SubjectSource>>)[kind];
   if (kind !== ReaderKind.ClockAtLeast && floored !== undefined && (section.subjectFloorsUsd[floored] ?? 0n) === 0n)
     refuse("SubjectBelowFloor");

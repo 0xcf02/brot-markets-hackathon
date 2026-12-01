@@ -1,12 +1,13 @@
 /**
  * Purpose: the SDK's validation mirrors since Sprint 44 (QUESTION-FORMATS-SPEC 1.0.2 sections 7.10 and 12; the red
- *          team's L-7 and the diff audit's I-4 on lane qp): kind 6, retired, and kinds 11 to 18, numbered without a
- *          reader, refused at their reader's step (`ReaderKindNotOpen`) by `validateOpenCampaign` exactly as the
- *          program refuses them, switched off and with their bits on; row 1 by the cluster's list (a mainnet client
- *          names kind 9 unknown); the join lock refusing them as the program's does; and no opening input for kind 6.
+ *          team's L-7 and the diff audit's I-4 on lane qp): kind 6, retired, and kind 16, closed [FD 2026-12-01], refused at
+ *          their reader's step (`ReaderKindNotOpen`) by `validateOpenCampaign` exactly as the program refuses them, switched
+ *          off and with their bits on, and every other kind of 11 to 18 refused while its switch is off; row 1 by the cluster's
+ *          list (a mainnet client names kind 9 unknown); the join lock refusing kinds 6 and 16 as the program's does, and kinds 11
+ *          to 15, 17 and 18 by their reader's owner check (they read their lock); and no opening input for kind 6.
  *          The parity cases need the SBF build. Kinds 9, 10 and 19 read their lock (kind 19's: ./cake-read.test.ts and
  *          ./cake-parity.test.ts).
- * Version: 0.3.1 (Sprint 47's fix round: 19 out of the unread kinds); 0.3.0 (Sprint 46, lane qw: kinds 9 and 10
+ * Version: 0.3.2 (Sprint 54's fix round: the title and header say what the lists hold: kind 16 alone has no lock); 0.3.1 (Sprint 47's fix round: 19 out of the unread kinds); 0.3.0 (Sprint 46, lane qw: kinds 9 and 10
  *          back in the parity with their bits on, refused for the unset formats section by both, ./questions-open-parity.test.ts for the rest; 0.2.1, lane qp's shared commit: with
  *          their bits on, only the kinds still without a reader; 0.2.0, the fix round: a kind 6 campaign decodes)
  * Sprint:  44 (lane qw); 46; 47
@@ -80,7 +81,7 @@ describe("the retired kind and the devnet build's new kinds in the validation mi
     expect(() => R.openingKind(19, "mainnet")).toThrow(R.BrotRefusal);
   });
 
-  test("the join lock refuses kind 6, kind 12 and kinds 15 to 18 as the program's join does, and 11, 13 and 14 by their owner check; kinds 9, 10 and 19 read their lock", () => {
+  test("the join lock refuses kinds 6 and 16 as the program's join does, and kinds 11 to 15, 17 and 18 by their reader's owner check; kinds 9, 10 and 19 read their lock", () => {
     const metric = { address: P.SOL_USD_ACCOUNT, owner: R.SYSTEM_PROGRAM_ID, data: new Uint8Array() };
     const chain = { unixTimestamp: 1n, slot: 1n, epoch: 1n };
     for (const kind of [RETIRED, ...NO_LOCK]) {

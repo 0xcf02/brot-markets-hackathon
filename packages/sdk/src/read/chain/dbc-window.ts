@@ -3,12 +3,13 @@
  *          config: the launch (`VirtualPool.activation_point`, a Unix second only when the config's `activation_type` is 1),
  *          the window H the campaign's target holds, the window's end, and whether a curve's own stamp lies in the window.
  *          Mirrors programs/brot-markets/src/readers/dbc_within.rs.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 54's fix round: the byte is proven on two devnet configs; 0.1.0)
  * Sprint:  54 (lane qw; the reader was built in Sprint 53)
  *
- * [NOT PROVEN, as the program says] a 1 at byte 234 of a real 1,048-byte `PoolConfig`: the four captured configs of that size
- * hold 0 there. The opening reads the config's type (`CurveStartsBySlot`); resolution and the join lock have no config, so they
- * read the launch alone and refuse a value below `DBC_MIN_UNIX_START` as a slot (`ReaderBadLayout`).
+ * Proven on two real devnet configs since Sprint 54, as the program says (`dbc_within.rs`): a 1 at byte 234 of a 1,048-byte
+ * `PoolConfig` whose pool launches by time; the four captured mainnet configs hold 0 there (their pools start by slot). The opening
+ * reads the config's type (`CurveStartsBySlot`); resolution and the join lock have no config, so they read the launch alone and
+ * refuse a value below `DBC_MIN_UNIX_START` as a slot (`ReaderBadLayout`).
  */
 import { refuse } from "../errors";
 import { I64_MAX } from "../math/integers";

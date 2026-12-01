@@ -8,7 +8,8 @@
  * Sprint:  54 (lane qw)
  *
  * Each English example is the inventory's own question as written, or a proposal [PROP] for the founders in the same words, except
- * where the inventory says "market" (40 and 65: Kamino's own word for its lending market, which no public sentence uses); the Portuguese
+ * where the inventory says "market" (40 and 65: Kamino's own word for its lending market, which no public sentence uses) and row 27,
+ * whose inventory line (205) still says "earns its LPs N or more" and waits for the orchestrator to write D54-2 into it; the Portuguese
  * ones and every unit are proposals too. Question 27's sentence says "protocol fees" [FD 2026-12-01, D54-2]: the counter kind 11 reads is
  * the pool's protocol fees, which are a share of its fees, so "17 SOL in fees" would have asked for about five times more.
  */

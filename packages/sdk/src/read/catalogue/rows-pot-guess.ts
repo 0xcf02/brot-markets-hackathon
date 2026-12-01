@@ -2,9 +2,9 @@
  * Purpose: the catalogue's rows of the typed guess, F7 (Sprint 52, lane qw; QUESTION-FORMATS-SPEC 1.0.6 section 6.7): 79, a guess of SOL's closing
  *          price on a date on a grid (class D: a wallet opens it on devnet once the guess format's bit and the price source are on), and
  *          81, a house guess of a house DAMM v2 pool's LP fees over a measured period (class H), which the devnet build does not open: it
- *          waits for Sprint 53's reader (the guess opens on a Pyth price only in this build). The guess's winners are the nearest
+ *          waits for the client's counter subjects on a pool's fees (the program reads them since Sprint 54; the SDK's builders do not yet, so the guess opens on a Pyth price only through this client). The guess's winners are the nearest
  *          guesses sharing the pot, said by the site in plain words. No example says "this week": a measured period is dates.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 54's fix round: row 81's reason names what it waits for now; 0.1.0)
  * Sprint:  52 (lane qw)
  */
 import { Unit } from "../../idl/generated/types";
@@ -47,7 +47,7 @@ export const POT_GUESS_ROWS: readonly CatalogueRow[] = [
     n: 81,
     status: "H",
     devnetBuildOpens: false,
-    why: "a house demonstration waiting for Sprint 53's reader: the guess opens on a Pyth price only in this build (a house DAMM v2 pool's LP fees are read by a source Sprint 53 builds)",
+    why: "a house demonstration waiting for the client's counter subjects: the program reads a pool's fees as a pot's subject since Sprint 54, the SDK's builders and summary do not name them yet, so the guess opens on a Pyth price only through this client",
     kind: null,
     format: "F7",
     reads: ["VDF", "S2"],

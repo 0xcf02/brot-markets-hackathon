@@ -3,7 +3,7 @@
  *          11, 13 and 14), in the program's order with its errors: kind 11, `DammV2FeesAtLeast`
  *          (programs/brot-markets/src/readers/damm_v2_fees.rs), kind 12, `AmmLockedLpAtLeast` (amm_locked_lp.rs), kind 13, `ClmmFeesAtLeast` (clmm_fees.rs; all three through
  *          counter_at_least.rs) and kind 14, `DbcGraduatedWithin` (dbc_within.rs). Called by ./kinds.ts `validateKind`.
- * Version: 0.2.0 (Sprint 54: kind 12 back, kind 11's and kind 13's new rows; 0.1.0)
+ * Version: 0.2.1 (Sprint 54, fix round: kind 5's `validateGraduation` moved here from ./kinds.ts, beside kind 14's `validateDbcWithin`; 0.2.0, kind 12 back, kind 11's and kind 13's new rows; 0.1.0)
  * Sprint:  54 (lane qw)
  *
  * Kinds 11 and 13: the counter's own read first (its owner, size, discriminator, wrapped-SOL side, and for kind 11 the fee
@@ -69,4 +69,19 @@ export function validateDbcWithin(ctx: PoolKindContext): void {
   if (end <= ctx.clock.unixTimestamp) refuse("AnswerImpossibleAtBirth");
   if (ctx.deadlineAt !== end) refuse("WindowOutOfRange");
   if (threshold - pool.quoteReserve < minDistance(threshold, MIN_DISTANCE_BPS.dbc)) refuse("TargetTooClose");
+}
+
+/**
+ * `dbc_graduation::validate_at_creation`: the pool; its own config, priced in SOL, at least the floor; the target at
+ * the threshold; a curve still open with at least 10% of the threshold missing. The program refuses a missing config
+ * with `NotEnoughAccountKeys`, which has no code: the SDK's builder always passes it, so here it is the caller's error.
+ */
+export function validateGraduation(ctx: PoolKindContext): void {
+  const pool = readCurvePool(ctx.metric.owner, ctx.metric.data);
+  if (ctx.curveConfig === null) throw new RangeError("DbcGraduated needs the pool's config account");
+  const threshold = openingThreshold(pool, ctx.curveConfig, ctx.dbcMinGraduationLamports);
+  if (ctx.target !== threshold) refuse("TargetNotThreshold");
+  if (curveGraduated(pool)) refuse("TargetAlreadyTouched");
+  const missing = threshold - pool.quoteReserve;
+  if (missing < minDistance(threshold, MIN_DISTANCE_BPS.dbc)) refuse("TargetTooClose");
 }
