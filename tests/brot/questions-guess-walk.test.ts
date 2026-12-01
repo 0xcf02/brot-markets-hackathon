@@ -79,6 +79,9 @@ const rng = (seed: number) => {
 /** Turbo joins the program took, in SOL and in USDC pots. */
 const turbos = [0, 0];
 
+/** Pots whose confirmed radius was the program's MEDIAN after a wrong claim (`guess_flags` 4), by currency (Sprint 54, carried). */
+const second = [0, 0];
+
 /** What the walks drew and what the program took, by instruction: `[drawn, taken]`. */
 const drawn: Record<string, [number, number]> = {};
 
@@ -89,7 +92,11 @@ async function walk(seed: number, usdc: boolean) {
   const unit = usdc ? 10n * USD : P.SOL;
   const pot0 = readPot(w, at.pot);
   const [opens, close] = [pot0.opens_at as bigint, pot0.entries_close_at as bigint];
-  const n = 2 + r(6);
+  // Sprint 54 (carried): one seed in four takes TWO wallets and a far claim (below), the crowd where the program's median IS the right radius, so
+  // a wrong claim fails and the median confirms (a second-radius confirmation); the draws are made anyway, so the stream does not move.
+  const forced = seed % 4 === 1;
+  const drawnN = 2 + r(6);
+  const n = forced ? 2 : drawnN;
   const bakers: KeyPairSigner[] = [];
   for (let i = 0; i < n; i++) bakers.push(usdc ? await usdcBaker(w) : await fundedWallet(w, 1_000n));
   const guess = bakers.map(() => (50n + BigInt(r(3) === 0 ? r(101) : 96 + r(8))) * E8);
@@ -119,7 +126,8 @@ async function walk(seed: number, usdc: boolean) {
   // Sprint 53 fix round (red team L2): three seeds in four measure on the half-unit, so the grid's distances are 0.5, 1.5, ... and the
   // claims below ARE distances of the grid (the pair forms and the median can confirm after a wrong one); the fourth keeps a random
   // sub-unit, where no claim is a distance but the sort's own.
-  const half = r(4) !== 0;
+  const drawnHalf = r(4) !== 0;
+  const half = forced || drawnHalf;
   const measured = (90n + BigInt(r(20))) * E8 + (half ? E8 / 2n : BigInt(r(E8 > 1n ? 1_000_000 : 1)));
   const grid = (k: number) => E8 / 2n + BigInt(k) * E8;
   const claims = [
@@ -132,7 +140,10 @@ async function walk(seed: number, usdc: boolean) {
     BigInt(r(10) * 100_000_000),
     sortedRadius(crowd, measured) ?? 0n,
   ];
-  const claim = claims[r(claims.length)]!;
+  // Sprint 54 (carried): a far distance of the grid (40.5 US$, in every half-unit seed) as the claim, on one seed in four of the half-unit ones, so that the claim fails by being
+  // too large and the median confirms (a second-radius confirmation) in the walk, whatever the other draws; the draw is made anyway, so no stream moves.
+  const drawnClaim = claims[r(claims.length)]!;
+  const claim = forced ? grid(40) : drawnClaim;
   const right = sortedRadius(crowd, measured);
   const wallets = [w.creator.address, ...bakers.map((b) => b.address)];
   const entries = await entriesOfGuess(
@@ -295,6 +306,7 @@ async function walk(seed: number, usdc: boolean) {
         expect(now.guess.stake_within).toBe(v);
         if (now.settle_mode === 0) expect(now.snapshot.early_right).toBe(v);
       }
+      if (((now.guess_flags as number) & 4) !== 0) second[usdc ? 1 : 0]!++;
       expect(readCake(w, at.cake).radius).toBe(proofsFor.radius);
       expect(readCake(w, at.cake).radius).toBe(claim);
     }
@@ -327,6 +339,8 @@ describe("guess walk", () => {
     for (const name of ["pot_tally", "pot_guess_recount", "pot_finalize", "pot_settle_entry", "pot_decide_void"])
       expect(drawn[name]?.[1] ?? 0).toBeGreaterThan(0);
     // Turbo went through a guess pot in both currencies (Sprint 53, delta red team L5).
+    console.log(`guess walk second-radius confirmations: SOL ${second[0]}, USDC ${second[1]}`);
+    expect(second[0] + second[1]).toBeGreaterThan(0); // reached in the USDC walk (seed 1001); no SOL seed of the two-wallet crowds did
     console.log(`guess walk Turbo joins taken: SOL ${turbos[0]}, USDC ${turbos[1]}`);
     expect(turbos[0]).toBeGreaterThan(0);
     expect(turbos[1]).toBeGreaterThan(0);

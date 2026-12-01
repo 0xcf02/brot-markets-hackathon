@@ -19,7 +19,7 @@ import * as P from "./program";
 import { entriesOfGuess, guessOpened, recountIx, resolveGuess, tallyAll } from "./questions-guess-kit";
 import { joinPot, potConfirmIx } from "./questions-pot-flow";
 import { E8, readPot, readPotEntry } from "./questions-pot-kit";
-import { gone, potFinalizeIx, settleAll, total } from "./questions-pot-settle-kit";
+import { gone, potFinalizeIx, potTallyIx, settleAll, total } from "./questions-pot-settle-kit";
 import { balance, expectError, expectOk, fundedWallet, send } from "./setup";
 import { ataOf, tokenBalance } from "./usdc-kit";
 import { usdcBaker, type UsdcWorld } from "./usdc-support";
@@ -67,9 +67,23 @@ for (const usdc of [false, true]) {
         at,
         bakers.map((b) => b.address),
       );
-      await tallyAll(w, at, entries);
+      // Every page by hand, so the page that confirms is the one whose event is read (Sprint 54, carried: pin it).
+      let confirming: Awaited<ReturnType<typeof send>> | undefined;
+      for (const e of entries) {
+        const joins = Number(readPotEntry(w, e.entry).join_count);
+        confirming = await send(w, [await potTallyIx(at, e.entry, e.baker, 0, joins)]);
+        expectOk(confirming);
+      }
       const pot = readPot(w, at.pot);
       expect([pot.guess_state, pot.guess.radius_confirmed, (pot.guess_flags as number) & 4]).toEqual([3, right, 4]);
+      // D24 [ORCH under delegation 2026-11-28]: the confirming page's event keeps the CLAIM in `radius` (the first radius, which failed) and
+      // names the median in `radius_b`; the confirmed radius is `Pot.guess.radius_confirmed`. The sums beside them are the median's (copied).
+      const tallied = (confirming as { events: { name: string; data: Record<string, any> }[] }).events.find(
+        (x) => x.name === "PotTallied",
+      )!.data;
+      expect([tallied.radius, tallied.radius_b]).toEqual([claim, right]);
+      expect([tallied.count_within, tallied.count_within_b]).toEqual([1, 1]);
+      expect(tallied.stake_within).toBe(pot.guess.stake_within);
       // The second radius's sums sit where settlement reads them, and its counts.
       expect([pot.guess_count_within, pot.guess_count_inside]).toEqual([1, 0]);
       expect([pot.guess_b.count_within, pot.guess_b.count_inside]).toEqual([1, 0]);
@@ -100,13 +114,28 @@ for (const usdc of [false, true]) {
       const mid = await total(w, wallets, held, usdc);
       const inVault = usdc ? tokenBalance(w, at.tokenVault) : 0n;
       const before = await Promise.all(people.map((a) => holds(w, usdc, a)));
+      // What each winner is owed, from the snapshot and its own entry (Sprint 54, carried: one by one, not "more than its stake"): its
+      // weighted money's floor share of the distributable plus its weighted Turbo's floor share of the Turbo's (`math/pot_payout.rs`, `pot_turbo.rs`).
+      const heldBy = entries.map((e) => readPotEntry(w, e.entry));
+      const share = (x: bigint, of: bigint, per: bigint) => (per === 0n ? 0n : (x * of) / per);
+      const turboWithin = pot.guess.weighted_turbo_within as bigint;
+      const owed = winners.map(
+        (i) =>
+          share(
+            heldBy[i]!.weighted as bigint,
+            fin.snapshot.distributable as bigint,
+            fin.snapshot.weighted_right as bigint,
+          ) + share(heldBy[i]!.weighted_turbo as bigint, fin.snapshot.turbo_distributable as bigint, turboWithin),
+      );
       await settleAll(w, at, people, { payer: fin.payer, finalized: true });
       for (const a of held.slice(0, 4).concat(entries.map((e) => e.entry))) expect(gone(w, a)).toBe(true);
       const delta = await Promise.all(people.map(async (a, i) => (await holds(w, usdc, a)) - before[i]!));
       const rent = delta[12]!;
       for (let i = 0; i < plan.length; i++) {
-        if (winners.includes(i)) expect(delta[i]! > plan[i]![1] + (usdc ? 0n : rent)).toBe(true);
-        else expect(delta[i]).toBe(usdc ? 0n : rent);
+        if (winners.includes(i)) {
+          expect(delta[i]! > plan[i]![1] + (usdc ? 0n : rent)).toBe(true);
+          expect(delta[i]! - (usdc ? 0n : rent)).toBe(owed[winners.indexOf(i)]!);
+        } else expect(delta[i]).toBe(usdc ? 0n : rent);
       }
       const after = await total(w, wallets, [], usdc);
       expect([after.sol, after.units]).toEqual([mid.sol, mid.units + inVault]);
