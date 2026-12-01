@@ -77,7 +77,7 @@ describe("the let-go leftovers", () => {
         slot: 800n,
         blockTime: 1_800_650_000,
         key: { signature: `s${answer}`, ix: 0, inner: 0 },
-      }) as PotPaid;
+      }) as unknown as PotPaid;
     const paid = [entry(1, 0n, -50n), entry(0, 200n, 100n)];
     const whole = (async () => pot) as never;
     expect((await findPotWins({ paid, missed: 0 }, ADDR, whole, () => true)).wins).toHaveLength(0);
