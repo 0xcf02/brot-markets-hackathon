@@ -6,9 +6,9 @@
  *          instructions, its account tags, its events, its void reasons and config changes, its error codes and whether
  *          it has the expansion's enums. Kind 6, the retired check-in mirror, is known to both builds and read by
  *          neither: it decodes and never opens. Kinds 9 to 19 are known to the devnet build; since Sprint 46 its readers
- *          open kinds 9 and 10, since Sprint 53 kinds 11, 13 and 14 (kind 12's reader is built and not listed: no real
- *          byte), and 15 to 18 wait for theirs.
- * Version: 0.3.2 (Sprint 53's fix round: kind 12 is not a reader kind; 0.3.1, Sprint 46, lane qp's shared commit: the devnet build reads kinds 9 and 10; 0.3.0, Sprint 45: P-1's
+ *          open kinds 9 and 10, since Sprint 53 kinds 11, 13 and 14, and since Sprint 54 kinds 12, 15, 17 and 18 (kind 12 returned for the
+ *          house path; kind 16's reader is built and listed by nobody: its field falls when anyone redeems the reserve's fees).
+ * Version: 0.3.3 (Sprint 54's fix round: the text names the kinds the readers open now; 0.3.2, Sprint 53's fix round: kind 12 is not a reader kind; 0.3.1, Sprint 46, lane qp's shared commit: the devnet build reads kinds 9 and 10; 0.3.0, Sprint 45: P-1's
  *          byte and P-1c's windows, the devnet build's only; 0.2.0, Sprint 44's fix round: one mapper that refuses an
  *          unknown name; "known" and "read" kinds apart; the error blocks by range; instructions by name)
  * Sprint:  44 (the question expansion's scaffold, lane qw; the red team's L-7 and the diff audit's I-4 on lane qp); 45;
