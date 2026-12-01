@@ -62,6 +62,9 @@ export function createCallDay(o: {
 }) {
   const lanes = emptyLanes();
   let used = 0;
+  // The F calls counted in this life, never zeroed by a roll and with no pad: the loop measures a cycle's F calls by it (a roll inside a cycle would
+  // otherwise leave that cycle's F negative: the second review's M2).
+  let fCalls = 0;
   let roll: RollState = newRoll(dayOf(o.nowMs()));
   const cycles: { f: number; s: number }[] = [];
   let stored: { r: number; atMs: number } | null = null;
@@ -89,6 +92,7 @@ export function createCallDay(o: {
       const w = (o.weights ?? P.WEIGHTS)[method] ?? P.WEIGHT_DEFAULT;
       lanes[lane] += w;
       used += w;
+      if (lane === "F") fCalls += w;
       o.onCount?.(lane, used);
     },
     /** A head batch's chain time (Unix seconds): the day moves forward on a witness (day-roll.ts). Returns whether it rolled. */
@@ -105,8 +109,12 @@ export function createCallDay(o: {
       const s = Math.max(o.cycleMs, Math.min(c.askedMs, c.spanMs)) / 1_000;
       cycles.push({ f: c.f, s });
       if (cycles.length > P.RATE_CYCLES) cycles.shift();
-      const now = rate(o.nowMs());
-      if (now.measured) stored = { r: now.r, atMs: o.nowMs() };
+      // Stored only from a MEASUREMENT: a stored `r` handed on with a fresh time, before 20 cycles, would never be measured by a keeper restarted
+      // every ten minutes (the differential's M2).
+      if (cycles.length >= P.RATE_CYCLES) {
+        const now = rate(o.nowMs());
+        if (now.measured) stored = { r: now.r, atMs: o.nowMs() };
+      }
     },
     /** The reserves from a view of the chain (day-view.ts): `resD` with its `seen`, and `resP`. */
     setView(v: DayView = emptyView()) {
@@ -117,6 +125,8 @@ export function createCallDay(o: {
     rate: () => rate(o.nowMs()),
     resF: () => resF(o.nowMs()),
     used: () => used,
+    /** The F calls counted in this life: a total no roll zeroes (the loop's per-cycle count). */
+    fCalls: () => fCalls,
     lanes: (): Readonly<Lanes> => ({ ...lanes }),
     day: () => roll.day,
     allowance: o.allowance,

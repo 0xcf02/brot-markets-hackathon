@@ -23,6 +23,10 @@ export const DAY_PROPS = {
   WEIGHT_DEFAULT: 1,
   /** [PROP] the floor rate before it is measured: 2 calls per 15 s (M-A: the server's greatest hourly floor). */
   R_BOOT: 2 / 15,
+  /** [PROP] the greatest `r` (calls a second) a file may hold and be believed: 10 a second is 864,000 a day, near the dearest allowance (day-config.ts). */
+  R_MAX: 10,
+  /** [PROP] the greatest count (a lane, or `used`) a file may hold and be believed; a crash loop of a day is under 120,000 (the Sprint 53 red team). */
+  FILE_MAX_CALLS: 10_000_000,
   /** [PROP] cycles the floor rate is measured over (M-A). */
   RATE_CYCLES: 20,
   /** [PROP] a stored `r` is trusted at boot only when younger than this many seconds. */

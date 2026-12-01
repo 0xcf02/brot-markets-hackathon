@@ -120,7 +120,7 @@ describe("the real file", () => {
     expect(statSync(path).mode & 0o777).toBe(0o600);
     expect(readdirSync(join(dir, "nested"))).toEqual(["keeper.day"]);
     expect(nodeIo.read(join(dir, "missing"))).toBeNull();
-    const text = JSON.stringify({ version: FILE_VERSION, program: PROGRAM, cluster: CLUSTER, day: D, used: 1, lanes: emptyLanes(), r: null, rAtMs: null, skewAtRollMs: null, writtenAtMs: T0, bootAtMs: T0, shortLives: 0, cleanStop: true });
+    const text = JSON.stringify({ version: FILE_VERSION, program: PROGRAM, cluster: CLUSTER, day: D, used: 0, lanes: emptyLanes(), r: null, rAtMs: null, skewAtRollMs: null, writtenAtMs: T0, bootAtMs: T0, shortLives: 0, cleanStop: true });
     nodeIo.write(path, text);
     expect(readFileSync(path, "utf8")).toBe(text);
     expect(readBoot(text, { program: PROGRAM, cluster: CLUSTER, nowMs: T0 + 10 * 3_600_000 }).state).toBe("whole");

@@ -72,13 +72,20 @@ export function parseDayFile(text: string, program: string, cluster: string): Da
   if (r.program !== program || r.cluster !== cluster || lanes === null || typeof lanes !== "object") return null;
   if (!Number.isInteger(r.day) || !num(r.used) || !num(r.writtenAtMs) || !num(r.bootAtMs) || !num(r.shortLives)) return null;
   const opt = (v: unknown) => (num(v) ? v : null);
+  // A file that parses but holds a value out of reason is as lost as a corrupt one (the second review's M2 and L6): a negative or huge `r`, a negative
+  // or huge count, lanes that do not add up to `used`.
+  const lanesOf = LANES.map((l) => (num(lanes[l]) ? lanes[l] : 0));
+  const sum = lanesOf.reduce((a, b) => a + b, 0);
+  if (r.r !== null && r.r !== undefined && (!num(r.r) || r.r < 0 || r.r > P.R_MAX)) return null;
+  if (r.used < 0 || r.used > P.FILE_MAX_CALLS || lanesOf.some((n) => n < 0 || n > P.FILE_MAX_CALLS)) return null;
+  if (Math.abs(sum - r.used) > 1e-6 * Math.max(1, r.used)) return null;
   return {
     version: FILE_VERSION,
     program,
     cluster,
     day: r.day as number,
-    used: Math.max(0, r.used),
-    lanes: Object.fromEntries(LANES.map((l) => [l, num(lanes[l]) ? lanes[l] : 0])) as Lanes,
+    used: r.used,
+    lanes: Object.fromEntries(LANES.map((l, i) => [l, lanesOf[i]])) as Lanes,
     r: opt(r.r),
     rAtMs: opt(r.rAtMs),
     skewAtRollMs: opt(r.skewAtRollMs),
