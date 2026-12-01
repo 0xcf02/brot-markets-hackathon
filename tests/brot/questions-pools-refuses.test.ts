@@ -102,13 +102,38 @@ describe("kinds 11 to 14: what an opening refuses", () => {
     expectError((await openPool(w, ok)).sent, "CurveStartsBySlot");
   });
 
-  test("kind 14's deadline is the window's end on the 300 s grid: a week later, a grid step later or a second before it is WindowOutOfRange", async () => {
+  test("kind 14's deadline is the window's end to the second: a week later, a second later or a second before it is WindowOutOfRange", async () => {
     const w = await poolsWorld();
     const end = w.launch + WINDOW;
     const at = (deadlineAt: bigint) => openPool(w, { ...ask(w, K.DbcGraduatedWithin), deadlineAt });
-    // The old rule took any deadline after the end (red team M2): a week out left the money parked 601,801 s after the window.
-    for (const deadlineAt of [now(w.client) + WEEK, end + 300n, end - 1n])
+    // The first rule took any deadline after the end (red team M2): a week out left the money parked 601,801 s after the window;
+    // the second (a grid step of tolerance) left a NO takeable at `end - 1` (red team M-1).
+    for (const deadlineAt of [now(w.client) + WEEK, end + 300n, end + 299n, end + 1n, end - 1n])
       expectError((await at(deadlineAt)).sent, "WindowOutOfRange");
-    for (const deadlineAt of [end, end + 299n]) expectOk((await at(deadlineAt)).sent);
+    expectOk((await at(end)).sent);
+  });
+
+  test("kind 14 opened 601 to 898 s before the window's end cannot open at all: the end is a campaign under 900 s (DurationTooShort), and no later deadline takes its place", async () => {
+    // Red team M-1's exact case: the tolerance let such a campaign open with a deadline past `end` and entries closing after the
+    // window, so a NO was taken at the window's last second (proven on the binary at 601, 700, 897 and 898 s).
+    for (const ahead of [601n, 700n, 897n, 898n]) {
+      const w = await poolsWorld();
+      const window = now(w.client) - w.launch + ahead;
+      const end = w.launch + window;
+      const at = (deadlineAt: bigint) => openPool(w, { ...ask(w, K.DbcGraduatedWithin), target: window, deadlineAt });
+      expectError((await at(end)).sent, "DurationTooShort");
+      // Any later deadline is refused too: the schedule's 900 s first where the campaign is still shorter, the window's rule after.
+      for (const deadlineAt of [end + 1n, end + 74n, end + 299n])
+        expectError(
+          (await at(deadlineAt)).sent,
+          deadlineAt - now(w.client) < 900n ? "DurationTooShort" : "WindowOutOfRange",
+        );
+    }
+    // 900 s ahead is the shortest campaign: it opens, with its deadline the end.
+    const w = await poolsWorld();
+    const window = now(w.client) - w.launch + 900n;
+    expectOk(
+      (await openPool(w, { ...ask(w, K.DbcGraduatedWithin), target: window, deadlineAt: w.launch + window })).sent,
+    );
   });
 });

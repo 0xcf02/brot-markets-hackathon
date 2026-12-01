@@ -94,11 +94,8 @@ export async function poolsWorld(
   return w;
 }
 
-/** Kind 14's deadline for a window: the window's end on the 300 s grid, from the end to less than 300 s after it. */
-export const windowDeadline = (w: { launch: bigint }, window: bigint) => {
-  const end = w.launch + window;
-  return end + ((300n - (end % 300n)) % 300n);
-};
+/** Kind 14's deadline for a window: the window's end, to the second (Sprint 54: no tolerance). */
+export const windowDeadline = (w: { launch: bigint }, window: bigint) => w.launch + window;
 
 /** The pools as the tests need them, rewritten whenever a scenario moves a counter (`edit`: a value at an offset). */
 export function setPools(
