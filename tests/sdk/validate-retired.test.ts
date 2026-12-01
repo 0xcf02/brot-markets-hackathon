@@ -29,16 +29,17 @@ import { expectOk, send } from "../brot/setup";
 import { expectParity, sdkVerdict } from "./open-parity";
 
 const RETIRED = R.ReaderKind.CheckinMirror;
-const EXPANSION = [9, 10, 13, 18, 19];
+const EXPANSION = [9, 10, 13, 16, 18, 19];
 /** Sprint 46: kinds 9 and 10 have their readers on the devnet build, mirrored by the SDK (./kinds-questions.ts). */
 // Sprint 47: kind 19 has its reader too, mirrored by the SDK since lane qw's pass (./cake-open-parity.test.ts).
 // Sprint 53: kinds 11 to 14 have their readers in the program (their SDK mirrors are lane qw's: until then the join lock below
 // refuses them, and `validateOpenCampaign` stops at the gate and then at the reader's step).
-const NO_READER = [18];
-// The join lock of kinds 12 and 15 to 18 is `not_built` in this base (kind 6 is retired); kinds 11, 13 and 14 read their pool first.
-const NO_LOCK = [12, 15, 16, 17, 18];
-const POOL_LOCK = [11, 13, 14];
-const READ = [9, 10, 13, 19];
+// Sprint 54: kind 16 (Kamino reserve fees) is built but kept out of `has_reader`, so it stands for "no reader"; 18 has its reader.
+const NO_READER = [16];
+// The join lock of kind 16 is `not_built` (kind 6 is retired); every other kind of 11 to 18 reads its account first (the owner).
+const NO_LOCK = [16];
+const POOL_LOCK = [11, 12, 13, 14, 15, 17, 18];
+const READ = [9, 10, 13, 18, 19];
 const bitsOf = (kinds: number[]) => kinds.reduce((mask, kind) => mask | (1 << kind), 0);
 
 describe("the retired kind and the devnet build's new kinds in the validation mirrors", () => {
