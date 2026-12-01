@@ -2,9 +2,10 @@
  * pre-commit.test.js — integration tests for the git pre-commit hook.
  *
  * Purpose: prove the hook stops a staged credential in a real git repository, and gets
- *          out of the way everywhere else.
- * Version: v0.5.6
- * Sprint:  v0.5.6
+ *          out of the way everywhere else; since v0.5.7, that it warns of a stale or unstaged
+ *          CODEMAP.md and still lets the commit through.
+ * Version: v0.5.7 (the codemap warning)
+ * Sprint:  v0.5.6; Sprint 53's carried lows
  *
  * Run: npm test
  *
@@ -89,6 +90,55 @@ describe('pre-commit: sai do caminho', () => {
   test('fora de um repositório git, falha aberto', () => {
     inTempDir({ gitRepo: false, files: { 'config.js': `const k = '${FAKE_KEY}';\n` } }, (dir) => {
       assert.equal(runHook(dir).status, 0);
+    });
+  });
+});
+
+describe('pre-commit: o aviso do CODEMAP', () => {
+  const CODEMAP = path.join(__dirname, '..', 'codemap.js');
+  const NEW_FILE = '/** Purpose: b. */\nmodule.exports = 2;\n';
+  const map = (dir) => execFileSync(process.execPath, ['scripts/codemap.js'], { cwd: dir, stdio: 'ignore' });
+
+  /** A repo with the real codemap script and one code file, its map written and staged. */
+  function withMap(fn) {
+    inTempDir({ gitRepo: true, files: { 'a.js': '/** Purpose: a. */\nmodule.exports = 1;\n' } }, (dir) => {
+      fs.mkdirSync(path.join(dir, 'scripts'));
+      fs.copyFileSync(CODEMAP, path.join(dir, 'scripts', 'codemap.js'));
+      execFileSync('git', ['add', '-A'], { cwd: dir });
+      map(dir);
+      execFileSync('git', ['add', 'CODEMAP.md'], { cwd: dir });
+      fn(dir);
+    });
+  }
+
+  test('mapa em dia e staged: sem aviso', () => {
+    withMap((dir) => {
+      const r = runHook(dir);
+      assert.equal(r.status, 0);
+      assert.doesNotMatch(r.stderr, /CODEMAP/);
+    });
+  });
+
+  // Sprint 53's trap: the map written before the new file was added lists `git ls-files`, so it misses it.
+  test('mapa feito antes do git add de um arquivo novo: avisa e deixa passar', () => {
+    withMap((dir) => {
+      fs.writeFileSync(path.join(dir, 'b.js'), NEW_FILE);
+      map(dir);
+      execFileSync('git', ['add', 'b.js'], { cwd: dir });
+      const r = runHook(dir);
+      assert.equal(r.status, 0);
+      assert.match(r.stderr, /CODEMAP\.md está desatualizado/);
+    });
+  });
+
+  test('mapa refeito mas não staged: avisa e deixa passar', () => {
+    withMap((dir) => {
+      fs.writeFileSync(path.join(dir, 'b.js'), NEW_FILE);
+      execFileSync('git', ['add', 'b.js'], { cwd: dir });
+      map(dir);
+      const r = runHook(dir);
+      assert.equal(r.status, 0);
+      assert.match(r.stderr, /CODEMAP\.md mudou e não está staged/);
     });
   });
 });
