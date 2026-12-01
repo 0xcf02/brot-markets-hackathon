@@ -31,11 +31,19 @@ export const PLAIN_ROWS: PlainRow[] = [
   { name: "one join one second past the knee of the entry period", knee: true },
   { name: "one join, Turbo, past the knee, final by the lapse", turbo: true, knee: true, lapse: true },
   { name: "two joins on one page, plateau, the team's confirm", joins: 2 },
-  { name: "two joins, the second past the knee, Turbo, final by the lapse", joins: 2, turbo: true, knee: true, lapse: true },
+  {
+    name: "two joins, the second past the knee, Turbo, final by the lapse",
+    joins: 2,
+    turbo: true,
+    knee: true,
+    lapse: true,
+  },
 ];
 
 /** The page that tallies the entry of a plain F4 pot (answer 1 rises most): `row`'s joins, finality and weights. */
-export async function plainPage(row: PlainRow): Promise<{ w: World; ix: Instruction; entry: Awaited<ReturnType<typeof entriesOf>>[number] }> {
+export async function plainPage(
+  row: PlainRow,
+): Promise<{ w: World; ix: Instruction; entry: Awaited<ReturnType<typeof entriesOf>>[number] }> {
   const w = await potWorld();
   const at = await openPot(w, ask(w));
   expectOk(at.sent);
@@ -77,7 +85,11 @@ export async function guessTwoJoins(): Promise<{ w: World; ix: Instruction }> {
   }
   expectOk(await resolveGuess(w, at, 50n * E8 + E8 / 2n, b.claim));
   expectOk(await send(w, [await potConfirmIx(w.team, at.pot)]));
-  const entries = await entriesOfGuess(w, at, bakers.map((x) => x.address));
+  const entries = await entriesOfGuess(
+    w,
+    at,
+    bakers.map((x) => x.address),
+  );
   for (const e of entries.slice(1)) expectOk(await send(w, [await potTallyIx(at, e.entry, e.baker, 0, 1)]));
   const last = entries[0]!;
   return { w, ix: await potTallyIx(at, last.entry, last.baker, 0, 2) };
@@ -95,7 +107,11 @@ export async function recountPage(): Promise<{ w: World; ix: Instruction }> {
   }
   expectOk(await resolveGuess(w, at, 99n * E8 + E8 / 2n, b.claim));
   setTime(w.client, BigInt(readPot(w, at.pot).review_ends_at));
-  const entries = await entriesOfGuess(w, at, bakers.map((x) => x.address));
+  const entries = await entriesOfGuess(
+    w,
+    at,
+    bakers.map((x) => x.address),
+  );
   await tallyAll(w, at, entries);
   if (readPot(w, at.pot).guess_state !== 2) throw new Error("the first pass was meant to fail");
   expectOk(await send(w, [recountIx(at)]));
