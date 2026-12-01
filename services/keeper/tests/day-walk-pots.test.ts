@@ -16,7 +16,7 @@ import { ask, E8, openPot, PotFormat, readPot } from "../../../tests/brot/questi
 import { gone } from "../../../tests/brot/questions-pot-settle-kit";
 import { expectOk, now, setTime } from "../../../tests/brot/setup";
 import { DEFAULT_DAILY_CALLS, IDLE_CALLS_PACE_OFF } from "../src/call-budget";
-import { arm, cleanDayAfter, confirmedWaiting, contextOf, DAY, hostilePots, say, stateOf, walk, world } from "./kit/day-kit";
+import { arm, cleanDayAfter, confirmedWaiting, contextOf, DAY, hostilePots, inLanes, say, stateOf, walk, world } from "./kit/day-kit";
 
 const LIMIT = DEFAULT_DAILY_CALLS;
 
@@ -40,6 +40,7 @@ describe("more days that send, counted in calls against the day's budget", () =>
     const day = await walk(w, k, contextOf(k), start, { seconds: 86_390 });
     say("(e) 51 known pots at their deadline", day);
     expect(day.total).toBe(4_296); // counted at ee47c0f8 (Sprint 54, the keeper's day, step 0)
+    expect(day.lanes).toEqual(inLanes({ F: 2_766, W: 306, D: 561, Q: 663 })); // the 51 Cakes' resolutions are W (until stage 2's table), their records D, the pots' work Q
     expect(day.total).toBeLessThan(LIMIT);
     expect(ats.filter((at) => !gone(w, at.pot)).map((at) => stateOf(w, at.pot).status)).toEqual([]); // every pot closed: none waits
     expect(day.by.getMultipleAccounts).toBeGreaterThan(2_200); // the pots' batch is two calls from the 51st pot
@@ -55,6 +56,7 @@ describe("more days that send, counted in calls against the day's budget", () =>
     say("(f) one hostile pot spending its bound, the cycle every 15 s", day);
     expect(day.cycles).toBeGreaterThan(5_700); // 5,760 at 15 s: the head batch alone is that many calls
     expect(day.total).toBe(7_851); // counted at ee47c0f8 (step 0)
+    expect(day.lanes).toEqual(inLanes({ F: 6_542, D: 66, Q: 1_243 }));
     expect(day.sends).toBeGreaterThanOrEqual(200);
     expect(day.total).toBeLessThan(LIMIT);
     expect(stateOf(w, at!.pot).status).toBe(Status.InReview);

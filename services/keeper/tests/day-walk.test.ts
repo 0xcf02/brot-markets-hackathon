@@ -25,7 +25,7 @@ import { addressBytes, ask, E8, openPot, PotFormat, potWorld, readPot, ZERO } fr
 import { setFixture } from "../../../tests/brot/readers";
 import { expectOk, fundedWallet, now, send, setTime } from "../../../tests/brot/setup";
 import { noteSends, PASS_SENDS_PER_DAY } from "../src/guess-budget";
-import { contextOf, DAY, guessPot, say, stateOf, walk, world, type K } from "./kit/day-kit";
+import { contextOf, DAY, guessPot, inLanes, say, stateOf, walk, world, type K } from "./kit/day-kit";
 import { potKeeperOn } from "./kit/pot-keeper";
 import { hermesByHex } from "./kit/race-fixture";
 
@@ -64,9 +64,11 @@ describe("a whole day through runCycle, every RPC call counted against the plan'
     const on = await walk(w, k, ctx, D0);
     say("no pot, pace on", on);
     expect([on.total, on.by.getMultipleAccounts, on.sends]).toEqual([2_461, 2_161, 0]); // 86,400 / 40 s heads, the directory's re-list, the discoveries
+    expect(on.lanes).toEqual(inLanes({ F: 2_461 })); // Sprint 54: every call of an idle day is the floor's (lane F)
     const off = await walk(w, k, ctx, D0 + DAY, { idleMs: 15_000 });
     say("no pot, pace off", off);
     expect([off.total, off.by.getMultipleAccounts]).toEqual([6_072, 5_760]);
+    expect(off.lanes).toEqual(inLanes({ F: 6_072 }));
   }, 300_000);
 
   test("(b) one guess pot after a hostile first claim, waiting at its daily bound: quiet until midnight, nothing listed, nothing sent", async () => {
@@ -78,16 +80,19 @@ describe("a whole day through runCycle, every RPC call counted against the plan'
     const on = await walk(w, k, ctx, midnight);
     say("hostile pot at its bound, pace on", on);
     expect([on.total, on.sends, on.hot]).toEqual([2_672, 0, 0]); // the idle day (2,461) and the pots' batch every 10 minutes
+    expect(on.lanes).toEqual(inLanes({ F: 2_672 }));
     // The old pace, emulated: the runner gives the cycle no report and no word of what waits (what `cycle.ts` did before Sprint 53).
     const old = { ...ctx, cake: { ...ctx.cake!, last: () => null, waiting: () => null, calm: () => false } } as typeof ctx;
     noteSends(k.deps.memory, at.pot, midnight + DAY, PASS_SENDS_PER_DAY);
     const before = await walk(w, k, old, midnight + DAY);
     say("the same pot with the OLD pace (no report, no waiting), pace on", before);
+    expect(before.lanes).toEqual(inLanes({ F: 11_904 }));
     expect(before.total).toBe(11_904); // hot at 15 s for the day: 5,760 head reads and 5,760 pot reads (counted at ee47c0f8, Sprint 54 step 0)
     noteSends(k.deps.memory, at.pot, midnight + 2n * DAY, PASS_SENDS_PER_DAY);
     const off = await walk(w, k, ctx, midnight + 2n * DAY, { idleMs: 15_000 });
     say("hostile pot at its bound (the next day), pace OFF (the head batch alone is 5,760)", off);
     expect(off.total).toBe(6_288);
+    expect(off.lanes).toEqual(inLanes({ F: 6_288 }));
   }, 600_000);
 
   test("(c) the worst mix with nothing sent: the pot at its bound and a 20-day race open beside it", async () => {
@@ -106,10 +111,12 @@ describe("a whole day through runCycle, every RPC call counted against the plan'
     const mix = await walk(w, k, ctx, start);
     say("pot at its bound + open 20-day race, pace on", mix);
     expect([mix.total, mix.sends, mix.hot]).toEqual([3_608, 0, 0]); // the open race is polled, never hot (it was hot for its whole life)
+    expect(mix.lanes).toEqual(inLanes({ F: 3_608 }));
     noteSends(k.deps.memory, at.pot, start + DAY, PASS_SENDS_PER_DAY);
     const off = await walk(w, k, ctx, start + DAY, { idleMs: 15_000 });
     say("pot at its bound + open 20-day race, pace OFF", off);
     expect(off.total).toBe(7_584);
+    expect(off.lanes).toEqual(inLanes({ F: 7_584 }));
   }, 900_000);
 });
 
@@ -128,6 +135,7 @@ describe("(d) a due record that cannot be made no longer holds the pot hot for t
     expect([tries >= 40, tries <= 60]).toEqual([true, true]); // 1 minute doubling to 30: about 50 a day
     expect(day.hot).toBeLessThan(100); // it was hot for all 5,760 cycles
     expect(day.total).toBe(2_751); // counted at ee47c0f8 (Sprint 54 step 0); it was 11,908
+    expect(day.lanes).toEqual(inLanes({ F: 2_751 }));
   }, 900_000);
 
   test("a keyless keeper and a Pyth race with no touch, the day after its deadline: the liveness record cannot be tried, the pot waits for its window's end", async () => {
@@ -141,6 +149,7 @@ describe("(d) a due record that cannot be made no longer holds the pot hot for t
     say("(d2) keyless, the race the day after its deadline", day);
     expect(day.hot).toBeLessThan(100); // it was hot for all 5,760 cycles
     expect(day.total).toBe(3_618); // counted at ee47c0f8 (Sprint 54 step 0); it was 11,904
+    expect(day.lanes).toEqual(inLanes({ F: 3_612, W: 6 })); // the one liveness record's send is a resolution's: lane W
   }, 900_000);
 
   test("a DBC curve pot in which no curve graduated (question 68, by design): the stamps are refused and tried about 50 times a day, not hot", async () => {
@@ -164,5 +173,6 @@ describe("(d) a due record that cannot be made no longer holds the pot hot for t
     expect([tries >= 40, tries <= 60, stateOf(w, at.pot).status]).toEqual([true, true, Status.Open]); // the grace (24 h) is still running
     expect(day.hot).toBeLessThan(100);
     expect(day.total).toBe(4_204); // counted at ee47c0f8 (Sprint 54 step 0); it was 11,520 plus the listings
+    expect(day.lanes).toEqual(inLanes({ F: 3_684, D: 520 })); // the 260 refused stamp records: a record is a duty with a date (lane D), each a blockhash and a simulation
   }, 900_000);
 });
