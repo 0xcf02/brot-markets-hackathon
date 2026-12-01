@@ -7,8 +7,8 @@
  *          condition, the count) and a ranking (the direction and each subject's change). Every part is optional and nullable and
  *          an odd one is `null`, so an older or newer indexer never fails a page; `view` is `null` for any other format and for a
  *          pot whose opening the indexer cannot verify. Integers are decimal strings, times Unix seconds as decimal strings.
- * Version: 0.1.0
- * Sprint:  51 (lane qw)
+ * Version: 0.1.1 (Sprint 54: `passes[].confirmed_radius`, which the indexer has served since Sprint 53 and the schema dropped; 0.1.0)
+ * Sprint:  51 (lane qw); 54
  */
 import { z } from "zod";
 
@@ -101,7 +101,10 @@ export const PotGuessViewSchema = z.object({
   final: lenient(z.boolean()),
   measured: lenient(Signed),
   claimed_radius: lenient(Count),
-  passes: z.array(z.object({ pass: z.number().int().nonnegative(), radius: Count })).catch([]),
+  /** Each pass that ran, with the radius it tried; the pass that CONFIRMED the radius also names it (`confirmed_radius`, Sprint 54). */
+  passes: z
+    .array(z.object({ pass: z.number().int().nonnegative(), radius: Count, confirmed_radius: lenient(Count) }))
+    .catch([]),
   pass_count: lenient(z.number().int().nonnegative()),
   state: lenient(z.enum(["open", "counting", "confirmed", "refunded", "empty"])),
   confirmed_radius: lenient(Count),

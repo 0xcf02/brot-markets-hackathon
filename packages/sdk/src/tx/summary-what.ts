@@ -2,15 +2,16 @@
  * Purpose: what a campaign reads, in words, for the summary of an opening and of anything that names a campaign the
  *          screen read: each kind's question from its bytes, a price target scaled by the feed's exponent when it is
  *          known, Sprint 43's pool-price target in its own Q32.32 units. Moved out of ./summary-brot.ts.
- * Version: 0.0.5 (Sprint 47: kind 19, its Cake; 0.0.4, Sprint 46: kinds 9 and 10's words, a Clock target by its sysvar, a share in bps; 0.0.3, Sprint 44:
+ * Version: 0.0.6 (Sprint 54: kinds 11, 13 and 14; `about` moved here from ./summary-brot.ts; 0.0.5, Sprint 47: kind 19, its Cake; 0.0.4, Sprint 46: kinds 9 and 10's words, a Clock target by its sysvar, a share in bps; 0.0.3, Sprint 44:
  *          kind 6 worded as retired; 0.0.2, catalogue V3: the closing-price kind's words; 0.0.1, Sprint 43: moved here)
- * Sprint:  05 (SDK); the sixth kind; the check-in mirror; 43 (the pool-price kind); 44; 46; 47
+ * Sprint:  05 (SDK); the sixth kind; the check-in mirror; 43 (the pool-price kind); 44; 46; 47; 54
  */
 import { bytesToHex, type Bytes } from "../read/bytes";
 import { sysvarAt } from "../read/chain/clock";
 import { Direction, ReaderKind } from "../read/constants";
 import { feedSymbol } from "../read/feeds";
-import { formatScaled, formatSol } from "../read/format";
+import { formatScaled, formatSol, formatUtc } from "../read/format";
+import type { SummaryContext } from "./summary-context";
 
 export type Target = { kind: ReaderKind; direction: Direction; feedId: Bytes; target: bigint; epoch: bigint };
 
@@ -19,6 +20,17 @@ export function what(t: Target, metric: string, exponent: number | undefined): s
   const side = t.direction === Direction.Above ? "at or above" : "at or below";
   if (t.kind === ReaderKind.DbcGraduated) {
     return `DbcGraduated of Meteora curve ${metric}: YES if it completes by the deadline (threshold ${formatSol(t.target)} SOL)`;
+  }
+  // Sprint 54: the pool and curve counters (Sprint 53's kinds 11, 13 and 14); the target of the first two is in lamports of the
+  // pool's wrapped-SOL side, kind 14's is the window in seconds from the curve's launch.
+  if (t.kind === ReaderKind.DammV2FeesAtLeast) {
+    return `DammV2FeesAtLeast of Meteora DAMM v2 pool ${metric}: YES if the protocol fees it booked on its wrapped-SOL side reach ${formatSol(t.target)} SOL by the deadline`;
+  }
+  if (t.kind === ReaderKind.ClmmFeesAtLeast) {
+    return `ClmmFeesAtLeast of CLMM pool ${metric}: YES if the fees it collected on its wrapped-SOL side reach ${formatSol(t.target)} SOL by the deadline`;
+  }
+  if (t.kind === ReaderKind.DbcGraduatedWithin) {
+    return `DbcGraduatedWithin of Meteora curve ${metric}: YES if it completes within ${t.target} seconds of its launch (the deadline is the window's end)`;
   }
   // Sprint 44: kind 6 is retired (no build opens it); a past campaign of it is still named, in the past tense.
   if (t.kind === ReaderKind.CheckinMirror) {
@@ -62,4 +74,12 @@ function targetWords(t: Target, exponent: number | undefined): string {
   return exponent === undefined
     ? `${t.target} (raw: the feed's exponent was not read)`
     : `${formatScaled(t.target, exponent)} [raw ${t.target}, exponent ${exponent}]`;
+}
+
+/** The campaign a join or a sealed entry points at, in words, when the screen read it; nothing otherwise. */
+export function about(ctx: SummaryContext, campaign: string): string {
+  const c = ctx.campaigns?.get(campaign);
+  if (!c) return "";
+  const exponent = c.kind === ReaderKind.PriceTouch || c.kind === ReaderKind.PriceAtClose ? c.priceExponent : undefined;
+  return ` (#${c.id}: ${what(c, c.metricAccount, exponent)}; entries close ${formatUtc(c.entriesCloseAt)}, deadline ${formatUtc(c.deadlineAt)})`;
 }

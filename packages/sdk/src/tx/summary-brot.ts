@@ -25,6 +25,7 @@ import { NOT_BUILT, ReaderKind } from "../read/constants";
 import { formatUtc } from "../read/format";
 import { clusterProblem } from "./summary-cluster";
 import { describeFormats } from "./summary-formats";
+import { dataSizeProblem } from "./summary-house-operators";
 import { describeCreditOpening, describeHouseOpening } from "./summary-free";
 import { describeOpening } from "./summary-open";
 import { describeRest, extrasOf } from "./summary-fornada";
@@ -40,7 +41,7 @@ import type { SummaryContext } from "./summary-context";
 import { withSide } from "./summary-sides";
 import { describeUsdc, describeUsdcPayout } from "./summary-usdc-words";
 import * as V from "./summary-vouchers";
-import { what, type Target } from "./summary-what";
+import { about, what, type Target } from "./summary-what";
 
 export type { SummaryContext } from "./summary-context";
 
@@ -75,7 +76,8 @@ function structureProblem(ix: Instruction, parsed: Parsed, ctx: SummaryContext, 
   if (potRelabel) return potRelabel;
   const size = DATA_SIZE[type];
   if (size === undefined) return "the summary does not describe this instruction yet";
-  if (ix.data?.length !== size) return "the data is not the instruction's size";
+  const sizeProblem = dataSizeProblem(type, parsed.data as Record<string, any>, size, ix.data);
+  if (sizeProblem) return sizeProblem;
   const expected = ROLES.get(B[type]) ?? [];
   const accounts = ix.accounts ?? [];
   if (accounts.length < expected.length) return "accounts are missing";
@@ -88,14 +90,6 @@ function structureProblem(ix: Instruction, parsed: Parsed, ctx: SummaryContext, 
     return `account ${i + 1} is ${ROLE_NAMES[role]}, not ${ROLE_NAMES[expected[i]]}`;
   }
   return null;
-}
-
-/** The campaign a join or a sealed entry points at, in words, when the screen read it; nothing otherwise. */
-function about(ctx: SummaryContext, campaign: string): string {
-  const c = ctx.campaigns?.get(campaign);
-  if (!c) return "";
-  const exponent = c.kind === ReaderKind.PriceTouch || c.kind === ReaderKind.PriceAtClose ? c.priceExponent : undefined;
-  return ` (#${c.id}: ${what(c, c.metricAccount, exponent)}; entries close ${formatUtc(c.entriesCloseAt)}, deadline ${formatUtc(c.deadlineAt)})`;
 }
 
 type Parsed = ReturnType<typeof parseBrotMarketsInstruction>;
@@ -111,7 +105,7 @@ function openingTarget(type: B, d: Record<string, any>, a: Slots, ctx: SummaryCo
   const after = type === B.UserOpenWithCredit ? 11 : 10;
   const kind = (ix.accounts ?? []).slice(after, after + 4).map((m) => m.address);
   const curve =
-    d.kind === ReaderKind.DbcGraduated
+    d.kind === ReaderKind.DbcGraduated || d.kind === ReaderKind.DbcGraduatedWithin
       ? ` with its curve config ${kind[0]}`
       : d.kind === ReaderKind.PoolPriceAverage
         ? ` with the pool's record ${kind[0]}, its token's mint ${kind[1]} and its vaults ${kind[2]} and ${kind[3]}`
@@ -130,7 +124,7 @@ function describe(parsed: Parsed, ctx: SummaryContext, ix: Instruction): Said {
     case B.HouseOpenCampaign: {
       const { on, curve } = openingTarget(parsed.instructionType, d, a, ctx, ix);
       if (parsed.instructionType === B.UserOpenWithCredit) return describeCreditOpening(d, a, on, curve);
-      if (parsed.instructionType === B.HouseOpenCampaign) return describeHouseOpening(d, a, on, curve);
+      if (parsed.instructionType === B.HouseOpenCampaign) return describeHouseOpening(d, a, on, curve, ix.data);
       return describeOpening(d, a.creator.address, a.question.address, on, curve, ctx.terms);
     }
     case B.UserJoinCampaign:
