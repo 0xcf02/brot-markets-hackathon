@@ -13,30 +13,23 @@
  * the end alone, to the second, and the SDK mirrors that: the last test holds both sides to it.
  */
 import { describe, expect, test } from "bun:test";
-import { address, type Address } from "@solana/kit";
-
-import { errorName } from "@brot/sdk/read";
+import { address, getAddressDecoder } from "@solana/kit";
 
 import type { BrotErrorName } from "../brot/errors";
-import { openArgs, otherKind } from "../brot/opening";
-import { version } from "../brot/p1-support";
 import * as P from "../brot/program";
 import {
   AT,
   CLMM_POOL,
   DAMM_POOL,
-  DBC_CONFIG,
   DBC_POOL,
-  METRIC,
   poolsWorld,
   REAL,
   setPools,
   type PoolsWorld,
 } from "../brot/questions-pools-kit";
-import { openPool } from "../brot/questions-pools-open";
 import { FIXTURES, fixtureBytes, setFixture, setRawAccount } from "../brot/readers";
 import { now } from "../brot/setup";
-import { sdkVerdict } from "./open-parity";
+import { both, endOf, type Ask } from "./pools-open-both";
 
 const K = P.ReaderKind;
 const TOP = (1n << 64n) - 1n;
@@ -49,26 +42,6 @@ const STABBLE = address("6dMXqGZ3ga2dikrYS9ovDXgHGh5RUsb2RTUj6hrQXhk6");
 const DAMM_TARGET = REAL.dammProtocolA + 17n * P.SOL;
 const CLMM_TARGET = REAL.clmmFees0 + 300n * P.SOL;
 const THRESHOLD = 85n * P.SOL;
-
-type Ask = { kind: number; target: bigint; deadlineAt: bigint; metric?: Address; config?: Address | false };
-
-/** The window's end of kind 14 for `window` seconds, the deadline Sprint 54's rule asks. */
-const endOf = (w: PoolsWorld, window: bigint) => w.launch + window;
-const verdictName = (v: Awaited<ReturnType<typeof sdkVerdict>>) => (v.ok ? "accepted" : v.refusal.errorName);
-
-/** One paid opening on both sides: the SDK's verdict from the world's accounts, then the program's from the same bytes. */
-async function both(w: PoolsWorld, expected: BrotErrorName | "accepted", a: Ask) {
-  const metric = a.metric ?? METRIC[a.kind]!;
-  const config = a.kind === K.DbcGraduatedWithin && a.config !== false ? (a.config ?? DBC_CONFIG) : undefined;
-  const over = {
-    ...otherKind(a.kind, a.target, { deadlineAt: a.deadlineAt }),
-    expectedParamsVersion: await version(w),
-  };
-  const sdk = await sdkVerdict(w, w.creator, openArgs(w, over), { metric, curveConfig: config });
-  const { sent } = await openPool(w, { ...a, path: "paid" });
-  const program = sent.ok ? "accepted" : (errorName(sent.code ?? -1) ?? `code ${sent.code}`);
-  expect({ program, sdk: verdictName(sdk) }).toEqual({ program: expected, sdk: expected });
-}
 
 const damm = (w: PoolsWorld, expected: BrotErrorName | "accepted", over: Partial<Ask> = {}) =>
   both(w, expected, {
@@ -234,7 +207,8 @@ describe("kinds 11, 13 and 14 in the opening mirror", () => {
 
   test("kind 14: the pool, the config's rows in order, then a launch set by time", async () => {
     const w = await poolsWorld();
-    const copy = address("Bgb8nrJmpYmK3HVyKT3ymEtQF5tTLfVTdKVc8dVjwhk3");
+    // A plainly synthetic address (32 bytes of 9), never a real wallet's (privacy review L4).
+    const copy = getAddressDecoder().decode(new Uint8Array(32).fill(9));
     await within(w, "ReaderWrongOwner", 3_600n, { metric: DAMM_POOL });
     await within(w, "CurveConfigMismatch", 3_600n, { config: copy });
     setFixture(w.client, "dbc-config-85sol", { mutate: (data) => data.fill(9, 8, 40) });
