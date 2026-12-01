@@ -154,7 +154,10 @@ describe("kind 15: the stamp decides after the deadline, and a full curve waits 
     send(w, [buildResolveCampaign({ campaign, metricAccount: METRIC[K.PepperGraduated]! })]);
   for (const usdc of [false, true])
     test(`${usdc ? "USDC" : "SOL"}: a stamp inside the deadline read after it is YES, a stamp past it NO flagged met late`, async () => {
-      for (const [offset, outcome, late] of [[-5n, Yes, false], [5n, No, true]] as const) {
+      for (const [offset, outcome, late] of [
+        [-5n, Yes, false],
+        [5n, No, true],
+      ] as const) {
         const w = await poolsWorld();
         const deadlineAt = now(w.client) + WEEK;
         const o = await openedPool(w, { kind: K.PepperGraduated, target: REAL.pepperSeed, deadlineAt, usdc });
