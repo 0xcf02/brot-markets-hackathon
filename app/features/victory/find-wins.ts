@@ -8,8 +8,8 @@
  *          as My entries' are. A transaction that paid nothing is remembered for the tab's life, so a later look
  *          reads only what is new. A look says whether it was whole, so one cut short by the RPC's rate limit is
  *          tried again soon (the founder's test of 2026-11-16 got no notification while the relay refused reads).
- * Version: 0.2.0 (a look says whether it was whole; 0.1.0, the first search)
- * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
+ * Version: 0.2.1 (Sprint 54: `closedLookup` sends no second request once let go; 0.2.0, a look says whether it was whole; 0.1.0, the first search)
+ * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100); 54
  */
 import type { SolanaRpc } from "@brot/sdk/read";
 import type { ClosedCampaign } from "@brot/sdk/schemas";
@@ -131,8 +131,12 @@ const newestAt = (items: readonly ClosedCampaign[], campaign: string): ClosedCam
     .filter((i) => i.campaign === campaign)
     .reduce<ClosedCampaign | null>((a, b) => (a && BigInt(a.closed_slot) >= BigInt(b.closed_slot) ? a : b), null);
 
-/** The read API's lookup: one read of the newest closed campaigns for the look, then a campaign's own list if needed. */
-export function closedLookup(): Lookup {
+/**
+ * The read API's lookup: one read of the newest closed campaigns for the look, then a campaign's own list if needed. `gone` is true once
+ * the look was let go of (the wallet left): the second request is not sent then (Sprint 54, the Sprint 53 delta red team's L6; the first is
+ * the look's shared one, started before anything could be let go, and is never repeated).
+ */
+export function closedLookup(gone: () => boolean = () => false): Lookup {
   let newest: Promise<readonly ClosedCampaign[]> | null = null;
   return async (campaign) => {
     newest ??= listClosedCampaigns({ limit: 100 }).then(
@@ -140,7 +144,7 @@ export function closedLookup(): Lookup {
       () => [],
     );
     const hit = newestAt(await newest, campaign);
-    if (hit) return hit;
+    if (hit || gone()) return hit;
     const own = await listClosedCampaigns({ campaign, limit: 100 }).catch(() => null);
     return own ? newestAt(own.items, campaign) : null;
   };
