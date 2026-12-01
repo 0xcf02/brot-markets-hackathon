@@ -32,6 +32,7 @@ describe("days that send, counted in calls against the day's budget", () => {
     const budget = arm(k, LIMIT);
     const day = await walk(w, k, contextOf(k), start, { seconds: 86_390 });
     say("(a) one hostile pot spending its bound", day);
+    expect(day.total).toBe(4_092); // counted at part A's head ee47c0f8 (Sprint 54, the keeper's day, step 0): the stage-1 wiring must leave it as it is
     expect(day.sends).toBeGreaterThanOrEqual(200);
     expect(daily(k.alerts)).toBe(1);
     expect(k.alerts.filter((a) => a.endsWith(":bound"))).toEqual([]); // `bound_reached` ("a bug, at once") was said at the third cycle on a bound of 0
@@ -56,6 +57,7 @@ describe("days that send, counted in calls against the day's budget", () => {
     const day = await walk(w, k, contextOf(k), aDeadline + 6n, { seconds: 86_390 });
     say("(b) the failing-measure pot beside two hostile pots", day);
     expect(readPot(w, a.pot).status).toBe(Status.Open); // its grace is 24 hours: still open, tried 50 times, not hot
+    expect(day.total).toBe(5_479); // counted at ee47c0f8 (step 0)
     expect(day.sends).toBeGreaterThanOrEqual(400);
     expect(day.total).toBeLessThan(LIMIT);
     expect(day.hot).toBeLessThan(200); // it was hot for all 5,760 cycles
@@ -70,6 +72,7 @@ describe("days that send, counted in calls against the day's budget", () => {
     const budget = arm(k, LIMIT);
     const day = await walk(w, k, contextOf(k), start, { seconds: 86_390 });
     say("(c) eight pots at their bound", day);
+    expect(day.total).toBe(11_999); // counted at ee47c0f8 (step 0)
     expect(day.total).toBeLessThan(LIMIT);
     expect(k.alerts.some((a) => a.startsWith("guess_pass:calls:"))).toBe(true); // ONE alert that the budget holds pot work
     expect(k.alerts.filter((a) => a.startsWith("guess_pass:calls:")).length).toBe(1);
@@ -91,6 +94,7 @@ describe("days that send, counted in calls against the day's budget", () => {
     const day = await walk(w, k, contextOf(k), start, { seconds: 86_390 });
     say("(d) three pots held by a budget of 3,500, a fourth confirming after it", day);
     expect(k.alerts.filter((a) => a.startsWith("guess_pass:calls:")).length).toBe(1);
+    expect(day.total).toBe(3_868); // counted at ee47c0f8 (step 0)
     expect(day.total).toBeLessThan(limit + 600); // the never-held work (the late pot's payments) may cross it, by a few hundred calls at most
     expect(gone(w, late.pot)).toBe(true); // confirmed, finalized, paid and closed that day, whatever the budget: not held
     expect(holds.every((p) => stateOf(w, p.pot).status === Status.InReview)).toBe(true); // held: still counting

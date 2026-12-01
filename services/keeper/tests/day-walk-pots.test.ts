@@ -39,6 +39,7 @@ describe("more days that send, counted in calls against the day's budget", () =>
     arm(k, LIMIT);
     const day = await walk(w, k, contextOf(k), start, { seconds: 86_390 });
     say("(e) 51 known pots at their deadline", day);
+    expect(day.total).toBe(4_296); // counted at ee47c0f8 (Sprint 54, the keeper's day, step 0)
     expect(day.total).toBeLessThan(LIMIT);
     expect(ats.filter((at) => !gone(w, at.pot)).map((at) => stateOf(w, at.pot).status)).toEqual([]); // every pot closed: none waits
     expect(day.by.getMultipleAccounts).toBeGreaterThan(2_200); // the pots' batch is two calls from the 51st pot
@@ -53,6 +54,7 @@ describe("more days that send, counted in calls against the day's budget", () =>
     const day = await walk(w, k, contextOf(k), start, { seconds: 86_390, idleMs: 15_000 });
     say("(f) one hostile pot spending its bound, the cycle every 15 s", day);
     expect(day.cycles).toBeGreaterThan(5_700); // 5,760 at 15 s: the head batch alone is that many calls
+    expect(day.total).toBe(7_851); // counted at ee47c0f8 (step 0)
     expect(day.sends).toBeGreaterThanOrEqual(200);
     expect(day.total).toBeLessThan(LIMIT);
     expect(stateOf(w, at!.pot).status).toBe(Status.InReview);

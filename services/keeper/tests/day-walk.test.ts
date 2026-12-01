@@ -83,7 +83,7 @@ describe("a whole day through runCycle, every RPC call counted against the plan'
     noteSends(k.deps.memory, at.pot, midnight + DAY, PASS_SENDS_PER_DAY);
     const before = await walk(w, k, old, midnight + DAY);
     say("the same pot with the OLD pace (no report, no waiting), pace on", before);
-    expect(before.total).toBeGreaterThan(11_000); // hot at 15 s for the day: 5,760 head reads and 5,760 pot reads
+    expect(before.total).toBe(11_904); // hot at 15 s for the day: 5,760 head reads and 5,760 pot reads (counted at ee47c0f8, Sprint 54 step 0)
     noteSends(k.deps.memory, at.pot, midnight + 2n * DAY, PASS_SENDS_PER_DAY);
     const off = await walk(w, k, ctx, midnight + 2n * DAY, { idleMs: 15_000 });
     say("hostile pot at its bound (the next day), pace OFF (the head batch alone is 5,760)", off);
@@ -127,7 +127,7 @@ describe("(d) a due record that cannot be made no longer holds the pot hot for t
     const tries = k.deps.memory.tries(`price:${at.cake}:0:1`);
     expect([tries >= 40, tries <= 60]).toEqual([true, true]); // 1 minute doubling to 30: about 50 a day
     expect(day.hot).toBeLessThan(100); // it was hot for all 5,760 cycles
-    expect(day.total).toBeLessThan(3_500); // it was 11,908
+    expect(day.total).toBe(2_751); // counted at ee47c0f8 (Sprint 54 step 0); it was 11,908
   }, 900_000);
 
   test("a keyless keeper and a Pyth race with no touch, the day after its deadline: the liveness record cannot be tried, the pot waits for its window's end", async () => {
@@ -140,7 +140,7 @@ describe("(d) a due record that cannot be made no longer holds the pot hot for t
     const day = await walk(w, k, contextOf(k), deadline + 6n);
     say("(d2) keyless, the race the day after its deadline", day);
     expect(day.hot).toBeLessThan(100); // it was hot for all 5,760 cycles
-    expect(day.total).toBeLessThan(4_500); // it was 11,904
+    expect(day.total).toBe(3_618); // counted at ee47c0f8 (Sprint 54 step 0); it was 11,904
   }, 900_000);
 
   test("a DBC curve pot in which no curve graduated (question 68, by design): the stamps are refused and tried about 50 times a day, not hot", async () => {
@@ -163,6 +163,6 @@ describe("(d) a due record that cannot be made no longer holds the pot hot for t
     const tries = k.deps.memory.tries(`stamprec:${at.cake}:0`);
     expect([tries >= 40, tries <= 60, stateOf(w, at.pot).status]).toEqual([true, true, Status.Open]); // the grace (24 h) is still running
     expect(day.hot).toBeLessThan(100);
-    expect(day.total).toBeLessThan(4_500); // it was 11,520 plus the listings
+    expect(day.total).toBe(4_204); // counted at ee47c0f8 (Sprint 54 step 0); it was 11,520 plus the listings
   }, 900_000);
 });
