@@ -20,12 +20,12 @@
  *          KEEPER_PACE=on a quiet cycle waits for the pusher's signal (pace.ts); the Clock duties' slot time is
  *          measured by slot-pace.ts (this branch's `pace.ts` before the merge of `main`). Since Sprint 53's fix round (decision D27) the same counter
  *          is the keeper's day in calls (call-budget.ts, KEEPER_DAILY_CALLS): the `rpc-minute` line also says `day`, the calls counted so far.
- * Version: 0.8.2 (Sprint 53's fix round: the day's call budget; 0.8.1, merge of `main`: 0.7.2, round 3: the call count and the pace; 0.7.1, round 2: the refusal hold; 0.7.0,
+ * Version: 0.8.3 (an uncaught error, the boot's included, is told redacted, never with the RPC URL: ../scripts/redact-errors.ts; 0.8.2, Sprint 53's fix round: the day's call budget; 0.8.1, merge of `main`: 0.7.2, round 3: the call count and the pace; 0.7.1, round 2: the refusal hold; 0.7.0,
  *          RPC audit: the directory, the voucher book, the hourly Pyth watch; on this branch 0.8.0, Sprint 47: the Cake
  *          duties; 0.7.0, Sprint 46: unknown events, the Clock's duties; 0.6.0, Sprint 37: USDC; 0.5.1, Sprint 33: the
  *          schedule in the watch; 0.5.0, Sprint 31: keeper v5; 0.4.1, Sprint 16: `settle_invariant`)
  * Sprint:  07 (standby keeper and watchdog); 31 (keeper v5); 37 (lane s37a); 46 (lane qs); 47 (lane qs); RPC audit,
- *          2026-11-18
+ *          2026-11-18; 53's carried lows (worked ahead of Sprint 54)
  *
  * Run: KEEPER_RPC_URL=... KEEPER_KEYPAIR=/path/outside/repo.json bun services/keeper/src/main.ts
  *      KEEPER_DRY_RUN=1 simulates and never sends. KEEPER_SETTLE=on also finalizes, settles and pays.
@@ -68,7 +68,9 @@ import { createUsdcState } from "./usdc-state";
 import { SDK_V5_BUILDERS, stepsOff } from "./v5-builders";
 import { newVoucherBook } from "./voucher-book";
 import { createCallBudget, dailyCallsFromEnv, IDLE_CALLS_PACE_OFF, IDLE_CALLS_PACE_ON } from "./call-budget";
+import { describeWithStack, installRedactingHandler } from "../scripts/redact-errors";
 
+installRedactingHandler("the keeper", describeWithStack); // first: Bun prints a failed fetch with its keyed URL, and a bare run has no launcher to cut it
 const config = loadConfig();
 const ops = loadOpsConfig();
 const payer = await loadKeeperSigner(config.keypairPath);

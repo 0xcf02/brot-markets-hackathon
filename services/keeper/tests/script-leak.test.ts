@@ -5,9 +5,10 @@
  *          said "no URL is printed". Here each script that takes an RPC URL is RUN as a process (no cluster, loopback only) against a made-up canary
  *          URL on a closed port, on a server that answers HTTP 429 and on one that answers 403, and its whole output (stdout and stderr) must hold
  *          neither the canary, nor the key's name, nor the loopback address, nor the port. The scripts that retry a 429 (the capture scripts) are
- *          tried with the closed port and the 403 only. The redaction itself is unit-tested.
- * Version: 0.1.0
- * Sprint:  53 (lane qs: the fix round)
+ *          tried with the closed port and the 403 only. The redaction itself is unit-tested, the Bearer token and a service's stack included (0.2.0).
+ *          The services' own boot is tried in boot-leak.test.ts.
+ * Version: 0.2.0 (the Bearer token, `describeWithStack`; 0.1.0)
+ * Sprint:  53 (lane qs: the fix round); 53's carried lows
  */
 import { generateKeyPairSync } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -15,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
-import { describeError, redact } from "../scripts/redact-errors";
+import { describeError, describeWithStack, redact } from "../scripts/redact-errors";
 
 const SCRIPTS = new URL("../scripts/", import.meta.url).pathname;
 const CANARY = "CANARY-NOT-A-KEY-0000";
@@ -88,10 +89,25 @@ describe("a script that cannot reach its RPC prints no URL, no host and no key",
 describe("the redaction", () => {
   test("every URL and every key-shaped value in an error's message is cut; the name and the rest of the message stay", () => {
     expect(redact(`fetch failed for https://rpc.example.com/v1/abc?api-key=${CANARY} and http://127.0.0.1:9/`)).toBe("fetch failed for <url> and <url>");
+    // 0.2.0: the Bearer token is cut too; 0.1.0 cut the word "Bearer" and kept the token after it.
     expect(redact("the request had api-key=abc123 and token: xyz and Authorization: Bearer q")).toBe(
-      "the request had api-key=<redacted> and token: <redacted> and Authorization: <redacted> q",
+      "the request had api-key=<redacted> and token: <redacted> and Authorization: <redacted> <redacted>",
     );
+    expect(redact(`curl -H "Authorization: Bearer ${CANARY}"`)).not.toContain(CANARY);
+    expect(redact(`bearer ${CANARY}`)).toBe("bearer <redacted>");
     expect(describeError(Object.assign(new TypeError("Unable to connect"), { path: `http://x/?api-key=${CANARY}` }))).toBe("TypeError: Unable to connect");
     expect(describeError("plain")).toBe("Error: plain");
+  });
+
+  test("a service's crash keeps its stack, redacted; an error with no stack is told in one line", () => {
+    const error = new Error(`the read of https://rpc.example.com/?api-key=${CANARY} failed`);
+    const told = describeWithStack(error);
+    expect(told).toStartWith("Error: the read of <url> failed\n");
+    expect(told).toContain("script-leak.test.ts"); // the frames stay: a crash in the journal still says where
+    expect(told).not.toContain(CANARY);
+    const noStack = Object.assign(new TypeError("Unable to connect"), { path: `http://x/?api-key=${CANARY}` });
+    noStack.stack = undefined;
+    expect(describeWithStack(noStack)).toBe("TypeError: Unable to connect");
+    expect(describeWithStack("plain")).toBe("Error: plain");
   });
 });

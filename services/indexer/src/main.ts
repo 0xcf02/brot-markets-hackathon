@@ -8,15 +8,17 @@
  *          first records its RPC's cluster stamp in the file (cluster.ts: the genesis hash, `fork:` before it for a
  *          Surfpool fork; db/store.ts's `stampGenesis`), and refuses to start on a file another cluster built. Since
  *          2026-11-18 a watched feed account's change wakes the feed loop (feed-wake.ts). Since round 3 (2026-11-23) one
- *          `rpc-minute` line a minute counts its RPC calls by method.
- * Version: 0.4.3 (round 3: the call count; 0.4.2, 2026-11-18: the feed wake; 0.4.1, Sprint 37 lane s37c: the switch alert; 0.4.0, Sprint 32: the cluster stamp; 0.3.0, the wake-up, the
+ *          `rpc-minute` line a minute counts its RPC calls by method. Since 0.4.4 an uncaught error, the boot's genesis read
+ *          included, is told redacted (keeper/scripts/redact-errors.ts): Bun printed a failed fetch with the keyed URL.
+ * Version: 0.4.4 (the boot's error without the RPC URL; 0.4.3, round 3: the call count; 0.4.2, 2026-11-18: the feed wake; 0.4.1, Sprint 37 lane s37c: the switch alert; 0.4.0, Sprint 32: the cluster stamp; 0.3.0, the wake-up, the
  *          feeds, the alert, the partners, the health)
- * Sprint:  08 (indexer, API, relay and points); 32; 37 (lane s37c)
+ * Sprint:  08 (indexer, API, relay and points); 32; 37 (lane s37c); 53's carried lows (worked ahead of Sprint 54)
  *
  * Run: INDEXER_RPC_URL=... INDEXER_DB_PATH=/path/outside/repo/indexer.sqlite bun services/indexer/src/main.ts
  */
 import { createRpcCalls, rpcFor } from "@brot/sdk/read";
 
+import { describeWithStack, installRedactingHandler } from "../../keeper/scripts/redact-errors";
 import { unknownDetail, unknownKey } from "../../keeper/src/unknown-events";
 import { cakeUnreadableAlert, createAlerter, creatorEntryWatch } from "./alerts";
 import { serveApi } from "./api/server";
@@ -36,6 +38,7 @@ import { createWaker, followLogs, logsSubscriber } from "./wake";
 /** No refresh follows the last one by less than this, however many hints arrive. */
 const MIN_GAP_MS = 2_000;
 
+installRedactingHandler("the indexer", describeWithStack); // first: a bare run has no launcher to cut the keyed URL
 const config = loadIndexerConfig();
 const store = openStore(config.dbPath);
 const calls = createRpcCalls(); // round 3: one `rpc-minute` line a minute, the calls by method
