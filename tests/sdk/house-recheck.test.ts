@@ -88,9 +88,10 @@ describe("the recheck of kinds 12, 15, 17 and 18", () => {
       consistent: true,
     });
     expect(seen.note).toContain("the curve graduated at");
-    // The stamp moved past the deadline afterwards: no longer what a YES needs.
+    // Resolved before the deadline, a graduated curve is a YES whatever its stamp (`stamped_resolution`): a stamp read later
+    // past the deadline is no inconsistency of the recording (Pepper writes the stamp at graduation, so none can be).
     setHouse(yes.w, { curve: { phase: 2, real: 0n, stamp: yes.deadlineAt + 1n } });
-    expect(await recheck(yes.o.campaign, rpc!.url)).toMatchObject({ consistent: false });
+    expect(await recheck(yes.o.campaign, rpc!.url)).toMatchObject({ consistent: true });
     rpc!.close();
     const never = await resolved(K.PepperGraduated, REAL.pepperSeed, () => {}, true);
     expect(never.k.outcome).toBe(P.Outcome.No);
@@ -107,6 +108,22 @@ describe("the recheck of kinds 12, 15, 17 and 18", () => {
     );
     expect(late.k.outcome).toBe(P.Outcome.No);
     expect(await recheck(late.o.campaign, rpc!.url)).toMatchObject({ matches: true, consistent: true });
+  });
+
+  test("kind 15: a graduated curve with a stamp of zero or a negative one is a YES the program resolves before the deadline, a NO after it (differential L1)", async () => {
+    for (const stamp of [0n, -5n]) {
+      const early = await resolved(K.PepperGraduated, REAL.pepperSeed, (w) =>
+        setHouse(w, { curve: { phase: 2, real: 0n, stamp } }),
+      );
+      expect(early.k.outcome).toBe(P.Outcome.Yes);
+      expect(await recheck(early.o.campaign, rpc!.url)).toMatchObject({ matches: true, consistent: true });
+      rpc!.close();
+      // After the deadline a stamp of zero is "nothing shows it was in time": NO (flagged `met_late`), and the recheck agrees.
+      const late = await resolved(K.PepperGraduated, REAL.pepperSeed, (w) => setHouse(w, { curve: { phase: 2, real: 0n, stamp } }), true);
+      expect(late.k.outcome).toBe(P.Outcome.No);
+      expect(await recheck(late.o.campaign, rpc!.url)).toMatchObject({ matches: true, consistent: true });
+      rpc!.close();
+    }
   });
 
   test("kind 17: the performance fees the program recorded, then more (consistent) or fewer (not)", async () => {
