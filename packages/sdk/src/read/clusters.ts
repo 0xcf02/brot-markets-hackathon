@@ -103,6 +103,11 @@ const DEVNET: ClusterList = {
     K.DammV2FeesAtLeast,
     K.ClmmFeesAtLeast,
     K.DbcGraduatedWithin,
+    // Sprint 54: the house-demonstration readers. Kind 16 (K.KaminoReserveFeesAtLeast) is built but NOT listed in `has_reader`:
+    // its field is a balance anyone can lower (section 3.2).
+    K.PepperGraduated,
+    K.KaminoVaultFeesAtLeast,
+    K.HubBurnedAtLeast,
     // Sprint 47: the Cake's two answers (readers/expansion.rs).
     K.CakeAnswer,
   ],

@@ -40,6 +40,11 @@ export const EXPANSION_READERS: Readonly<Partial<Record<ReaderKind, SubjectSourc
   [ReaderKind.DammV2FeesAtLeast]: SubjectSource.DammV2Fees,
   [ReaderKind.ClmmFeesAtLeast]: SubjectSource.ClmmFees,
   [ReaderKind.DbcGraduatedWithin]: SubjectSource.DbcGraduation,
+  // Sprint 54: the house-demonstration readers. Kind 16 (KaminoReserveFeesAtLeast, SubjectSource.KaminoReserveFees) is not here:
+  // its field falls when anyone redeems the reserve's fees, so the program keeps it out of `has_reader` (section 3.2).
+  [ReaderKind.PepperGraduated]: SubjectSource.PepperGraduation,
+  [ReaderKind.KaminoVaultFeesAtLeast]: SubjectSource.KaminoVaultFees,
+  [ReaderKind.HubBurnedAtLeast]: SubjectSource.HubBurns,
 };
 
 /** `has_reader`. */
