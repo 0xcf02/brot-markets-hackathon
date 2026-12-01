@@ -121,7 +121,11 @@ const argSubject = (s: Subject) => ({
 /** `cake_create`'s arguments (`CakeCreateArgs`, 239 bytes). */
 export function cakeCreateArgs(a: CakeAsk): Uint8Array {
   const subjects = Array.from({ length: 10 }, (_, i) =>
-    a.subjects[i] ? argSubject(a.subjects[i]!) : i === a.subjects.length && a.unusedSource ? { source: a.unusedSource } : {},
+    a.subjects[i]
+      ? argSubject(a.subjects[i]!)
+      : i === a.subjects.length && a.unusedSource
+        ? { source: a.unusedSource }
+        : {},
   );
   return encode(CAKE_CREATE_ARGS, {
     format: a.format,

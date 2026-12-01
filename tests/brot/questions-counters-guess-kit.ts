@@ -47,4 +47,3 @@ export async function resolved(r: Awaited<ReturnType<typeof opened>>, growth: bi
   expectOk(await send(r.w, [cakeRecordIx(r.at.cake, r.at.pot, 1, 0b1, [r.pool])]));
   return send(r.w, [cakeResolveIx(r.at.cake, r.at.pot, claim)]);
 }
-

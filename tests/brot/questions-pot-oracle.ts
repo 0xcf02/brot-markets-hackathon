@@ -66,10 +66,10 @@ const subjectsOf = (a: PotAsk) =>
   (a.counters
     ? a.counters.map((c) => ({ source: c.source ?? Source.DammV2Fees, field: c.field ?? 0 }))
     : a.curves
-    ? a.curves.map(() => ({ source: Source.DbcGraduation }))
-    : a.clock
-      ? [{ source: Source.Clock }]
-      : (a.feeds ?? CHOICE).map((f) => ({ source: Source.PythPrice, feed_index: FEEDS[f].index })));
+      ? a.curves.map(() => ({ source: Source.DbcGraduation }))
+      : a.clock
+        ? [{ source: Source.Clock }]
+        : (a.feeds ?? CHOICE).map((f) => ({ source: Source.PythPrice, feed_index: FEEDS[f].index })));
 
 /** `PotQuestion` (206 bytes) of `a`. */
 export function questionOf(a: PotAsk) {
@@ -95,7 +95,8 @@ export const PotFormat = { MultipleChoice: 2, Ranges: 3, Race: 4, When: 5, HowMa
 const FROM_BASELINE: number[] = [PotFormat.MultipleChoice, PotFormat.HowMany, PotFormat.Ranking];
 const fromBaseline = (a: PotAsk, format: number) =>
   !!a.counters ||
-  FROM_BASELINE.includes(format) || (format === PotFormat.Race && !a.curves && a.marks?.[0]?.field === 1);
+  FROM_BASELINE.includes(format) ||
+  (format === PotFormat.Race && !a.curves && a.marks?.[0]?.field === 1);
 
 /** The compact content's `values` as the canonical content holds them: targets for a race, a guess's three, bounds. */
 function valuesOf(format: number, v: bigint[] = []) {
@@ -113,7 +114,13 @@ function valuesOf(format: number, v: bigint[] = []) {
 export function potHashOf(a: PotAsk, at: bigint): Uint8Array {
   const curves = a.curves;
   const counters = a.counters;
-  const feeds = counters ? (counters as never[]) : curves ? (curves as never[]) : a.clock ? (["CLOCK"] as never[]) : (a.feeds ?? CHOICE);
+  const feeds = counters
+    ? (counters as never[])
+    : curves
+      ? (curves as never[])
+      : a.clock
+        ? (["CLOCK"] as never[])
+        : (a.feeds ?? CHOICE);
   const format = a.format ?? Format.MultipleChoice;
   const opensAt = at - (((at % 60n) + 60n) % 60n);
   const content = encode(CAKE_CONTENT, {
@@ -144,27 +151,27 @@ export function potHashOf(a: PotAsk, at: bigint): Uint8Array {
             feed_id: new Uint8Array(32),
           })
         : curves && feed
-        ? encode(CAKE_SUBJECT, {
-            source: Source.DbcGraduation,
-            account: feed as never,
-            feed_id: new Uint8Array(32),
-            ...(a.marks?.[i] ?? {}),
-          })
-        : a.clock && feed
           ? encode(CAKE_SUBJECT, {
-              source: Source.Clock,
-              account: ZERO,
+              source: Source.DbcGraduation,
+              account: feed as never,
               feed_id: new Uint8Array(32),
               ...(a.marks?.[i] ?? {}),
             })
-          : feed
+          : a.clock && feed
             ? encode(CAKE_SUBJECT, {
-                source: Source.PythPrice,
+                source: Source.Clock,
                 account: ZERO,
-                feed_id: feedBytes(FEEDS[feed].id),
+                feed_id: new Uint8Array(32),
                 ...(a.marks?.[i] ?? {}),
               })
-            : new Uint8Array(68);
+            : feed
+              ? encode(CAKE_SUBJECT, {
+                  source: Source.PythPrice,
+                  account: ZERO,
+                  feed_id: feedBytes(FEEDS[feed].id),
+                  ...(a.marks?.[i] ?? {}),
+                })
+              : new Uint8Array(68);
     hash.update(stored);
   }
   return new Uint8Array(hash.digest());

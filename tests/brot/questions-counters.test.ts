@@ -27,7 +27,9 @@ import { setRawAccount } from "./readers";
 const WEEK = 7n * 86_400n;
 
 /** A world, two DAMM v2 pools counting their SOL side (field 0) at 1,000 and 2,000, and the house's duel on them. */
-async function start(o: { usdc?: boolean; subjects?: (a: Address[]) => CakeAsk["subjects"]; ask?: Partial<CakeAsk> } = {}) {
+async function start(
+  o: { usdc?: boolean; subjects?: (a: Address[]) => CakeAsk["subjects"]; ask?: Partial<CakeAsk> } = {},
+) {
   const w = await counterWorld();
   const [a, b] = await addresses(2);
   setDamm(w, a!, { lpA: 1_000n });
@@ -153,10 +155,9 @@ describe("kind 19 counters (questions 56 and 62)", () => {
     expectError((await open({ subjects: t.ask.subjects.map((s) => ({ ...s, group: 0 })) })).sent, "CakeContentInvalid");
     expectError((await open({ unusedSource: 6 })).sent, "CakeContentInvalid");
     // A field the source does not have.
-    expectError(
-      (await open({ subjects: t.ask.subjects.map((s) => ({ ...s, field: 4 })) })).sent,
-      "CakeContentInvalid",
-    );
+    expectError((await open({ subjects: t.ask.subjects.map((s) => ({ ...s, field: 4 })) })).sent, "CakeContentInvalid");
+    // A feed index on a pool: a counter names none (the one refusal that no later check repeats).
+    expectError((await open({ subjects: t.ask.subjects.map((s) => ({ ...s, index: 1 })) })).sent, "CakeContentInvalid");
     // A pool of another owner: the owner is checked before a byte.
     const [stranger] = await addresses(1);
     setRawAccount(t.w.client, stranger!, new Uint8Array(1_112), P.SYSTEM_PROGRAM_ID);

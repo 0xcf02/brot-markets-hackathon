@@ -121,8 +121,11 @@ for (const usdc of [false, true]) {
       const turboWithin = pot.guess.weighted_turbo_within as bigint;
       const owed = winners.map(
         (i) =>
-          share(heldBy[i]!.weighted as bigint, fin.snapshot.distributable as bigint, fin.snapshot.weighted_right as bigint) +
-          share(heldBy[i]!.weighted_turbo as bigint, fin.snapshot.turbo_distributable as bigint, turboWithin),
+          share(
+            heldBy[i]!.weighted as bigint,
+            fin.snapshot.distributable as bigint,
+            fin.snapshot.weighted_right as bigint,
+          ) + share(heldBy[i]!.weighted_turbo as bigint, fin.snapshot.turbo_distributable as bigint, turboWithin),
       );
       await settleAll(w, at, people, { payer: fin.payer, finalized: true });
       for (const a of held.slice(0, 4).concat(entries.map((e) => e.entry))) expect(gone(w, a)).toBe(true);

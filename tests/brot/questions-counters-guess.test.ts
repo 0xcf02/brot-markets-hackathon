@@ -27,11 +27,24 @@ describe("counter guess (question 81)", () => {
     expect([cake.format, cake.answer_count, cake.recorded, cake.records[0].baseline]).toEqual([8, 0, 0b1, BASELINE]);
     const [pool] = await addresses(1);
     setDamm(r.w, pool!, { lpA: 1n });
-    const a = ask(r.w, { format: PotFormat.Guess, answerCount: 0, counters: [{ pool: pool! }], values: [0n, 100n, 10n] });
+    const a = ask(r.w, {
+      format: PotFormat.Guess,
+      answerCount: 0,
+      counters: [{ pool: pool! }],
+      values: [0n, 100n, 10n],
+    });
     expectError((await openPot(r.w, a, "paid", { extra: [pool!] })).sent, "SourceNotPublic");
     expectError((await openPot(r.w, a, "house", { extra: [pool!] })).sent, "CakeContentInvalid"); // no operator
-    const wide = ask(r.w, { format: PotFormat.Guess, answerCount: 0, counters: [{ pool: pool! }], values: [0n, 2n ** 63n, 2n ** 43n] });
-    expectError((await openPot(r.w, { ...wide, operators: [r.pool, ZERO] }, "house", { extra: [pool!] })).sent, "CakeContentInvalid");
+    const wide = ask(r.w, {
+      format: PotFormat.Guess,
+      answerCount: 0,
+      counters: [{ pool: pool! }],
+      values: [0n, 2n ** 63n, 2n ** 43n],
+    });
+    expectError(
+      (await openPot(r.w, { ...wide, operators: [r.pool, ZERO] }, "house", { extra: [pool!] })).sent,
+      "CakeContentInvalid",
+    );
   });
 
   for (const usdc of [false, true]) {
@@ -51,12 +64,21 @@ describe("counter guess (question 81)", () => {
         expectOk(await resolved({ w, at, pool }, GROWTH, claim));
         const cake = readCake(w, at.cake);
         expect([cake.measured, cake.radius]).toEqual([GROWTH, claim]);
-        const entries = await entriesOfGuess(w, at, bakers.map((b) => b.address));
+        const entries = await entriesOfGuess(
+          w,
+          at,
+          bakers.map((b) => b.address),
+        );
         await toSnapshot(w, at, entries);
         const pot = readPot(w, at.pot);
         expect([pot.guess_state, pot.guess.radius_confirmed]).toEqual([3, right]);
         // Every step keeps the books equal to the vault (`stepBooks`), and the pot closes to the last unit.
-        await settleAll(w, at, bakers.map((b) => b.address), { payer: pot.payer, finalized: true });
+        await settleAll(
+          w,
+          at,
+          bakers.map((b) => b.address),
+          { payer: pot.payer, finalized: true },
+        );
         for (const a of [at.pot, at.vault, at.cake, at.question]) expect(gone(w, a)).toBe(true);
       }
     });

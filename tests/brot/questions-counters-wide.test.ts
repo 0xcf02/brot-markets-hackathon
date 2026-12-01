@@ -38,7 +38,11 @@ async function crowd(growth: bigint, claim: bigint | null) {
     growth,
   )!;
   expectOk(await resolved(r, growth, claim ?? right));
-  const entries = await entriesOfGuess(r.w, r.at, bakers.map((b) => b.address));
+  const entries = await entriesOfGuess(
+    r.w,
+    r.at,
+    bakers.map((b) => b.address),
+  );
   return { ...r, bakers, entries, right };
 }
 
@@ -50,7 +54,12 @@ describe("counter guess, wide", () => {
       await toSnapshot(c.w, c.at, c.entries);
       const pot = readPot(c.w, c.at.pot);
       expect([pot.guess_state, pot.guess.radius_confirmed]).toEqual([3, c.right]);
-      await settleAll(c.w, c.at, c.bakers.map((b) => b.address), { payer: pot.payer, finalized: true });
+      await settleAll(
+        c.w,
+        c.at,
+        c.bakers.map((b) => b.address),
+        { payer: pot.payer, finalized: true },
+      );
       expect(gone(c.w, c.at.pot)).toBe(true);
     });
   }
@@ -66,13 +75,14 @@ describe("counter guess, wide", () => {
         expectOk(await send(c.w, [await potConfirmIx(c.w.team, c.at.pot)]));
         for (const e of c.entries.slice(1)) expectOk(await send(c.w, [await potTallyIx(c.at, e.entry, e.baker, 0, 1)]));
         const last = c.entries[0]!;
-        const sent = await send(c.w, [await potTallyIx(c.at, last.entry, last.baker, 0, 1)]);
-        expectOk(sent);
+        const sent = expectOk(await send(c.w, [await potTallyIx(c.at, last.entry, last.baker, 0, 1)]));
         figures[name]!.push(Number(sent.computeUnits));
       }
     }
     for (const [name, v] of Object.entries(figures))
-      console.log(`counter guess, counting page, ${name} measure: least ${Math.min(...v)}, greatest ${Math.max(...v)} of ${v.length}`);
+      console.log(
+        `counter guess, counting page, ${name} measure: least ${Math.min(...v)}, greatest ${Math.max(...v)} of ${v.length}`,
+      );
     expect(Math.min(...figures.wide!)).toBeGreaterThan(0);
   }, 600_000);
 });

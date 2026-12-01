@@ -22,7 +22,8 @@ import { gone, settleAll } from "./questions-pot-settle-kit";
 import { expectError, expectOk, fundedWallet, now, send, setTime } from "./setup";
 import { USD, usdcBaker } from "./usdc-support";
 
-const FORMATS = (1 << PotFormat.MultipleChoice) | (1 << PotFormat.Ranking) | (1 << PotFormat.Guess) | (1 << PotFormat.Ranges);
+const FORMATS =
+  (1 << PotFormat.MultipleChoice) | (1 << PotFormat.Ranking) | (1 << PotFormat.Guess) | (1 << PotFormat.Ranges);
 type Opened = Awaited<ReturnType<typeof opened>>;
 
 /** The house opens `n` pools' pot of `format`; every pool counts 1,000 in field 0 at birth. */
@@ -75,7 +76,12 @@ async function lifecycle(r: Opened, usdc: boolean, growth: bigint[], answers: nu
   const winners = winnersOf(r); // the Cake is closed with the pot
   expectOk(await send(r.w, [await potConfirmIx(r.w.team, r.at.pot)]));
   const pot = readPot(r.w, r.at.pot);
-  const log = await settleAll(r.w, r.at, bakers.map((b) => b.address), { payer: pot.payer });
+  const log = await settleAll(
+    r.w,
+    r.at,
+    bakers.map((b) => b.address),
+    { payer: pot.payer },
+  );
   expect(gone(r.w, r.at.pot)).toBe(true);
   const paid = (who: Address) =>
     log
@@ -93,7 +99,12 @@ describe("counter pots: the opening", () => {
     const cake = readCake(r.w, r.at.cake);
     expect([cake.format, cake.subject_count, cake.answer_count, cake.recorded]).toEqual([2, 4, 5, 0b0101_0101]);
     expect(cake.flags & 4).toBe(4);
-    expect(cake.records.slice(0, 4).map((x: { baseline: bigint }) => x.baseline)).toEqual([1_000n, 1_000n, 1_000n, 1_000n]);
+    expect(cake.records.slice(0, 4).map((x: { baseline: bigint }) => x.baseline)).toEqual([
+      1_000n,
+      1_000n,
+      1_000n,
+      1_000n,
+    ]);
     expect(cake.subjects.slice(0, 4).map((s: { account: Address }) => s.account)).toEqual(r.pools);
     expect(readPot(r.w, r.at.pot).answer_count).toBe(5);
     expectOk((await opened(PotFormat.MultipleChoice, 4, { usdc: true })).at.sent);
@@ -112,6 +123,8 @@ describe("counter pots: the opening", () => {
     // F5 ranges on a counter needs the join lock this build does not have: refused until it is built.
     const ranges = await opened(PotFormat.Ranges, 1, { values: [100n, 200n, 300n], over: { answerCount: 4 } });
     expectError(ranges.at.sent, "CakeContentInvalid");
+    // The same on three pools and four answers, which the counts alone would let through: only the format refuses it.
+    expectError((await opened(PotFormat.Ranges, 3, { over: { answerCount: 4 } })).at.sent, "CakeContentInvalid");
     for (const [n, over] of [
       [2, {}], // two pools are a duel
       [8, {}], // eight pools, nine answers

@@ -33,8 +33,7 @@ async function tenCounters() {
   };
   const id = newId();
   const campaign = await P.campaignPda(id);
-  const created = await send(w, [await cakeCreateIx(w.opener, campaign, ask)]);
-  expectOk(created);
+  const created = expectOk(await send(w, [await cakeCreateIx(w.opener, campaign, ask)]));
   const o = await openCake(w, ask, "house", { create: false, id });
   expectOk(o.sent);
   later(w, ask.deadlineAt + 10n - now(w.client));
@@ -50,14 +49,13 @@ describe("ten counters", () => {
     for (let i = 0; i < RUNS; i++) {
       const { w, pools, o, create } = await tenCounters();
       creates.push(create);
-      const record = await send(w, [cakeRecordIx(o.cake, o.campaign, 1, 0b11_1111_1111, pools)]);
-      expectOk(record);
+      const record = expectOk(await send(w, [cakeRecordIx(o.cake, o.campaign, 1, 0b11_1111_1111, pools)]));
       records.push(Number(record.computeUnits));
-      const resolved = await send(w, [cakeResolveIx(o.cake, o.campaign)]);
-      expectOk(resolved);
+      const resolved = expectOk(await send(w, [cakeResolveIx(o.cake, o.campaign)]));
       resolves.push(Number(resolved.computeUnits));
     }
-    const show = (name: string, v: number[]) => `${name}: least ${Math.min(...v)}, greatest ${Math.max(...v)} of ${v.length}`;
+    const show = (name: string, v: number[]) =>
+      `${name}: least ${Math.min(...v)}, greatest ${Math.max(...v)} of ${v.length}`;
     console.log(`${show("cake_record, ten counters", records)}; line ${LINE}`);
     console.log(show("cake_create, ten counters", creates));
     console.log(show("cake_resolve, ten counters", resolves));
