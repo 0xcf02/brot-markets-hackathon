@@ -24,12 +24,14 @@ import {
 import type { BrotErrorName } from "../brot/errors";
 import { join } from "../brot/flows";
 import * as P from "../brot/program";
-import { OPEN_KINDS, poolsWorld, REAL, setPools, windowDeadline, type PoolsWorld } from "../brot/questions-pools-kit";
+import { poolsWorld, REAL, setPools, windowDeadline, type PoolsWorld } from "../brot/questions-pools-kit";
 import { openedPool } from "../brot/questions-pools-open";
 import { fundedWallet, now, setTime } from "../brot/setup";
 
 const K = P.ReaderKind;
 const WINDOW = 3_600n;
+/** The three kinds of Sprint 53 this file holds (the kit's `OPEN_KINDS` has grown with Sprint 54's kinds, which ./house-join-parity.test.ts holds). */
+const OPEN_KINDS = [K.DammV2FeesAtLeast, K.ClmmFeesAtLeast, K.DbcGraduatedWithin] as const;
 const targets: Record<number, bigint> = {
   [K.DammV2FeesAtLeast]: REAL.dammProtocolA + 17n * P.SOL,
   [K.ClmmFeesAtLeast]: REAL.clmmFees0 + 300n * P.SOL,

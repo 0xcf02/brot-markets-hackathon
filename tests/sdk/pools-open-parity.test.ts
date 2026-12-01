@@ -9,9 +9,8 @@
  * Version: 0.1.0
  * Sprint:  54 (lane qw)
  *
- * Kind 14's deadline: Sprint 53's binary takes a deadline from the window's end to 300 s after it; Sprint 54's rule (lane qp-b) is the
- * end alone, and the SDK mirrors that one. Every case here puts the deadline AT the end, where both agree; the row between
- * (end + 1 to end + 299) is the SDK's own test below and has no parity until lane qp-b's binary is merged.
+ * Kind 14's deadline: Sprint 53's binary took a deadline from the window's end to 300 s after it; Sprint 54's rule (lane qp-b, merged here) is
+ * the end alone, to the second, and the SDK mirrors that: the last test holds both sides to it.
  */
 import { describe, expect, test } from "bun:test";
 import { address, type Address } from "@solana/kit";
@@ -45,6 +44,8 @@ const DAMM_PROGRAM = address(FIXTURES["damm-sol-usdc"]!.owner);
 const RAYDIUM_DEVNET = address("devi51mZmdwUJGU9hjN27vEz64Gps7uUefqxg27EAtH");
 const FT8FD9 = address(FIXTURES["damm-ft8fd9"]!.address);
 const MAINNET_CLMM = address("CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK");
+const PANCAKE = address("HpNfyc2Saw7RKkQd8nEL4khUcuPhQ7WwY1B2qjx8jxFq");
+const STABBLE = address("6dMXqGZ3ga2dikrYS9ovDXgHGh5RUsb2RTUj6hrQXhk6");
 const DAMM_TARGET = REAL.dammProtocolA + 17n * P.SOL;
 const CLMM_TARGET = REAL.clmmFees0 + 300n * P.SOL;
 const THRESHOLD = 85n * P.SOL;
@@ -131,6 +132,51 @@ describe("kinds 11, 13 and 14 in the opening mirror", () => {
     await damm(w, "accepted");
   });
 
+  test("kind 11's live pool and mode (Sprint 54): SOL as token B needs a defined mode, then enabled, a protocol share and activation by the deadline", async () => {
+    const w = await poolsWorld();
+    // The captured pool has SOL as token A: move it to token B (a fee booked there under any mode), the counter to token B's.
+    const solB = (extra: (data: Uint8Array) => void = () => {}) =>
+      setFixture(w.client, "damm-sol-usdc", {
+        mutate: (data) => {
+          data.set(data.slice(168, 200), 200);
+          data.set(new Uint8Array(32).fill(7), 168);
+          new DataView(data.buffer).setBigUint64(AT.dammProtocolB, REAL.dammProtocolA, true);
+          extra(data);
+        },
+      });
+    const target = DAMM_TARGET;
+    for (const mode of [0, 1, 2]) {
+      solB((data) => (data[AT.collectFeeMode] = mode));
+      await damm(w, "accepted", { target: target + BigInt(mode) });
+    }
+    // A mode past the program's three is a bad layout for SOL as token B, before the live rows and the target's.
+    solB((data) => ((data[AT.collectFeeMode] = 3), (data[481] = 1)));
+    await damm(w, "ReaderBadLayout", { target });
+    await damm(w, "ReaderBadLayout", { target: 0n });
+    // Then the live pool: disabled, no protocol share, and activating by time after the deadline are NO from the start.
+    solB((data) => (data[481] = 1));
+    await damm(w, "AnswerImpossibleAtBirth", { target });
+    await damm(w, "AnswerImpossibleAtBirth", { target: 0n });
+    solB((data) => (data[48] = 0));
+    await damm(w, "AnswerImpossibleAtBirth", { target });
+    const deadlineAt = now(w.client) + 7n * P.DAY;
+    const activates = (type: number, at: bigint) =>
+      solB((data) => {
+        data[480] = type;
+        new DataView(data.buffer).setBigUint64(472, at, true);
+      });
+    activates(1, deadlineAt + 1n);
+    await damm(w, "AnswerImpossibleAtBirth", { target, deadlineAt });
+    activates(1, deadlineAt);
+    await damm(w, "accepted", { target: target + 10n, deadlineAt });
+    // By slot, the activation point is not a time and is never compared with the deadline.
+    activates(0, 1n << 62n);
+    await damm(w, "accepted", { target: target + 11n, deadlineAt });
+    // These rows come before the target's own: a met target on a disabled pool is still a NO from the start.
+    solB((data) => (data[481] = 1));
+    await damm(w, "AnswerImpossibleAtBirth", { target: REAL.dammProtocolA });
+  });
+
   test("kinds 11 and 13: the target met, the minimum distance's last unit, and a target no u64 counter holds", async () => {
     const w = await poolsWorld();
     // 1% of 461,079,529,385 is 4,610,795,293.85, rounded up: 4,610,795,294.
@@ -157,13 +203,26 @@ describe("kinds 11, 13 and 14 in the opening mirror", () => {
     await damm(w, "TargetTooClose", { target: TOP });
   });
 
-  test("kind 13: Raydium's devnet program only, then size, discriminator and no wrapped-SOL side", async () => {
+  test("kind 13: three programs, Raydium's mainnet id refused, then size, discriminator, no wrapped-SOL side and a disabled swap", async () => {
     const w = await poolsWorld();
     await clmm(w, "ReaderWrongOwner", { metric: DAMM_POOL });
-    for (const owner of [MAINNET_CLMM, address("HpNfyc2Saw7RKkQd8nEL4khUcuPhQ7WwY1B2qjx8jxFq")]) {
+    setFixture(w.client, "pool-clmm-sol-usdc", { owner: MAINNET_CLMM });
+    await clmm(w, "ReaderWrongOwner");
+    for (const [i, owner] of [PANCAKE, STABBLE].entries()) {
       setFixture(w.client, "pool-clmm-sol-usdc", { owner });
-      await clmm(w, "ReaderWrongOwner");
+      await clmm(w, "accepted", { target: CLMM_TARGET + BigInt(i) });
     }
+    // The swap bit (bit 4 of the status byte at 389): after the SOL side, a NO from the start; the other bits do not matter.
+    setFixture(w.client, "pool-clmm-sol-usdc", { owner: RAYDIUM_DEVNET, mutate: (data) => (data[389] = 1 << 4) });
+    await clmm(w, "AnswerImpossibleAtBirth");
+    setFixture(w.client, "pool-clmm-sol-usdc", { owner: RAYDIUM_DEVNET, mutate: (data) => (data[389] = 0b1110_1111) });
+    await clmm(w, "accepted", { target: CLMM_TARGET + 5n });
+    setFixture(w.client, "pool-clmm-sol-usdc", {
+      owner: RAYDIUM_DEVNET,
+      mutate: (data) => ((data[389] = 1 << 4), data.fill(7, 73, 137)),
+    });
+    await clmm(w, "PoolHasNoSolSide");
+    setFixture(w.client, "pool-clmm-sol-usdc", { owner: RAYDIUM_DEVNET });
     const bytes = fixtureBytes("pool-clmm-sol-usdc");
     for (const copy of [bytes.slice(0, bytes.length - 8), new Uint8Array(bytes.length)]) {
       setRawAccount(w.client, CLMM_POOL, copy, RAYDIUM_DEVNET);
@@ -215,19 +274,13 @@ describe("kinds 11, 13 and 14 in the opening mirror", () => {
     await within(w, "accepted", 3_600n);
   });
 
-  test("kind 14: a deadline before the window's end is WindowOutOfRange on both sides; after it, only the SDK refuses (Sprint 54's rule)", async () => {
+  test("kind 14: the deadline is the window's end to the second: one second before, or any time after it (the old 300 s), is WindowOutOfRange on both sides", async () => {
     const w = await poolsWorld();
     await within(w, "WindowOutOfRange", 3_600n, { deadlineAt: endOf(w, 3_600n) - 1n });
-    // The SDK alone: the end plus one second to 299 (Sprint 53's binary accepts it; lane qp-b's refuses it).
-    const sdk = async (deadlineAt: bigint) => {
-      const over = {
-        ...otherKind(K.DbcGraduatedWithin, 3_600n, { deadlineAt }),
-        expectedParamsVersion: await version(w),
-      };
-      const slots = { metric: DBC_POOL, curveConfig: DBC_CONFIG };
-      return verdictName(await sdkVerdict(w, w.creator, openArgs(w, over), slots));
-    };
-    expect(await sdk(endOf(w, 3_600n))).toBe("accepted");
-    for (const late of [1n, 150n, 299n, 300n]) expect(await sdk(endOf(w, 3_600n) + late)).toBe("WindowOutOfRange");
+    for (const late of [1n, 150n, 299n, 300n, 301n])
+      await within(w, "WindowOutOfRange", 3_600n, { deadlineAt: endOf(w, 3_600n) + late });
+    // The M-1 case: a window ending 601 to 898 s after the opening cannot open at all (its deadline is under the schedule's minimum).
+    for (const window of [601n, 700n, 898n]) await within(w, "DurationTooShort", window);
+    await within(w, "accepted", 3_600n);
   });
 });

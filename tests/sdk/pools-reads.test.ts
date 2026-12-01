@@ -18,6 +18,8 @@ import { fixtureBytes, FIXTURES } from "../brot/readers";
 const K = R.ReaderKind;
 const DAMM_OWNER = FIXTURES["damm-sol-usdc"]!.owner;
 const DEVNET_RAYDIUM = R.RAYDIUM_CLMM_DEVNET_PROGRAM_ID;
+/** A deadline well after the captured pool activated (a Unix second in 2027). */
+const DEADLINE = 1_800_000_000n;
 const damm = () => fixtureBytes("damm-sol-usdc").slice();
 const clmm = () => fixtureBytes("pool-clmm-sol-usdc").slice();
 const refusal = (fn: () => unknown) => {
@@ -52,25 +54,98 @@ describe("kinds 11, 13 and 14 in the readers", () => {
     for (const mode of [1, 2, 255]) {
       const pool = damm();
       pool[484] = mode;
-      expect(refusal(() => R.dammSolProtocolFeesAtBirth(DAMM_OWNER, pool))).toBe("AnswerImpossibleAtBirth");
+      expect(refusal(() => R.dammSolProtocolFeesAtBirth(DAMM_OWNER, pool, DEADLINE))).toBe("AnswerImpossibleAtBirth");
       expect(R.dammSolProtocolFees(DAMM_OWNER, pool)).toBe(461_079_529_385n);
     }
-    expect(R.dammSolProtocolFeesAtBirth(DAMM_OWNER, damm())).toBe(461_079_529_385n);
+    expect(R.dammSolProtocolFeesAtBirth(DAMM_OWNER, damm(), DEADLINE)).toBe(461_079_529_385n);
     // SOL as token B books its fee there under any mode.
     const solB = damm();
     solB.set(solB.slice(168, 200), 200);
     solB.set(new Uint8Array(32).fill(7), 168);
-    solB[484] = 2;
-    expect(R.dammSolProtocolFeesAtBirth(DAMM_OWNER, solB)).toBe(R.dammSolProtocolFees(DAMM_OWNER, solB));
+    for (const mode of [0, 1, 2]) {
+      solB[484] = mode;
+      expect(R.dammSolProtocolFeesAtBirth(DAMM_OWNER, solB, DEADLINE)).toBe(R.dammSolProtocolFees(DAMM_OWNER, solB));
+    }
+    // Sprint 54: a mode past the program's three (BothToken, OnlyB, Compounding) is a bad layout for SOL as token B at birth only.
+    solB[484] = 3;
+    expect(refusal(() => R.dammSolProtocolFeesAtBirth(DAMM_OWNER, solB, DEADLINE))).toBe("ReaderBadLayout");
+    expect(R.dammSolProtocolFees(DAMM_OWNER, solB)).toBe(67_706_590_564n);
   });
 
-  test("kind 13: Raydium's devnet program only, the total on the wrapped-SOL side", () => {
+  test("kind 11's live pool, at birth only: disabled, no protocol share, activating by time after the deadline are NO from the start", () => {
+    const live = (edit: (pool: Uint8Array) => void) => {
+      const pool = damm();
+      edit(pool);
+      return refusal(() => R.dammSolProtocolFeesAtBirth(DAMM_OWNER, pool, DEADLINE));
+    };
+    expect(live(() => {})).toBe("accepted");
+    expect(live((p) => (p[481] = 1))).toBe("AnswerImpossibleAtBirth");
+    expect(live((p) => (p[48] = 0))).toBe("AnswerImpossibleAtBirth");
+    // Activation: by time after the deadline refuses, at it or before passes; by slot is never compared.
+    expect(
+      live((p) => {
+        p[480] = 1;
+        set64(p, 472, DEADLINE + 1n);
+      }),
+    ).toBe("AnswerImpossibleAtBirth");
+    expect(
+      live((p) => {
+        p[480] = 1;
+        set64(p, 472, DEADLINE);
+      }),
+    ).toBe("accepted");
+    expect(
+      live((p) => {
+        p[480] = 0;
+        set64(p, 472, DEADLINE + 1_000_000n);
+      }),
+    ).toBe("accepted");
+    expect(
+      live((p) => {
+        p[480] = 1;
+        set64(p, 472, (1n << 64n) - 1n);
+      }),
+    ).toBe("AnswerImpossibleAtBirth");
+    // The order: the SOL side, the mode, then these rows.
+    expect(
+      live((p) => {
+        p.fill(7, 168, 232);
+        p[481] = 1;
+      }),
+    ).toBe("PoolHasNoSolSide");
+    expect(
+      live((p) => {
+        p[484] = 1;
+        p[481] = 1;
+      }),
+    ).toBe("AnswerImpossibleAtBirth");
+    // A join or a resolution reads none of them.
+    const off = damm();
+    off[481] = 1;
+    off[48] = 0;
+    expect(R.dammSolProtocolFees(DAMM_OWNER, off)).toBe(461_079_529_385n);
+  });
+
+  test("kind 13: three programs (Raydium's devnet id, PancakeSwap's, Stabble's), the total on the wrapped-SOL side, the swap bit at birth only", () => {
     expect(R.clmmSolFees(DEVNET_RAYDIUM, clmm())).toBe(27_787_021_622_565n);
     for (const owner of [
-      "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK",
       "HpNfyc2Saw7RKkQd8nEL4khUcuPhQ7WwY1B2qjx8jxFq",
+      "6dMXqGZ3ga2dikrYS9ovDXgHGh5RUsb2RTUj6hrQXhk6",
     ])
+      expect(R.clmmSolFees(owner, clmm())).toBe(27_787_021_622_565n);
+    // Raydium's mainnet id and any other program are refused: the devnet build reads devnet pools.
+    for (const owner of ["CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK", DAMM_OWNER])
       expect(refusal(() => R.clmmSolFees(owner, clmm()))).toBe("ReaderWrongOwner");
+    // The swap bit (bit 4 of the status byte at 389): a disabled swap is a NO at birth, after the SOL side; the join still reads it.
+    const swapOff = clmm();
+    swapOff[389] = 1 << 4;
+    expect(refusal(() => R.clmmSolFeesAtBirth(DEVNET_RAYDIUM, swapOff))).toBe("AnswerImpossibleAtBirth");
+    expect(R.clmmSolFees(DEVNET_RAYDIUM, swapOff)).toBe(27_787_021_622_565n);
+    swapOff[389] = 0b1110_1111;
+    expect(R.clmmSolFeesAtBirth(DEVNET_RAYDIUM, swapOff)).toBe(27_787_021_622_565n);
+    swapOff.fill(7, 73, 137);
+    swapOff[389] = 1 << 4;
+    expect(refusal(() => R.clmmSolFeesAtBirth(DEVNET_RAYDIUM, swapOff))).toBe("PoolHasNoSolSide");
     expect(refusal(() => R.clmmSolFees(DEVNET_RAYDIUM, clmm().slice(8)))).toBe("ReaderBadLayout");
     const second = clmm();
     second.set(second.slice(73, 105), 105);
