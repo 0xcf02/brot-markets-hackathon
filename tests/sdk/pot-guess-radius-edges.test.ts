@@ -6,8 +6,8 @@
  *          would cross the minimum, the widest grid with the value outside it, one wallet and none, in SOL and in USDC. The claim is computed as a
  *          keeper would, from the chain's own entries and the pot's own minimum; the test counts that it SAW each of the three cases the random pots
  *          hit only by chance (a pot under the floor, a top-up crossing the minimum, a stake exactly at it) and fails if one did not occur. The
- *          last test is the binary's own refusal of a tally with no join in the FIRST pass (EntryAlreadyTallied, JoinAccountsMismatch), which the
- *          summary no longer trusts (red team L4). Needs the SBF build. Filter: `bun test tests/ -t "the claim on the edge pots"`.
+ *          last test is the binary's own refusal of a tally with no join in the FIRST pass (RecountNotAllowed, JoinAccountsMismatch), which the
+ *          summary no longer trusts (red team L4; Sprint 54 named the errors the program gives). Needs the SBF build. Filter: `bun test tests/ -t "the claim on the edge pots"`.
  * Version: 0.1.0
  * Sprint:  53 (lane qw, the fix round)
  */
@@ -248,6 +248,9 @@ describe("the claim on the edge pots: a join-less tally in the FIRST pass", () =
       const sent = await send(w, [await countAgainIx(at, entries[k]!.entry, bakers[k]!.address)]);
       expect([said.trusted, sent.ok, sent.ok ? 0 : sent.code]).toEqual([false, false, code]);
       expect(said.text).toContain("second radius pass");
+      // Sprint 54 (the Sprint 53 delta red team's L4): the reason names the errors the program gives, not EntryAlreadyTallied.
+      expect(said.text).toContain("(RecountNotAllowed or JoinAccountsMismatch)");
+      expect(said.text).not.toContain("EntryAlreadyTallied or");
     }
   }, 300_000);
 });

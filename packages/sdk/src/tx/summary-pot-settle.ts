@@ -128,18 +128,18 @@ function recountProblem(a: Slots, extra: readonly Meta[], ctx: PotCtx, d: Record
  * Sprint 53 (red team M2, fix round L4, differential L2): a tally with no join account counts an entry again in the running radius pass of a
  * typed guess (`guess_settle::counts_once`, `pot_tally.rs`): the state RUNNING and the pass the SECOND on (in the first, an entry is counted by
  * the tally that reads its last join), a pot in review or in contest, no void, its Cake `Resolved`. The entry is not read here: whether it is
- * already counted (`EntryAlreadyTallied`) or not fully tallied (`JoinAccountsMismatch`) is the program's to say. Each refusal names its error.
+ * already counted (`RecountNotAllowed`) or not fully tallied (`JoinAccountsMismatch`) is the program's to say. Each refusal names its error.
  */
 function joinlessTallyProblem(a: Slots, ctx: PotCtx): string | null {
   const read = ctx.pots?.get(a.pot.address);
   if (read === undefined || read.answerCount !== 0 || read.guessState !== QUESTION_CONSTANTS.GUESS_STATE_RUNNING)
     return "a tally with no join account is a typed guess's recount pass: it is trusted only on a pot the screen read as one, with a radius pass running";
   if (read.status !== Status.InReview && read.status !== Status.Contested)
-    return "a tally with no join account counts only in a pot still in review or in contest: the program refuses it on any other (TallyNotReady)";
+    return "a tally with no join account counts only in a pot still in review or in contest: the program refuses it on any other (TallyNotReady, or EntryAlreadyTallied for a pot already finalized as a refund)";
   if (read.voidReason !== VoidReason.None)
     return "a tally with no join account counts only in a pot that is not voided: the program refuses it on a void (EntryAlreadyTallied)";
   if ((read.guess?.pass ?? 0) <= 1)
-    return "a tally with no join account counts an entry again, which only the second radius pass on can ask: in the first pass the program refuses it (EntryAlreadyTallied or JoinAccountsMismatch)";
+    return "a tally with no join account counts an entry again, which only the second radius pass on can ask: in the first pass the program refuses it (RecountNotAllowed or JoinAccountsMismatch)";
   const cake = cakeSeat(a.pot.address);
   if (a.cake.address !== cake) return `the tally's Cake is not the pot's own (${cake ?? "none derivable"})`;
   const seen = ctx.cakes?.get(a.cake.address);
