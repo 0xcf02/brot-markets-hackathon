@@ -22,7 +22,8 @@ import { openedPool } from "../../../tests/brot/questions-pools-open";
 import { poolsWorld, REAL, setPools, windowDeadline, type PoolsWorld } from "../../../tests/brot/questions-pools-kit";
 import { fundedWallet, now, setTime } from "../../../tests/brot/setup";
 import { runCycle } from "../src/cycle";
-import { checkPoolKind } from "../src/second-check-pools";
+import { checkPoolKind, isPoolKind, POOL_KINDS } from "../src/second-check-pools";
+import { checkCampaign } from "../src/second-check";
 import { chainRpc } from "./kit/litesvm-rpc";
 import { keeperContext, type KeeperWorld } from "./kit/settle-world";
 
@@ -105,7 +106,21 @@ describe("the keeper resolves and settles kinds 11, 13 and 14 as it does the oth
   });
 });
 
-describe("the second read of kinds 11 to 14 (second-check-pools.ts)", () => {
+describe("the second read of kinds 11 to 18 (second-check-pools.ts)", () => {
+  test("exactly kinds 11 to 18 have this arm, through `checkCampaign`, with no RPC call; the Clock, the stake share and kind 19 keep their own", async () => {
+    expect(POOL_KINDS.slice().sort((a, b) => a - b)).toEqual([11, 12, 13, 14, 15, 16, 17, 18]);
+    const calls: string[] = [];
+    const rpcB = new Proxy({}, { get: (_t, name) => () => (calls.push(String(name)), { send: async () => null }) });
+    const deps = { rpcB, recheck: async () => (calls.push("recheck"), Promise.reject(new Error("no read here"))) } as never;
+    for (const kind of POOL_KINDS) {
+      expect(isPoolKind(kind)).toBe(true);
+      expect(await checkCampaign(kind, "11111111111111111111111111111111" as never, deps, { outcome: Outcome.No } as never)).toMatchObject({ match: null, final: false });
+      expect(await checkCampaign(kind, "11111111111111111111111111111111" as never, deps, { outcome: Outcome.Void } as never)).toMatchObject({ match: null, final: true });
+    }
+    expect(calls).toEqual([]);
+    for (const kind of [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 19]) expect(isPoolKind(kind)).toBe(false);
+  });
+
   test("a void read nothing: final; a YES or a NO is not checked and not final, so it is queued in the review's last hour; no read is made", () => {
     expect(checkPoolKind({ outcome: Outcome.Void })).toMatchObject({ match: null, final: true });
     for (const outcome of [Outcome.Yes, Outcome.No]) expect(checkPoolKind({ outcome })).toMatchObject({ match: null, final: false });
