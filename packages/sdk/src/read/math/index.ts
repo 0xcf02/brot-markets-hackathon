@@ -85,6 +85,7 @@ export {
   type PotTaken,
 } from "./pot-take";
 export { checkPotParts, checkWinners } from "./pot-parts";
+export { guessSnapshotMode } from "./pot-guess-mode";
 export { potRelabelAllowed, potVoidClass } from "./pot-void";
 export { apportion, lateVoucher, voucherOnTime, type Back, type Parts, type VoucherEntry } from "./voucher-split";
 export {
