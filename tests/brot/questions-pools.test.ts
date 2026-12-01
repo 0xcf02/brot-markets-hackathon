@@ -1,12 +1,12 @@
 /**
- * Purpose: kinds 11 to 14 through the binary in LiteSVM (QUESTION-FORMATS-SPEC sections 3.3, 5.3, 6.1, 7.9 and 12;
- *          questions 26, 27, 28, 31 and 35, Sprint 53), in SOL and in USDC: opened by the house with two operator keys,
+ * Purpose: kinds 11 to 15, 17 and 18 through the binary in LiteSVM (QUESTION-FORMATS-SPEC sections 3.3, 5.3, 6.1, 7.9 and 12;
+ *          questions 26, 27, 28, 31, 34, 35, 41 and 49, Sprints 53 and 54), in SOL and in USDC: opened by the house with two operator keys,
  *          joined on both sides, resolved YES (the counter reaches its target, or the curve graduates inside its window),
  *          NO (it does not, or the curve graduates after the window) and voided when the pool is gone, then settled to the
  *          close. Kinds 11 and 13 run on REAL mainnet bytes (a DAMM v2 pool; Raydium's CLMM pool RE-OWNED to the devnet
  *          program), kind 14 on REAL DBC bytes with two fields EDITED. Kind 12 runs on the REAL captured older-AMM pool (`house-amm-pool-mainnet`) with its counter EDITED when a scenario moves it. Needs the SBF build
- *          (the devnet one). Filter: `bun test tests/ -t "kinds 11 to 13"`.
- * Version: 0.3.0 (Sprint 54: kind 12 on the real pool, its counter edited; 0.2.0, Sprint 53's fix round: no kind 12, kind 14's deadline is the window's end, met_late as kind 5's)
+ *          (the devnet one). Filter: `bun test tests/ -t "kinds 11 to 13, 15"`.
+ * Version: 0.4.0 (Sprint 54's fix round: the join on a full curve, both late-stamp cases, the titles; 0.3.0, Sprint 54: kind 12 on the real pool, its counter edited; 0.2.0, Sprint 53's fix round: no kind 12, kind 14's deadline is the window's end, met_late as kind 5's)
  * Sprint:  53 (kinds 11 to 14 and the house demonstrations)
  */
 import type { Address } from "@solana/kit";
@@ -14,7 +14,7 @@ import { describe, expect, test } from "bun:test";
 
 import { buildResolveCampaign } from "@brot/sdk/tx";
 
-import { readCampaign } from "./flows";
+import { join, readCampaign } from "./flows";
 import * as P from "./program";
 import { clockAt } from "./questions-clock-kit";
 import { bake } from "./questions-clock-settle";
@@ -111,7 +111,7 @@ const after = (w: PoolsWorld, deadlineAt: bigint) => {
   clockAt(w, { slot: c.slot, epoch: c.epoch, unix: deadlineAt + 1n });
 };
 
-describe("kinds 11 to 13: a pool's counter reaches its target (REAL mainnet bytes: the CLMM pool RE-OWNED, the counter EDITED to reach it)", () => {
+describe("kinds 11 to 13, 15, 17 and 18: a counter or a curve reaches its target (REAL bytes, the CLMM pool RE-OWNED, the counter or the phase EDITED to reach it)", () => {
   for (const usdc of [false, true])
     for (const c of cases) {
       test(`${usdc ? "USDC" : "SOL"}: ${c.name}: YES at the target before the deadline, settled to the close`, async () => {
@@ -169,11 +169,15 @@ describe("kind 15: the stamp decides after the deadline, and a full curve waits 
         expect([k.outcome, k.met_late]).toEqual([outcome, late]);
       }
     });
-  test("a full curve (phase 1) locks joins and waits for the keeper: NotResolvableYet before the deadline, NO after it", async () => {
+  test("a full curve (phase 1) locks joins and waits for the keeper: a join is OutcomeKnowable, NotResolvableYet before the deadline, NO after it", async () => {
     const w = await poolsWorld();
     const deadlineAt = now(w.client) + WEEK;
     const o = await openedPool(w, { kind: K.PepperGraduated, target: REAL.pepperSeed, deadlineAt });
+    // Bonding (phase 0): a join is taken; full (phase 1): the next one is refused, and so is a join on the other side.
+    expectOk(await join(w, await fundedWallet(w), o.campaign, { side: P.Side.Yes, amount: P.SOL }));
     curve(w, 1, 0n);
+    for (const side of [P.Side.No, P.Side.Yes])
+      expectError(await join(w, await fundedWallet(w), o.campaign, { side, amount: P.SOL }), "OutcomeKnowable");
     expectError(await resolve(w, o.campaign), "NotResolvableYet");
     after(w, deadlineAt);
     expectOk(await resolve(w, o.campaign));
@@ -208,21 +212,21 @@ describe("kind 14: a curve graduates within its window (REAL DBC bytes with the 
       await run(within, usdc, after, [No, P.VoidReason.None]);
     });
   }
-  test("before the deadline a late graduation waits; after it, a late stamp and a stamp of zero are NO flagged met late", async () => {
-    const w = await poolsWorld();
-    const deadlineAt = windowDeadline(w, WINDOW);
-    const o = await openedPool(w, { kind: K.DbcGraduatedWithin, target: WINDOW, deadlineAt });
-    w14(w, w.launch + WINDOW + 1n);
-    expectError(
-      await send(w, [buildResolveCampaign({ campaign: o.campaign, metricAccount: METRIC[K.DbcGraduatedWithin]! })]),
-      "NotResolvableYet",
-    );
-    w14(w, 0n);
-    after(w, deadlineAt);
-    expectOk(
-      await send(w, [buildResolveCampaign({ campaign: o.campaign, metricAccount: METRIC[K.DbcGraduatedWithin]! })]),
-    );
-    const k = readCampaign(w, o.campaign);
-    expect([k.outcome, k.met_late]).toEqual([No, true]);
-  });
+  for (const [what, stamp] of [
+    ["a late stamp", (w: PoolsWorld) => w.launch + WINDOW + 1n],
+    ["a stamp of zero", () => 0n],
+  ] as const)
+    test(`before the deadline ${what === "a late stamp" ? "a late graduation waits; " : ""}after it, ${what} is NO flagged met late`, async () => {
+      const w = await poolsWorld();
+      const deadlineAt = windowDeadline(w, WINDOW);
+      const o = await openedPool(w, { kind: K.DbcGraduatedWithin, target: WINDOW, deadlineAt });
+      const resolveIt = () =>
+        send(w, [buildResolveCampaign({ campaign: o.campaign, metricAccount: METRIC[K.DbcGraduatedWithin]! })]);
+      w14(w, stamp(w));
+      if (what === "a late stamp") expectError(await resolveIt(), "NotResolvableYet");
+      after(w, deadlineAt);
+      expectOk(await resolveIt());
+      const k = readCampaign(w, o.campaign);
+      expect([k.outcome, k.met_late]).toEqual([No, true]);
+    });
 });
