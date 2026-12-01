@@ -19,7 +19,7 @@ import { eventsIn } from "@/features/my-entries/events-in";
 import { stopped } from "@/features/my-entries/patient-rpc";
 import { isWin, type Win } from "./model";
 import { readEntryWin } from "./read";
-import { wasSeen } from "./seen";
+import { pruneAtLookStart, wasSeen } from "./seen";
 import { listSignatures, type SignaturesOnce } from "./signatures";
 
 const PAGE = 20;
@@ -105,6 +105,8 @@ export async function findWins(
   lookup: Lookup,
   signatures?: SignaturesOnce,
 ): Promise<Look> {
+  // Sprint 54 (privacy L1): the flags older than 90 days go at the start of the look, even when no paid campaign asks `wasSeen`.
+  pruneAtLookStart();
   const paid = await paidCampaigns(rpc, wallet, signatures);
   const wins: FoundWin[] = [];
   let complete = paid.missed === 0;

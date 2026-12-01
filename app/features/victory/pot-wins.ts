@@ -22,7 +22,7 @@ import { answerNames } from "@/features/pot/list-model";
 import { moneyText } from "@/features/pot/model-parts";
 import { WIN } from "./copy";
 import { multipleOf } from "./model";
-import { wasSeen } from "./seen";
+import { pruneAtLookStart, wasSeen } from "./seen";
 import { listSignatures, type SignaturesOnce } from "./signatures";
 
 const AT_ONCE = 4;
@@ -149,6 +149,7 @@ export async function findPotWins(
   /** True once the look was let go of: no more lookups (Sprint 53, differential L6). */
   gone: () => boolean = () => false,
 ): Promise<PotLook> {
+  pruneAtLookStart(); // Sprint 54, privacy L1: flags past 90 days go at the start of a look, even when no entry asks `wasSeen`
   const { paid, missed } = read;
   const wins: PotWin[] = [];
   let complete = missed === 0;
