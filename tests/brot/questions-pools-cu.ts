@@ -27,8 +27,11 @@ export const POOLS_RESOLVE_BUDGET = 60_000;
  * try of PDAs seeded by the caller's own id (the campaign, its vault, the question marker, in USDC the token vault); the greatest
  * of a sample is not a worst (a searched id costs more), so only the least is asserted. 24,000 is the highest floor, one failed
  * try (22,306) and 5% over: the least of 24 runs is the floor itself unless every run failed a try (about 1 in 5 for four PDAs).
+ * Sprint 54: kind 17's SOL opening has a least of 24,421 in every run (its greatest 30,421, four whole tries over): the question
+ * marker's PDA is seeded by the question alone, so a bump search it needs repeats in all 24 runs [INF: not measured per PDA]. The
+ * line moves to 26,000 [PROP], 24,421 and 6% over; it is still the least of the runs, not a bound on a searched id.
  */
-export const POOLS_OPEN_FLOOR_BUDGET = 24_000;
+export const POOLS_OPEN_FLOOR_BUDGET = 26_000;
 const K = P.ReaderKind;
 const WINDOW = 3n * P.DAY;
 const GAP = 300n * P.SOL;

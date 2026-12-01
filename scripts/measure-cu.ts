@@ -34,7 +34,7 @@ const all = [
   ...Object.entries(BASELINES),
   ...Object.entries(RESOLVES),
   // Sprint 53: kinds 11 to 14's resolutions, against section 13's 60,000 CU, and their openings with the operators' trailer
-  // (tests/brot/questions-pools-cu.ts; fix round: the openings, the least of 24 held under 24,000 CU).
+  // (tests/brot/questions-pools-cu.ts; fix round: the openings, the least of 24 held under 26,000 CU, Sprint 54).
   ...Object.entries(POOLS_RESOLVES),
   ...Object.entries(POOLS_OPENS),
   ...Object.entries(CAKE_CU),
