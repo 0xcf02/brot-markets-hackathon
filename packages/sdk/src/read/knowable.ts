@@ -4,7 +4,7 @@
  *          sponsored account, the supply at the target, the locked liquidity at the target, the measured
  *          epoch started, a DBC curve completed) and the proximity buffer of a price campaign. Mirrors
  *          programs/brot-markets/src/readers/*.rs `outcome_knowable` and instructions/entries/join_rules.rs.
- * Version: 0.1.5 (Sprint 54: kinds 11, 13 and 14, ./knowable-pools.ts; 0.1.4, Sprint 47: kind 19, its Cake's lock, ./cake.ts; 0.1.3, Sprint 46: kinds 9 and 10,
+ * Version: 0.1.6 (Sprint 54: kinds 15, 17 and 18, ./knowable-pools.ts; 0.1.5, kinds 11, 13 and 14, ./knowable-pools.ts; 0.1.4, Sprint 47: kind 19, its Cake's lock, ./cake.ts; 0.1.3, Sprint 46: kinds 9 and 10,
  *          ./knowable-questions.ts; 0.1.2, Sprint 44: kind 6, retired, and kinds 11 to 19, not built, refused as the
  *          program refuses them; 0.1.1: the sixth kind's lock)
  * Sprint:  05 (SDK); 44; 46; 47; 54
@@ -17,7 +17,15 @@ import type { EpochSchedule } from "./chain/epoch";
 import { readCpmmPool, swapsEnabled } from "./chain/pool-price";
 import { cakeLocked, viewCake } from "./cake";
 import { clockLocked } from "./knowable-questions";
-import { clmmFeesLocked, dammFeesLocked, dbcWithinLocked } from "./knowable-pools";
+import {
+  ammLockedLocked,
+  clmmFeesLocked,
+  dammFeesLocked,
+  dbcWithinLocked,
+  hubBurnedLocked,
+  kaminoVaultFeesLocked,
+  pepperLocked,
+} from "./knowable-pools";
 import { refuse } from "./errors";
 import { Direction, PRICE_RULES, ReaderKind } from "./constants";
 import type { Campaign } from "./accounts";
@@ -80,11 +88,21 @@ export function outcomeKnowable(
     // Sprint 54: the pool and curve counters (./knowable-pools.ts): the counter at the target, the curve completed or its window over.
     case ReaderKind.DammV2FeesAtLeast:
       return dammFeesLocked(campaign, metric);
+    case ReaderKind.AmmLockedLpAtLeast:
+      return ammLockedLocked(campaign, metric);
     case ReaderKind.ClmmFeesAtLeast:
       return clmmFeesLocked(campaign, metric);
     case ReaderKind.DbcGraduatedWithin:
       return dbcWithinLocked(campaign, metric, chain);
-    // Sprint 44: kind 6 is retired (spec section 7.10); kind 12 (no real byte) and kinds 15 to 18 have no reader: the program's
+    // Sprint 54: the house-demonstration readers (readers/{pepper_graduated,kamino_vault_fees,hub_burned}.rs): the curve full or
+    // graduated, a counter at the target. Kind 16 (a balance anyone can lower) stays closed.
+    case ReaderKind.PepperGraduated:
+      return pepperLocked(metric);
+    case ReaderKind.KaminoVaultFeesAtLeast:
+      return kaminoVaultFeesLocked(campaign, metric);
+    case ReaderKind.HubBurnedAtLeast:
+      return hubBurnedLocked(campaign, metric);
+    // Sprint 44: kind 6 is retired (spec section 7.10); kind 16 (a balance) has no reader: the program's
     // join lock refuses them (`readers/mod.rs`, `readers/expansion.rs`), so every join of them is refused the same way.
     case ReaderKind.CheckinMirror:
       return refuse("ReaderKindNotOpen");

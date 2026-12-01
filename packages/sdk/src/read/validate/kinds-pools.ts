@@ -1,9 +1,9 @@
 /**
  * Purpose: rows 2 and 3 for the pool and curve counters (QUESTION-FORMATS-SPEC 1.0.6 sections 3.3 and 6.1; Sprint 53's kinds
  *          11, 13 and 14), in the program's order with its errors: kind 11, `DammV2FeesAtLeast`
- *          (programs/brot-markets/src/readers/damm_v2_fees.rs), kind 13, `ClmmFeesAtLeast` (clmm_fees.rs; both through
+ *          (programs/brot-markets/src/readers/damm_v2_fees.rs), kind 12, `AmmLockedLpAtLeast` (amm_locked_lp.rs), kind 13, `ClmmFeesAtLeast` (clmm_fees.rs; all three through
  *          counter_at_least.rs) and kind 14, `DbcGraduatedWithin` (dbc_within.rs). Called by ./kinds.ts `validateKind`.
- * Version: 0.1.0
+ * Version: 0.2.0 (Sprint 54: kind 12 back, kind 11's and kind 13's new rows; 0.1.0)
  * Sprint:  54 (lane qw)
  *
  * Kinds 11 and 13: the counter's own read first (its owner, size, discriminator, wrapped-SOL side, and for kind 11 the fee
@@ -13,7 +13,7 @@
  */
 import { refuse } from "../errors";
 import { MIN_DISTANCE_BPS } from "../constants";
-import { clmmSolFees, dammSolProtocolFeesAtBirth } from "../chain/pool-counters";
+import { ammLockedLp, clmmSolFeesAtBirth, dammSolProtocolFeesAtBirth } from "../chain/pool-counters";
 import { curveGraduated, openingThreshold, readCurvePool } from "../chain/dbc";
 import { launchOf, requireStartedByTime, windowEnd } from "../chain/dbc-window";
 import { minDistance } from "../chain/price-rules";
@@ -33,21 +33,26 @@ export type PoolKindContext = {
 };
 
 /** Rows 2 and 3 and the target's reach for a counter read as `value` (`counter_at_least::validate`). */
-function validateCounter(value: bigint, target: bigint, bps: number): void {
+export function validateCounter(value: bigint, target: bigint, bps: number): void {
   if (target <= value) refuse("TargetAlreadyTouched");
   if (target > U64_MAX) refuse("AnswerImpossibleAtBirth");
   if (target < i128(value + minDistance(value, bps))) refuse("TargetTooClose");
 }
 
-/** Kind 11: the pool's protocol fees on its wrapped-SOL side, a pool whose SOL counter can move. */
+/** Kind 11: the pool's protocol fees on its wrapped-SOL side, a live pool whose SOL counter can move by the deadline. */
 export function validateDammFees(ctx: PoolKindContext): void {
-  const value = dammSolProtocolFeesAtBirth(ctx.metric.owner, ctx.metric.data);
+  const value = dammSolProtocolFeesAtBirth(ctx.metric.owner, ctx.metric.data, ctx.deadlineAt);
   validateCounter(value, ctx.target, C.MIN_DISTANCE_BPS_DAMM_FEES);
 }
 
-/** Kind 13: a CLMM-shaped pool's fee total on its wrapped-SOL side. */
+/** Kind 13: a CLMM-shaped pool's fee total on its wrapped-SOL side, a pool whose swap is enabled. */
 export function validateClmmFees(ctx: PoolKindContext): void {
-  validateCounter(clmmSolFees(ctx.metric.owner, ctx.metric.data), ctx.target, C.MIN_DISTANCE_BPS_CLMM_FEES);
+  validateCounter(clmmSolFeesAtBirth(ctx.metric.owner, ctx.metric.data), ctx.target, C.MIN_DISTANCE_BPS_CLMM_FEES);
+}
+
+/** Kind 12: a Meteora older-AMM pool's locked LP, in LP units. */
+export function validateAmmLocked(ctx: PoolKindContext): void {
+  validateCounter(ammLockedLp(ctx.metric.owner, ctx.metric.data), ctx.target, C.MIN_DISTANCE_BPS_AMM_LOCK);
 }
 
 /**

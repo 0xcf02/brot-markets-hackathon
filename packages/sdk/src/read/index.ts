@@ -78,6 +78,7 @@ export * from "./validate/kinds-questions";
 // Sprint 54: kinds 11, 13 and 14, the pool and curve counters (their readers, rows and join locks) and a house demonstration's
 // operator keys at a join (kinds 9 to 18).
 export * from "./chain/pool-counters";
+export * from "./chain/house-readers";
 export * from "./chain/dbc-window";
 export * from "./validate/kinds-pools";
 export * from "./knowable-pools";

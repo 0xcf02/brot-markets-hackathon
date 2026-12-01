@@ -9,7 +9,14 @@
 import { Outcome, ReaderKind as K, type ReaderKind } from "./constants";
 import { curveGraduated, readCurvePool } from "./chain/dbc";
 import { launchOf, stampInWindow, windowEnd } from "./chain/dbc-window";
-import { clmmSolFees, dammSolProtocolFees } from "./chain/pool-counters";
+import { ammLockedLp, clmmSolFees, dammSolProtocolFees } from "./chain/pool-counters";
+import {
+  hubBurnedTotal,
+  kaminoPerformanceFees,
+  pepperGraduated,
+  pepperStamp,
+  readPepperCurve,
+} from "./chain/house-readers";
 import { isRefusal } from "./errors";
 
 type Read = { owner: string; data: Uint8Array } | null;
@@ -25,12 +32,26 @@ function attempt<T>(read: () => T): T | null {
   }
 }
 
-/** The recheck of kind 11, 13 or 14 (`null` for any other kind). */
-export function recheckPools(c: { kind: ReaderKind; target: bigint; outcome: Outcome }, read: Read, compare: Compare) {
+/** The recheck of kind 11, 12, 13, 14, 15, 17 or 18 (`null` for any other kind). */
+export function recheckPools(
+  c: { kind: ReaderKind; target: bigint; outcome: Outcome; deadlineAt: bigint },
+  read: Read,
+  compare: Compare,
+) {
   switch (c.kind) {
     case K.DammV2FeesAtLeast: {
       const fees = read ? attempt(() => dammSolProtocolFees(read.owner, read.data)) : null;
       return compare(fees, "protocol fees (wrapped-SOL side)", "a pool's protocol fees only grow", undefined, "up");
+    }
+    case K.AmmLockedLpAtLeast: {
+      const locked = read ? attempt(() => ammLockedLp(read.owner, read.data)) : null;
+      return compare(
+        locked,
+        "total_locked_lp",
+        "locked LP only grows (Meteora's design; not proven from the account alone)",
+        undefined,
+        "up",
+      );
     }
     case K.ClmmFeesAtLeast: {
       const fees = read ? attempt(() => clmmSolFees(read.owner, read.data)) : null;
@@ -53,6 +74,41 @@ export function recheckPools(c: { kind: ReaderKind; target: bigint; outcome: Out
         ...compare(pool.quoteReserve, "quote_reserve", note),
         consistent: inWindow === (c.outcome === Outcome.Yes),
       };
+    }
+    // Sprint 54: the house-demonstration readers. A curve's stamp only moves forward; a vault's performance counter and the hub's
+    // burned total only grow (the hub's devnet build can reset it: the note says so).
+    case K.PepperGraduated: {
+      const curve = read ? attempt(() => readPepperCurve(read.owner, read.data)) : null;
+      if (!curve) return compare(null, "real_sol_reserves", "the account no longer reads as a pepper_curve Curve");
+      const stamp = pepperStamp(curve);
+      const inTime = stamp !== null && stamp !== 0n && stamp <= c.deadlineAt;
+      const note = pepperGraduated(curve)
+        ? `the curve graduated at ${stamp} (the deadline was ${c.deadlineAt}); the program zeroes its SOL at graduation`
+        : "the curve has not graduated";
+      return {
+        ...compare(curve.realSol, "real_sol_reserves", note),
+        consistent: inTime === (c.outcome === Outcome.Yes),
+      };
+    }
+    case K.KaminoVaultFeesAtLeast: {
+      const fees = read ? attempt(() => kaminoPerformanceFees(read.owner, read.data)) : null;
+      return compare(
+        fees,
+        "cumulative_perf_fees (token units)",
+        "a vault's performance fees only grow",
+        undefined,
+        "up",
+      );
+    }
+    case K.HubBurnedAtLeast: {
+      const burned = read ? attempt(() => hubBurnedTotal(read.owner, read.data)) : null;
+      return compare(
+        burned,
+        "total_hub_burned",
+        "the hub's burned total only grows, unless the hub closes and recreates the account",
+        undefined,
+        "up",
+      );
     }
     default:
       return null;

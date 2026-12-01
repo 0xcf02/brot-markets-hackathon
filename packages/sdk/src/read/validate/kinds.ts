@@ -3,9 +3,9 @@
  *          the metric account fits the kind and the target is neither met nor too close, refused with
  *          the program's errors in the program's order. Mirrors each reader's `validate_at_creation`
  *          (programs/brot-markets/src/readers/*.rs); kinds 9 and 10 in ./kinds-questions.ts, kinds 11, 13 and 14 in
- *          ./kinds-pools.ts; kind 6, retired, kind 12 and kinds 15 to 18, not open, are refused (`ReaderKindNotOpen`) as
+ *          ./kinds-pools.ts; kinds 15, 17 and 18 in ./kinds-house.ts; kind 6, retired, and kind 16, not open, are refused (`ReaderKindNotOpen`) as
  *          `readers/expansion.rs` refuses them.
- * Version: 0.1.6 (Sprint 54: kinds 11, 13 and 14; 0.1.5, Sprint 46: kinds 9 and 10; 0.1.4, Sprint 44: kind 6 retired, kinds 9 to 19 not built; 0.1.3,
+ * Version: 0.1.7 (Sprint 54: kinds 15, 17 and 18; 0.1.6, kinds 11, 13 and 14; 0.1.5, Sprint 46: kinds 9 and 10; 0.1.4, Sprint 44: kind 6 retired, kinds 9 to 19 not built; 0.1.3,
  *          Sprint 43: the eighth kind, `PoolPriceAverage`, in ./pool-price.ts; 0.1.2, the seventh, `CheckinMirror`;
  *          0.1.1: the sixth, `DbcGraduated`, and its curve config)
  * Sprint:  05 (SDK); 43; 44; 46; 54
@@ -25,7 +25,8 @@ import {
 } from "../chain/price-rules";
 import { readPriceUpdate } from "../chain/price-update";
 import { validateClockAtLeast, validateStakeShare } from "./kinds-questions";
-import { validateClmmFees, validateDammFees, validateDbcWithin } from "./kinds-pools";
+import { validateAmmLocked, validateClmmFees, validateDammFees, validateDbcWithin } from "./kinds-pools";
+import { validateHubBurned, validatePepperGraduated, validateKaminoVaultFees } from "./kinds-house";
 import { viewCake } from "../cake";
 import { cakeFresh } from "./cake-opening";
 import { validatePoolOpening, type PoolOpening } from "./pool-price";
@@ -107,18 +108,31 @@ export function validateKind(ctx: KindContext): number {
     case ReaderKind.DammV2FeesAtLeast:
       validateDammFees(ctx);
       return 0;
+    case ReaderKind.AmmLockedLpAtLeast:
+      validateAmmLocked(ctx);
+      return 0;
     case ReaderKind.ClmmFeesAtLeast:
       validateClmmFees(ctx);
       return 0;
     case ReaderKind.DbcGraduatedWithin:
       validateDbcWithin(ctx);
       return 0;
+    // Sprint 54: the house-demonstration readers (readers/{pepper_graduated,kamino_vault_fees,hub_burned}.rs). Kind 16 stays closed.
+    case ReaderKind.PepperGraduated:
+      validatePepperGraduated(ctx);
+      return 0;
+    case ReaderKind.KaminoVaultFeesAtLeast:
+      validateKaminoVaultFees(ctx);
+      return 0;
+    case ReaderKind.HubBurnedAtLeast:
+      validateHubBurned(ctx);
+      return 0;
     // Sprint 47: kind 19 reads its Cake, fresh from the same transaction (./cake-opening.ts).
     case ReaderKind.CakeAnswer:
       cakeFresh(viewCake(ctx.metric), ctx.clock.slot, ctx.deadlineAt, ctx.target);
       return 0;
     default:
-      // Kind 12 (no real byte proves its offset) and kinds 15 to 18 (no reader yet): `readers/expansion.rs` refuses them.
+      // Kind 12 (no real byte proves its offset) and kind 16 (a balance anyone can lower): `readers/expansion.rs` refuses them.
       return refuse(ctx.kind >= 9 && ctx.kind <= 18 ? "ReaderKindNotOpen" : "UnknownReaderKind");
   }
 }

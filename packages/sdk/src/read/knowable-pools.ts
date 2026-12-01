@@ -1,5 +1,5 @@
 /**
- * Purpose: the join lock (`outcome_knowable`) of the pool and curve counters, Sprint 53's kinds 11, 13 and 14: a counter at or
+ * Purpose: the join lock (`outcome_knowable`) of the pool and curve counters, Sprint 53's kinds 11, 13 and 14 (and Sprint 54's 15, 17 and 18): a counter at or
  *          past the target (kinds 11 and 13, which only grow: nothing later undoes it), a curve completed or its launch window
  *          over (kind 14: a later completion is a NO). Mirrors programs/brot-markets/src/readers/{counter_at_least,
  *          damm_v2_fees,clmm_fees,dbc_within}.rs; ./knowable.ts calls it.
@@ -12,7 +12,8 @@
 import type { Campaign } from "./accounts";
 import { curveGraduated, readCurvePool } from "./chain/dbc";
 import { launchOf, windowEnd } from "./chain/dbc-window";
-import { clmmSolFees, dammSolProtocolFees } from "./chain/pool-counters";
+import { hubBurnedTotal, kaminoPerformanceFees, pepperCompleted, readPepperCurve } from "./chain/house-readers";
+import { ammLockedLp, clmmSolFees, dammSolProtocolFees } from "./chain/pool-counters";
 import type { FetchedAccount } from "./quote";
 import type { ChainTime } from "./rpc";
 
@@ -34,3 +35,19 @@ export function dbcWithinLocked(
   const end = windowEnd(launchOf(metric.data), campaign.target);
   return curveGraduated(pool) || chain.unixTimestamp > end;
 }
+
+/** Kind 15: the pepper curve is full or graduated (`completed`: once full, nothing the crowd does moves the answer). */
+export const pepperLocked = (metric: FetchedAccount): boolean =>
+  pepperCompleted(readPepperCurve(metric.owner, metric.data));
+
+/** Kind 17: the vault's performance fees have reached the target (not the opening's "charges a fee" check). */
+export const kaminoVaultFeesLocked = (campaign: Pick<Campaign, "target">, metric: FetchedAccount): boolean =>
+  kaminoPerformanceFees(metric.owner, metric.data) >= campaign.target;
+
+/** Kind 18: the hub's burned total has reached the target. */
+export const hubBurnedLocked = (campaign: Pick<Campaign, "target">, metric: FetchedAccount): boolean =>
+  hubBurnedTotal(metric.owner, metric.data) >= campaign.target;
+
+/** Kind 12: the older AMM pool's locked LP has reached the target. */
+export const ammLockedLocked = (campaign: Pick<Campaign, "target">, metric: FetchedAccount): boolean =>
+  ammLockedLp(metric.owner, metric.data) >= campaign.target;
