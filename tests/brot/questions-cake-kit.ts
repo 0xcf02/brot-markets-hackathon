@@ -37,6 +37,7 @@ export const Source = {
   Clock: 4,
   DbcGraduation: 5,
   DammV2Fees: 6,
+  ClmmFees: 8,
 } as const;
 export const CakeState = { Open: 0, Resolved: 1, Void: 2 } as const;
 
@@ -81,7 +82,15 @@ export async function cakeWorld(o: { public?: boolean; formats?: number; sources
 }
 
 /** One subject as a test names it: a price by its feed (or a raw list `index`), a pool by its account. */
-export type Subject = { source: number; group?: number; feed?: keyof typeof FEEDS; index?: number; pool?: Address };
+export type Subject = {
+  source: number;
+  group?: number;
+  feed?: keyof typeof FEEDS;
+  index?: number;
+  pool?: Address;
+  /** A counter's field (Sprint 54): DAMM v2 0 to 3, CLMM 0 or 1. */
+  field?: number;
+};
 /** A two-answer question as a test names it (section 8.2's compact content). */
 export type CakeAsk = {
   format: number;
@@ -94,12 +103,16 @@ export type CakeAsk = {
   line?: bigint;
   operators?: Address[];
   answerCount?: number;
+  /** The mint a counter duel counts in (`content.mint`, Sprint 54). */
+  mint?: Address;
+  /** A source byte written into the first UNUSED subject slot: a refusal's (`cake_counter_unused`). */
+  unusedSource?: number;
 };
 
 const ZERO = address("11111111111111111111111111111111");
 const argSubject = (s: Subject) => ({
   source: s.source,
-  field: 0,
+  field: s.field ?? 0,
   group: s.group ?? 0,
   direction: 0,
   feed_index: s.index ?? (s.feed ? FEEDS[s.feed].index : 0),
@@ -107,7 +120,9 @@ const argSubject = (s: Subject) => ({
 
 /** `cake_create`'s arguments (`CakeCreateArgs`, 239 bytes). */
 export function cakeCreateArgs(a: CakeAsk): Uint8Array {
-  const subjects = Array.from({ length: 10 }, (_, i) => (a.subjects[i] ? argSubject(a.subjects[i]!) : {}));
+  const subjects = Array.from({ length: 10 }, (_, i) =>
+    a.subjects[i] ? argSubject(a.subjects[i]!) : i === a.subjects.length && a.unusedSource ? { source: a.unusedSource } : {},
+  );
   return encode(CAKE_CREATE_ARGS, {
     format: a.format,
     subject_count: a.subjects.length,
@@ -119,6 +134,7 @@ export function cakeCreateArgs(a: CakeAsk): Uint8Array {
       currency: a.usdc ? 1 : 0,
       order_desc: a.orderDesc ?? 0,
       line: a.line ?? 0n,
+      mint: a.mint ?? ZERO,
     },
     subjects,
     operators: a.operators ?? [ZERO, ZERO],
@@ -137,6 +153,7 @@ export async function cakeCreateIx(payer: TransactionSigner, campaign: Address, 
 const storedSubject = (s: Subject) =>
   encode(CAKE_SUBJECT, {
     source: s.source,
+    field: s.field ?? 0,
     group: s.group ?? 0,
     account: s.pool ?? ZERO,
     feed_id: s.feed ? feedBytes(FEEDS[s.feed].id) : new Uint8Array(32),
@@ -160,6 +177,7 @@ export function contentHashOf(a: CakeAsk, now: bigint): Uint8Array {
     currency: a.usdc ? 1 : 0,
     order_desc: a.orderDesc ?? 0,
     line: a.line ?? 0n,
+    mint: a.mint ?? ZERO,
   });
   const head = new Uint8Array(16);
   const view = new DataView(head.buffer);

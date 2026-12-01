@@ -56,12 +56,16 @@ export type PotAsk = {
   /** DBC curves (question 68, F4 on stamps), in ascending address order: one subject each, and a last answer "none". */
   curves?: Address[];
   /** Sprint 51: each subject's `field` and `direction` (a race's absolute or percent target and its way; F9's slot or epoch). */
-  marks?: { field?: number; direction?: number }[];
+  marks?: { field?: number; direction?: number; group?: number }[];
+  /** Sprint 54: DAMM v2 or CLMM pools whose fee counters are the subjects (questions 67, 81 and 100), in ascending address order. */
+  counters?: { pool: Address; source?: number; field?: number }[];
 };
 
 const subjectsOf = (a: PotAsk) =>
   a.subjects ??
-  (a.curves
+  (a.counters
+    ? a.counters.map((c) => ({ source: c.source ?? Source.DammV2Fees, field: c.field ?? 0 }))
+    : a.curves
     ? a.curves.map(() => ({ source: Source.DbcGraduation }))
     : a.clock
       ? [{ source: Source.Clock }]
@@ -90,6 +94,7 @@ export const PotFormat = { MultipleChoice: 2, Ranges: 3, Race: 4, When: 5, HowMa
 /** The pot formats measured from a baseline: their opening enters the hash (section 4.1); a race on percent targets too. */
 const FROM_BASELINE: number[] = [PotFormat.MultipleChoice, PotFormat.HowMany, PotFormat.Ranking];
 const fromBaseline = (a: PotAsk, format: number) =>
+  !!a.counters ||
   FROM_BASELINE.includes(format) || (format === PotFormat.Race && !a.curves && a.marks?.[0]?.field === 1);
 
 /** The compact content's `values` as the canonical content holds them: targets for a race, a guess's three, bounds. */
@@ -107,7 +112,8 @@ function valuesOf(format: number, v: bigint[] = []) {
  */
 export function potHashOf(a: PotAsk, at: bigint): Uint8Array {
   const curves = a.curves;
-  const feeds = curves ? (curves as never[]) : a.clock ? (["CLOCK"] as never[]) : (a.feeds ?? CHOICE);
+  const counters = a.counters;
+  const feeds = counters ? (counters as never[]) : curves ? (curves as never[]) : a.clock ? (["CLOCK"] as never[]) : (a.feeds ?? CHOICE);
   const format = a.format ?? Format.MultipleChoice;
   const opensAt = at - (((at % 60n) + 60n) % 60n);
   const content = encode(CAKE_CONTENT, {
@@ -130,7 +136,14 @@ export function potHashOf(a: PotAsk, at: bigint): Uint8Array {
   for (let i = 0; i < 10; i++) {
     const feed = feeds[i];
     const stored =
-      curves && feed
+      counters && feed
+        ? encode(CAKE_SUBJECT, {
+            source: counters[i]!.source ?? Source.DammV2Fees,
+            field: counters[i]!.field ?? 0,
+            account: counters[i]!.pool,
+            feed_id: new Uint8Array(32),
+          })
+        : curves && feed
         ? encode(CAKE_SUBJECT, {
             source: Source.DbcGraduation,
             account: feed as never,
