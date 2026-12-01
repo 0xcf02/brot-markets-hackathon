@@ -16,7 +16,7 @@ import { defaultFormats } from "./formats-kit";
 import { grant } from "./free-openings";
 import * as I from "./instructions";
 import * as P from "./program";
-import { FIXTURES, setFixture, setRawAccount } from "./readers";
+import { FIXTURES, fixtureBytes, setFixture, setRawAccount } from "./readers";
 import { expectOk, now, send, type World } from "./setup";
 import { usdcWorld, V1_ON, type UsdcWorld } from "./usdc-support";
 
@@ -25,16 +25,24 @@ export const KINDS = [
   P.ReaderKind.AmmLockedLpAtLeast,
   P.ReaderKind.ClmmFeesAtLeast,
   P.ReaderKind.DbcGraduatedWithin,
+  // Sprint 54: the house-demonstration readers (kind 16's is built and not listed: its field falls on redemption).
+  P.ReaderKind.PepperGraduated,
+  P.ReaderKind.KaminoVaultFeesAtLeast,
+  P.ReaderKind.HubBurnedAtLeast,
 ] as const;
-/** The kinds the program lists in `has_reader`: kind 12 has a reader but is not listed (no captured pool), so it opens nowhere. */
+/** The kinds the program lists in `has_reader` (kind 12 returned in Sprint 54, its offset proven on three captured pools). */
 export const OPEN_KINDS = [
   P.ReaderKind.DammV2FeesAtLeast,
+  P.ReaderKind.AmmLockedLpAtLeast,
   P.ReaderKind.ClmmFeesAtLeast,
   P.ReaderKind.DbcGraduatedWithin,
+  P.ReaderKind.PepperGraduated,
+  P.ReaderKind.KaminoVaultFeesAtLeast,
+  P.ReaderKind.HubBurnedAtLeast,
 ] as const;
 const KIND_BITS = KINDS.reduce((bits, kind) => bits | (1 << kind), 0);
-/** `SubjectSource` of kinds 11 to 14: 6 DAMM v2 fees, 7 older AMM lock, 8 CLMM fees, 5 DBC graduation. */
-const SOURCE_BITS = (1 << 6) | (1 << 7) | (1 << 8) | (1 << 5);
+/** `SubjectSource` of kinds 11 to 18: 6 DAMM v2 fees, 7 older AMM lock, 8 CLMM fees, 5 DBC graduation, 9 pepper, 11 Kamino vault, 12 hub. */
+const SOURCE_BITS = (1 << 6) | (1 << 7) | (1 << 8) | (1 << 5) | (1 << 9) | (1 << 11) | (1 << 12);
 export const PUBLIC = { public_kinds: KIND_BITS, public_sources: SOURCE_BITS };
 export const RAYDIUM_CLMM_DEVNET = address("devi51mZmdwUJGU9hjN27vEz64Gps7uUefqxg27EAtH");
 export const AMM_V1 = address("Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB");
@@ -54,14 +62,26 @@ export const AT = {
   activationType: 234,
 };
 /** What the real pools hold at the offsets above. */
-export const REAL = { dammProtocolA: 461_079_529_385n, clmmFees0: 27_787_021_622_565n };
+export const REAL = {
+  dammProtocolA: 461_079_529_385n,
+  clmmFees0: 27_787_021_622_565n,
+  /** `total_locked_lp` of the captured mainnet older-AMM pool (`house-amm-pool-mainnet`). */
+  ammLocked: 203_087_396_202_328_546n,
+  /** Sprint 54: the captured devnet curve `a`'s threshold, the hub's mainnet `total_hub_burned`, and the counter a charging vault holds after its EDIT. */
+  pepperSeed: 24_000_000_000n,
+  hubBurned: 260_455_857_009_602n,
+  vaultFees: 5_000_000_000n,
+};
 
 export const DAMM_POOL = address(FIXTURES["damm-sol-usdc"]!.address);
 export const CLMM_POOL = address(FIXTURES["pool-clmm-sol-usdc"]!.address);
 export const DBC_POOL = address(FIXTURES["dbc-pool-stage0"]!.address);
 export const DBC_CONFIG = address(FIXTURES["dbc-config-85sol"]!.address);
 /** A synthetic older-AMM pool: no account of Meteora's older AMM is in the fixtures. */
-export const AMM_POOL = address("Bgb8nrJmpYmK3HVyKT3ymEtQF5tTLfVTdKVc8dVjwhk3");
+export const AMM_POOL = address(FIXTURES["house-amm-pool-mainnet"]!.address);
+export const CURVE = address(FIXTURES["house-pepper-curve-devnet-a"]!.address);
+export const VAULT = address(FIXTURES["house-kamino-vault-mainnet-a"]!.address);
+export const HUB = address(FIXTURES["house-hub-burnstate-mainnet"]!.address);
 
 const u64 = (v: bigint) => {
   const out = new Uint8Array(8);
@@ -106,6 +126,12 @@ export function setPools(
     clmm?: bigint;
     amm?: bigint;
     dbc?: { launch: bigint; graduatedAt?: bigint; raised?: bigint };
+    /** Kind 15's curve (REAL, phase 0): `phase` and the stamp EDITED to move it (1 full, 2 graduated). */
+    curve?: { phase: number; stamp?: bigint };
+    /** Kind 17's vault: REAL, with `performance_fee_bps` EDITED to 1,000 (both captures hold 0) and the counter to this many token units. */
+    vault?: bigint;
+    /** Kind 18's `total_hub_burned`, REAL unless edited. */
+    hub?: bigint;
   },
 ) {
   const damm = edit.damm;
@@ -121,10 +147,10 @@ export function setPools(
     owner: RAYDIUM_CLMM_DEVNET,
     mutate: (data) => clmm !== undefined && data.set(u64(clmm), AT.clmmFees0),
   });
-  const synthetic = new Uint8Array(952);
-  synthetic.set([0xf1, 0x9a, 0x6d, 0x04, 0x11, 0xb1, 0x6d, 0xbc]);
-  synthetic.set(u64(edit.amm ?? 1_000_000n), AT.ammLocked);
-  setRawAccount(w.client, AMM_POOL, synthetic, AMM_V1);
+  // The captured mainnet older-AMM pool, its counter EDITED when a scenario moves it (the owner is the program's own: Eo7WjKq6...).
+  const amm = fixtureBytes("house-amm-pool-mainnet");
+  if (edit.amm !== undefined) amm.set(u64(edit.amm), AT.ammLocked);
+  setRawAccount(w.client, AMM_POOL, amm, AMM_V1);
   const dbc = edit.dbc ?? { launch: w.launch };
   setFixture(w.client, "dbc-pool-stage0", {
     mutate: (data, view) => {
@@ -137,6 +163,27 @@ export function setPools(
     },
   });
   setFixture(w.client, "dbc-config-85sol", { mutate: (data) => (data[AT.activationType] = 1) });
+  const curve = edit.curve;
+  setFixture(w.client, "house-pepper-curve-devnet-a", {
+    mutate: (data, view) => {
+      if (curve === undefined) return;
+      data[72] = curve.phase;
+      if (curve.stamp !== undefined) view.setBigInt64(186, curve.stamp, true);
+    },
+  });
+  const vault = edit.vault ?? REAL.vaultFees;
+  setFixture(w.client, "house-kamino-vault-mainnet-a", {
+    mutate: (data, view) => {
+      view.setBigUint64(256, 1_000n, true);
+      const sf = vault << 60n;
+      view.setBigUint64(58_512, sf & 0xffff_ffff_ffff_ffffn, true);
+      view.setBigUint64(58_520, sf >> 64n, true);
+    },
+  });
+  const hub = edit.hub;
+  setFixture(w.client, "house-hub-burnstate-mainnet", {
+    mutate: (data, view) => hub !== undefined && view.setBigUint64(40, hub, true),
+  });
 }
 
 /** The metric account of each kind. */
@@ -145,4 +192,7 @@ export const METRIC: Record<number, Address> = {
   [P.ReaderKind.AmmLockedLpAtLeast]: AMM_POOL,
   [P.ReaderKind.ClmmFeesAtLeast]: CLMM_POOL,
   [P.ReaderKind.DbcGraduatedWithin]: DBC_POOL,
+  [P.ReaderKind.PepperGraduated]: CURVE,
+  [P.ReaderKind.KaminoVaultFeesAtLeast]: VAULT,
+  [P.ReaderKind.HubBurnedAtLeast]: HUB,
 };
