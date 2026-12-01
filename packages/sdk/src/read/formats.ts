@@ -35,11 +35,17 @@ export function storedFormats(config: Pick<GlobalConfig, "reserved">): FormatsSe
 export const EXPANSION_READERS: Readonly<Partial<Record<ReaderKind, SubjectSource>>> = {
   [ReaderKind.ClockAtLeast]: SubjectSource.Clock,
   [ReaderKind.StakeShareAtLeast]: SubjectSource.VoteStake,
-  // Sprint 53: the pool and curve counters, each on its own source. Kind 12 (AmmLockedLpAtLeast, SubjectSource.AmmLockedLp) is
-  // not here: the program does not list it in `has_reader` until a captured pool proves its offset (fix round, red team M3).
+  // Sprint 53: the pool and curve counters, each on its own source. Kind 12 (AmmLockedLpAtLeast) left them in the fix round
+  // (red team M3: its offset was on no real byte) and returned in Sprint 54, its offset proven on three captured pools.
   [ReaderKind.DammV2FeesAtLeast]: SubjectSource.DammV2Fees,
+  [ReaderKind.AmmLockedLpAtLeast]: SubjectSource.AmmLockedLp,
   [ReaderKind.ClmmFeesAtLeast]: SubjectSource.ClmmFees,
   [ReaderKind.DbcGraduatedWithin]: SubjectSource.DbcGraduation,
+  // Sprint 54: the house-demonstration readers. Kind 16 (KaminoReserveFeesAtLeast, SubjectSource.KaminoReserveFees) is not here:
+  // its field falls when anyone redeems the reserve's fees, so the program keeps it out of `has_reader` (section 3.2).
+  [ReaderKind.PepperGraduated]: SubjectSource.PepperGraduation,
+  [ReaderKind.KaminoVaultFeesAtLeast]: SubjectSource.KaminoVaultFees,
+  [ReaderKind.HubBurnedAtLeast]: SubjectSource.HubBurns,
 };
 
 /** `has_reader`. */

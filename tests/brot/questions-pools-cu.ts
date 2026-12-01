@@ -4,8 +4,8 @@
  *          `resolve_campaign` to measure; and the OPENING of each kind by the house WITH the operators' 64-byte trailer (kind 14's
  *          with its `PoolConfig` as the eleventh account, index 10), which the specification gives no line for [PROP: a floor of 15,155 to 20,806 CU plus
  *          1,500 CU for each failed bump try of the caller's own PDAs]. ./questions-pools-cu.test.ts holds the least of 24 runs
- *          under the opening's line (the greatest is printed, not asserted) and scripts/measure-cu.ts prints one run of each. Kind 12 is not listed in the program: no rows.
- * Version: 0.2.1 (Sprint 53's fix round: the openings, kind 14's deadline, no kind 12; the opening's line on the floor)
+ *          under the opening's line (the greatest is printed, not asserted) and scripts/measure-cu.ts prints one run of each.
+ * Version: 0.3.0 (Sprint 54: kind 12 listed again; 0.2.1, Sprint 53's fix round: the openings, kind 14's deadline, no kind 12; the opening's line on the floor)
  * Sprint:  53 (kinds 11 to 14)
  */
 import type { Instruction } from "@solana/kit";
@@ -27,8 +27,11 @@ export const POOLS_RESOLVE_BUDGET = 60_000;
  * try of PDAs seeded by the caller's own id (the campaign, its vault, the question marker, in USDC the token vault); the greatest
  * of a sample is not a worst (a searched id costs more), so only the least is asserted. 24,000 is the highest floor, one failed
  * try (22,306) and 5% over: the least of 24 runs is the floor itself unless every run failed a try (about 1 in 5 for four PDAs).
+ * Sprint 54: kind 17's SOL opening has a least of 24,421 in every run (its greatest 30,421, four whole tries over): the question
+ * marker's PDA is seeded by the question alone, so a bump search it needs repeats in all 24 runs [INF: not measured per PDA]. The
+ * line moves to 26,000 [PROP], 24,421 and 6% over; it is still the least of the runs, not a bound on a searched id.
  */
-export const POOLS_OPEN_FLOOR_BUDGET = 24_000;
+export const POOLS_OPEN_FLOOR_BUDGET = 26_000;
 const K = P.ReaderKind;
 const WINDOW = 3n * P.DAY;
 const GAP = 300n * P.SOL;
@@ -39,6 +42,26 @@ const CASES: Record<string, Case> = {
     kind: K.DammV2FeesAtLeast,
     target: REAL.dammProtocolA + 17n * P.SOL,
     reach: (w) => setPools(w, { damm: REAL.dammProtocolA + 17n * P.SOL }),
+  },
+  "kind 12": {
+    kind: K.AmmLockedLpAtLeast,
+    target: REAL.ammLocked + 10n ** 16n,
+    reach: (w) => setPools(w, { amm: REAL.ammLocked + 10n ** 16n }),
+  },
+  "kind 15": {
+    kind: K.PepperGraduated,
+    target: REAL.pepperSeed,
+    reach: (w) => setPools(w, { curve: { phase: 2, stamp: now(w.client) + 100n } }),
+  },
+  "kind 17": {
+    kind: K.KaminoVaultFeesAtLeast,
+    target: REAL.vaultFees + GAP,
+    reach: (w) => setPools(w, { vault: REAL.vaultFees + GAP }),
+  },
+  "kind 18": {
+    kind: K.HubBurnedAtLeast,
+    target: REAL.hubBurned + 10n ** 13n,
+    reach: (w) => setPools(w, { hub: REAL.hubBurned + 10n ** 13n }),
   },
   "kind 13": {
     kind: K.ClmmFeesAtLeast,

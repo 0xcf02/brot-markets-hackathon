@@ -65,13 +65,16 @@ describe("kinds 11 and 13: the readers' rows on the binary", () => {
     }
   });
 
-  test("kind 13 accepts Raydium's devnet program only (the pool RE-OWNED to it): the real mainnet owner, PancakeSwap and Stabble are ReaderWrongOwner", async () => {
+  test("kind 13 accepts Raydium's devnet program, PancakeSwap's and Stabble's (the pool RE-OWNED to each); Raydium's mainnet owner is ReaderWrongOwner", async () => {
     const w = await poolsWorld();
     expectOk((await clmm(w)).sent);
-    for (const owner of [RAYDIUM_MAINNET, PANCAKE, STABBLE]) {
+    // One question per owner (the same pool, deadline and target would be a DuplicateQuestion), each target past the distance.
+    for (const [i, owner] of [PANCAKE, STABBLE].entries()) {
       setFixture(w.client, "pool-clmm-sol-usdc", { owner });
-      expectError((await clmm(w)).sent, "ReaderWrongOwner");
+      expectOk((await clmm(w, { target: CLMM_FEES + BigInt(i + 1) })).sent);
     }
+    setFixture(w.client, "pool-clmm-sol-usdc", { owner: RAYDIUM_MAINNET });
+    expectError((await clmm(w)).sent, "ReaderWrongOwner");
   });
 
   test("a pool with its mints EDITED to no wrapped-SOL side is PoolHasNoSolSide, in kind 11 (mints at 168 to 231) and kind 13 (73 to 136)", async () => {
