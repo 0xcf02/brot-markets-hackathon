@@ -95,9 +95,12 @@ describe("the question catalogue as data", () => {
     expect(built).toHaveLength(38);
     const later = [...inventory].filter(([, r]) => r.status === "M" || r.status === "X").map(([n]) => n);
     const notOffered = R.CATALOGUE.filter((row) => !row.devnetBuildOpens).map((row) => row.n);
-    expect(notOffered).toEqual([...later, 54, ...demos].sort((a, b) => a - b));
+    // Sprint 54: 27 and the eight of the house readers' sprint are in the catalogue, hidden (./rows-house.ts).
+    const houseHidden = [27, 34, 40, 41, 49, 61, 65, 70, 78];
+    expect(notOffered).toEqual([...later, 54, ...demos, ...houseHidden].sort((a, b) => a - b));
+    for (const n of houseHidden) expect(R.catalogueRow(n)).toMatchObject({ status: "H", devnetBuildOpens: false });
     expect(R.catalogueRow(54)?.why).toContain("[FD 2026-11-24]");
-    expect(R.catalogueCounts()).toEqual({ D: 35, H: 9, M: 20, X: 24 });
+    expect(R.catalogueCounts()).toEqual({ D: 35, H: 18, M: 20, X: 24 });
     expect(new Set(R.CATALOGUE.map((row) => row.n)).size).toBe(R.CATALOGUE.length);
   });
 
