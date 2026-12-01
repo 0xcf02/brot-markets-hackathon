@@ -146,7 +146,7 @@ describe("kinds 11, 13 and 14 in the builders", () => {
       `DammV2FeesAtLeast of Meteora DAMM v2 pool ${pool}: YES if the protocol fees it booked on its wrapped-SOL side reach 20.000000000 SOL by the deadline`,
     );
     expect(await say(K.ClmmFeesAtLeast, 3n * P.SOL)).toContain(
-      `ClmmFeesAtLeast of CLMM pool ${pool}: YES if the fees it collected on its wrapped-SOL side reach 3.000000000 SOL by the deadline`,
+      `ClmmFeesAtLeast of CLMM pool ${pool}: YES if the fees it charged on its wrapped-SOL side reach 3.000000000 SOL by the deadline`,
     );
     const [config] = await addresses(1);
     expect(await say(K.DbcGraduatedWithin, 3_600n, { curveConfig: config })).toContain(

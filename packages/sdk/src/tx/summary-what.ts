@@ -30,7 +30,7 @@ export function what(t: Target, metric: string, exponent: number | undefined): s
     return `AmmLockedLpAtLeast of Meteora AMM pool ${metric}: YES if the LP it holds locked reaches ${t.target} LP units by the deadline`;
   }
   if (t.kind === ReaderKind.ClmmFeesAtLeast) {
-    return `ClmmFeesAtLeast of CLMM pool ${metric}: YES if the fees it collected on its wrapped-SOL side reach ${formatSol(t.target)} SOL by the deadline`;
+    return `ClmmFeesAtLeast of CLMM pool ${metric}: YES if the fees it charged on its wrapped-SOL side reach ${formatSol(t.target)} SOL by the deadline`;
   }
   if (t.kind === ReaderKind.DbcGraduatedWithin) {
     return `DbcGraduatedWithin of Meteora curve ${metric}: YES if it completes within ${t.target} seconds of its launch (the deadline is the window's end)`;
