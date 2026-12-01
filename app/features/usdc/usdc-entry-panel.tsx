@@ -65,7 +65,7 @@ export function UsdcEntryPanel({
 
   const c = data.campaign;
   const inputs = data.metric
-    ? { campaign: c, config: data.config, entry: data.mine, metric: data.metric, chain: data.chain }
+    ? { campaign: c, config: data.config, entry: data.mine, metric: data.metric, chain: data.chain, baker: wallet ?? undefined }
     : null;
   const amount = parseUsdc(text);
   const estimate = amount !== null && inputs ? safely(() => estimateEntry(inputs, side, amount)) : null;

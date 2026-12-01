@@ -4,12 +4,13 @@
  *          clock, the first refusal the program would return, or the charge and the return estimate the sealed entry
  *          will be checked against. Mirrors programs/brot-markets/src/instructions/entries/sponsor_join_campaign.rs,
  *          join_core.rs, sealed_charge.rs and sealed_fee_account.rs, as checkJoin (./join.ts) mirrors the join.
- * Version: 0.1.2 (Sprint 26: the estimate counts the added prizes' pot parts in R; 0.1.1, the creation rules' version,
+ * Version: 0.1.3 (Sprint 54: the operators' refusal; 0.1.2, Sprint 26: the estimate counts the added prizes' pot parts in R; 0.1.1, the creation rules' version,
  *          red team L2)
- * Sprint:  15 (lane L15); 26
+ * Sprint:  15 (lane L15); 26; 54
  *
  * Order, as the handler runs it after its slot checks: the metric account is the campaign's; `Open`; before the entry
- * close; the join lock (the reader's errors, `OutcomeKnowable`, then the price buffer); the pause; the creation
+ * close; the join lock (the reader's errors, `OutcomeKnowable`, then the price buffer); a house demonstration's operators
+ * (`OperatorCannotJoin`, ./demo-join.ts); the pause; the creation
  * rules' version the client signs (`CreationParamsChanged`); the charge (the floor, the SOL/USD account,
  * `max_lamports`); the SealedFee (an existing one is the sponsor's, on this campaign); the
  * campaign's minimum, on the entry part; the entry total the client signs; the estimate, on the entry part.
@@ -33,6 +34,7 @@ import type { FetchedAccount } from "../quote";
 import type { ChainTime } from "../rpc";
 import { decodeSealedFee } from "../sealed-fee";
 import { chargeSealedEntry, type SealedCharge } from "../sealed-quote";
+import { demoOperators } from "./demo-join";
 
 export type SealedEntryCheckInput = {
   /** The campaign's address and its account, decoded. */
@@ -96,6 +98,8 @@ function check(input: SealedEntryCheckInput): Extract<SealedEntryCheck, { ok: tr
   if (campaign.kind === ReaderKind.PriceTouch) {
     if (joinBufferRefuses(campaign, joinPriceReading(campaign, input.metric, chain))) refuse("JoinBufferRefused");
   }
+  // Sprint 54 (red team L1): the operators' refusal runs on every join path, the sealed entry's included; the sponsor is the baker.
+  demoOperators({ campaign, config: input.config, metric: input.metric, baker: input.sponsor });
   if (input.config.operatingLevel !== OperatingLevel.Normal) refuse("JoinWhilePaused");
   const version = input.config.paramsVersion;
   if ((input.expectedParamsVersion ?? version) !== version) refuse("CreationParamsChanged");
