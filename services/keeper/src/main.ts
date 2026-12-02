@@ -26,17 +26,16 @@
  *      KEEPER_DRY_RUN=1 simulates and never sends. KEEPER_SETTLE=on also finalizes, settles and pays.
  */
 import { createDefaultRpcTransport } from "@solana/kit";
-import { configAddress, createRpcCalls, decodeGlobalConfig, fetchRaw, readChainTime, rpcFor } from "@brot/sdk/read";
+import { configAddress, createRpcCalls, decodeGlobalConfig, fetchRaw, rpcFor } from "@brot/sdk/read";
 
 import { createAlerter } from "./alert";
 import { cakeSetup } from "./cake-setup";
 import { createPotScan } from "./pot-chain";
 import { Backoff, DailyClock } from "./backoff";
 import { createChainWatch } from "./chain-watch";
-import { createClockDuties, DUTY_HORIZON_MS } from "./clock-duty";
+import { clockDutiesOn } from "./clock-wire";
 import { keeperBuild, watchEvents } from "./event-watch";
 import { createPaceCache, measurePace } from "./slot-pace";
-import { tryResolve } from "./resolve";
 import { unknownDetail, unknownKey, type UnknownEvent } from "./unknown-events";
 import { scheduledFrom } from "./house-expected";
 import { loadConfig } from "./config";
@@ -65,7 +64,7 @@ import { SDK_V5_BUILDERS, stepsOff } from "./v5-builders";
 import { newVoucherBook } from "./voucher-book";
 import { createCallBudget, dailyCallsFromEnv, IDLE_CALLS_PACE_OFF, IDLE_CALLS_PACE_ON } from "./call-budget";
 import { dayConfigFromEnv } from "./day-config";
-import { onLane, startDay } from "./day-wire";
+import { startDay } from "./day-wire";
 import { describeWithStack, installRedactingHandler } from "../scripts/redact-errors";
 
 installRedactingHandler("the keeper", describeWithStack); // first: Bun prints a failed fetch with its keyed URL, and a bare run has no launcher to cut it
@@ -180,14 +179,9 @@ const slotPace = createPaceCache(
   (problem, detail) => degraded(problem, "pace", detail),
 );
 cycle.build = build;
-cycle.clock = createClockDuties({
-  resolve: (open) => tryResolve(onLane({ ...landing, dryRun: config.dryRun || !allowed() }, "W"), open, "W"),
-  readClock: () => readChainTime(wired?.lanes.W ?? rpc), // the Clock duties ride lane W: their reads, simulation and send
-  pace: (maxAgeMs) => slotPace.get(maxAgeMs),
-  horizonMs: DUTY_HORIZON_MS,
-  active,
-  log,
-  alert: (reason, campaign, detail) => degraded(reason, campaign, { campaign, ...detail }),
+cycle.clock = clockDutiesOn({
+  ...{ landing, rpc, dryRun: () => config.dryRun || !allowed(), pace: (maxAgeMs) => slotPace.get(maxAgeMs) },
+  ...{ active, log, alert: (reason, campaign, detail) => degraded(reason, campaign, { campaign, ...detail }) },
 });
 
 const stop = () => (log("stop"), wired?.stop() /* the day file's clean-stop mark */, process.exit(0));
