@@ -27,14 +27,19 @@ const plain = (_: string, value: unknown) => (typeof value === "bigint" ? value.
 /** Sprint 54: the lane a Cake send rides, by its kind (cakeResolve and poolUpdate are W until stage 2 writes the table of N). */
 const LANE_OF: Partial<Record<TaskKind, Lane>> = { cakeResolve: "W", poolUpdate: "W", cakeRecord: "D", pythPost: "D", priceReclaim: "D", cakeRelease: "Q" };
 
-/** Lands `steps` in order (each one transaction); `wouldSend` in a dry run, after the first step's simulation. */
+/**
+ * Lands `steps` in order (each one transaction); `wouldSend` in a dry run, after the first step's simulation. `lane` WINS over the kind's: a caller with a
+ * lane of its own (the F9 crossing's record, W: its window is timed to a slot and never waits) says it; without one the kind decides (Sprint 54 fix round).
+ */
 export async function landSteps(
   landing: LandingContext,
   kind: TaskKind,
   key: string,
   steps: readonly Instruction[][],
+  lane?: Lane,
 ): Promise<StepsResult | { ok: "wouldSend"; refusal: null }> {
-  const ctx = LANE_OF[kind] ? onLane(landing, LANE_OF[kind]!) : landing;
+  const to = lane ?? LANE_OF[kind];
+  const ctx = to ? onLane(landing, to) : landing;
   const signatures: string[] = [];
   for (const [at, ixs] of steps.entries()) {
     const sim = await simulate(ctx.rpc, await buildMessage(ctx.rpc, ctx.payer, [...ixs]));

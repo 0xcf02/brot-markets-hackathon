@@ -70,14 +70,14 @@ export function createCrossings(deps: CrossingDeps): Crossings {
     const reached = at.kind === "slot" ? chain.slot >= at.n : chain.epoch >= at.n;
     if (!reached && chain.unixTimestamp >= at.deadline) {
       const ixs = await potResolutionIxs(at.cakeAt, open.address);
-      const done = await landSteps(landing, "cakeResolve", `crossing-none:${at.cakeAt}`, [ixs]);
+      const done = await landSteps(landing, "cakeResolve", `crossing-none:${at.cakeAt}`, [ixs], "W");
       if (done.ok === true) return result("resolved");
       if (done.ok === "wouldSend") return result("wouldResolve");
       if (done.refusal === "NotResolvableYet") return result("notYet");
       return done.refusal === null ? result("failed", done.detail) : result("refused", done.refusal);
     }
     const ix = await cakeCrossingIx(at.cakeAt, open.address, at.subject);
-    const landed = await landSteps(landing, "cakeRecord", `crossing:${at.cakeAt}`, [[ix]]);
+    const landed = await landSteps(landing, "cakeRecord", `crossing:${at.cakeAt}`, [[ix]], "W") // the crossing rides W whatever its kind says (Sprint 54 fix round);
     if (landed.ok === true) return result("resolved");
     if (landed.ok === "wouldSend") return result("wouldResolve");
     if (landed.refusal === "ClockNotCrossed") return result("notYet");

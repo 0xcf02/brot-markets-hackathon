@@ -33,6 +33,8 @@ import { rereadProofs } from "./stage1-proofs";
 
 export function cakeSetup(o: {
   rpc: SolanaRpc;
+  /** Sprint 54 (fix round): lane W's client: the crossing's Clock reads and the stage-1 re-read's proof reads ride W (default `rpc`: tests, no day). */
+  wRpc?: SolanaRpc;
   payer: TransactionSigner;
   alerter: Pick<Alerter, "alert">;
   log: CakeDutyDeps["log"];
@@ -55,6 +57,7 @@ export function cakeSetup(o: {
 }) {
   const setup: HermesSetup = o.off ? { off: true } : (o.setup ?? loadHermesSettings());
   if ("refused" in setup) o.alerter.alert("cake_feed_unfetchable", "config", { why: setup.refused });
+  const wRpc = o.wRpc ?? o.rpc;
   const rents = new Map<number, bigint>();
   const price: Omit<PriceDeps, "landing"> | null =
     "settings" in setup
@@ -94,7 +97,7 @@ export function cakeSetup(o: {
   duty.crossings = o.off
     ? null
     : createCrossings({
-        ...{ readClock: () => readChainTime(o.rpc), pace: (maxAgeMs) => pace.get(maxAgeMs) },
+        ...{ readClock: () => readChainTime(wRpc), pace: (maxAgeMs) => pace.get(maxAgeMs) },
         ...{ alerter: o.alerter, log: o.log, ...(o.active ? { active: o.active } : {}) },
         alert: (reason, campaign, detail) =>
           void o.alerter.alert("clock_duty_degraded", `${reason}:${campaign}`, { reason, campaign, ...detail }),
@@ -103,10 +106,10 @@ export function cakeSetup(o: {
     ? { memory: duty.memory, alerter: o.alerter, log: o.log, ...(o.usdc ? { usdc: o.usdc } : {}) }
     : null;
   const cakeProofs = async (cakeAt: Address, mayPost: boolean) => {
-    const raw = await fetchRaw(o.rpc, cakeAt);
+    const raw = await fetchRaw(wRpc, cakeAt);
     if (!raw) return null;
     const deps = price ? { ...price, landing: o.landingFor() } : null;
-    return rereadProofs(deps, o.rpc, o.payer.address, cakeAt, decodeCake(raw), mayPost);
+    return rereadProofs(deps, wRpc, o.payer.address, cakeAt, decodeCake(raw), mayPost);
   };
   const prices = o.off ? "off (KEEPER_CAKE)" : "settings" in setup ? "on" : "refused" in setup ? setup.refused : "off";
   return {
