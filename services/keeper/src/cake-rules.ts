@@ -6,14 +6,14 @@
  *          proof, a changed exponent: `state/cake/access.rs`), and whether `cake_resolve` would decide now
  *          (`instructions/cakes/outcome.rs`'s `judge`, without its money: the backstop, a mark, a lapsed record, or
  *          every record made). The keeper's duties (cake-duty.ts) act only on what these say.
- *          Since Sprint 51, a race's records (a baseline for a percent target, no measure) and its book, and F9's Clock
- *          crossing (race-rules.ts, crossing-rules.ts) shape what is missing and when the Cake is decidable; since Sprint 52 a
- *          no-touch race on prices also needs its liveness records (race-live.ts).
- * Version: 0.5.0 (Sprint 52: liveness; 0.4.0, Sprint 51: a race, F9; 0.3.0, a curve's stamp; 0.2.0, a level price has no baseline; 0.1.1)
+ *          Since Sprint 51, a race's records (a baseline for a percent target, no measure) and its book, and F9's Clock crossing
+ *          (race-rules.ts, crossing-rules.ts) shape what is missing and when the Cake is decidable; a no-touch race also needs its liveness (Sprint 52).
+ * Version: 0.6.0 (Sprint 55: a counter's measure window, cake-counters.ts; 0.5.0, Sprint 52: liveness; 0.4.0, Sprint 51: a race, F9; 0.3.0, a curve's stamp; 0.2.0, a level price has no baseline; 0.1.1)
  * Sprint:  47 (lane qs: the Cake and kind 19); 50; 51
  */
 import { CakeState, Format, QUESTION_CONSTANTS, SubjectSource, type Cake } from "@brot/sdk/read";
 
+import { isCounterSource, measureWindow } from "./cake-counters";
 import { liveKnown } from "./race-live";
 /** A record's kind, as `cake_record`'s `what`: the baseline (0), the measure (1) or a race's liveness at its deadline (5, race-live.ts). */
 export type What = 0 | 1 | 5;
@@ -103,11 +103,11 @@ export function missingRecords(cake: Cake, now: bigint, epoch: bigint, pot = fal
           lastAt,
           feedId: subject.feedId as Uint8Array,
         });
+      } else if (isCounterSource(subject.source)) {
+        const w = what === BASELINE ? { window: "later" as Window } : measureWindow(cake, now); // cake-counters.ts
+        out.push({ subject: i, what, source: subject.source, ...w });
       } else if (!isPoolSource(subject.source) && !isClockSource(subject.source)) {
-        // Sprint 50: a pot's Cake may read a counter (lane qp's records `what` 3 and 4, not built): the keeper records
-        // prices, stake pools, the Clock and a curve's stamp only, so such a record is never due. The keeper tries `cake_resolve` past the
-        // 30-day limit, but `judge_pot` answers `InstructionNotBuilt` for a source it does not decide before it reads
-        // that limit (lane qp's, question 68's), so such a Cake is not resolved by anyone yet: its retry is every 6 hours.
+        // Any other source (a counter the program keeps closed, a vote's stake) is never due: `judge_pot` answers `InstructionNotBuilt` for it.
         out.push({ subject: i, what, source: subject.source, window: "later" });
       } else {
         // A pool's value, or the Clock (F5, spec 6.5): the baseline in epoch E, the measure in E + 1, each inside its epoch.
