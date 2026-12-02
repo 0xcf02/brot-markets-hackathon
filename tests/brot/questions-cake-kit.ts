@@ -91,6 +91,8 @@ export type Subject = {
   pool?: Address;
   /** A counter's field (Sprint 54): DAMM v2 0 to 3, CLMM 0 or 1. */
   field?: number;
+  /** The subject's `direction` byte (zero for a counter: a refusal's case). */
+  direction?: number;
 };
 /** A two-answer question as a test names it (section 8.2's compact content). */
 export type CakeAsk = {
@@ -104,6 +106,9 @@ export type CakeAsk = {
   line?: bigint;
   operators?: Address[];
   answerCount?: number;
+  /** A refusal's cases on a counter duel's content: a gap and a rule hash it must not carry. */
+  minGap?: bigint;
+  ruleHash?: Uint8Array;
   /** The mint a counter duel counts in (`content.mint`, Sprint 54). */
   mint?: Address;
   /** A source byte written into the first UNUSED subject slot: a refusal's (`cake_counter_unused`). */
@@ -115,7 +120,7 @@ const argSubject = (s: Subject) => ({
   source: s.source,
   field: s.field ?? 0,
   group: s.group ?? 0,
-  direction: 0,
+  direction: s.direction ?? 0,
   feed_index: s.index ?? (s.feed ? FEEDS[s.feed].index : 0),
 });
 
@@ -139,7 +144,9 @@ export function cakeCreateArgs(a: CakeAsk): Uint8Array {
       currency: a.usdc ? 1 : 0,
       order_desc: a.orderDesc ?? 0,
       line: a.line ?? 0n,
+      min_gap: a.minGap ?? 0n,
       mint: a.mint ?? ZERO,
+      rule_hash: a.ruleHash ?? new Uint8Array(32),
     },
     subjects,
     operators: a.operators ?? [ZERO, ZERO],
