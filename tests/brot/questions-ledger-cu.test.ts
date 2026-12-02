@@ -42,7 +42,7 @@ describe("R3 budget", () => {
         later(w, a.deadlineAt + 10n - now(w.client));
         const mask = (1 << a.subjects.length) - 1;
         note(`cake_record clock ${q}`, cu(expectOk(await send(w, [cakeRecordIx(o.cake, o.campaign, 1, mask, [])]))));
-        const total: [bigint, bigint] = q === 107 ? [100n, 1n] : [q === 108 ? 5n : 10n ** 9n, 0n];
+        const total: [bigint, bigint] = q === 107 ? [100n, 1n] : [q === 108 ? 5n : 100n, 0n];
         const posted = expectOk(await send(w, [await ledgerPostIx(poster, o.cake, o.campaign, postOf(w, o.cake, total))]));
         note(`ledger_post ${q}`, cu(posted));
         note(`cake_resolve ${q}`, cu(expectOk(await send(w, [cakeResolveIx(o.cake, o.campaign)]))));

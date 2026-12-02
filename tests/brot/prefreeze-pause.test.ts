@@ -31,7 +31,7 @@ import { ataOf, createMint, setTokenAccount } from "./usdc-kit";
 import { storedQuestion } from "./question";
 import { sealedEntry } from "./sealed-support";
 import { addPrize, settlePrizeIx } from "./prizes";
-import { BUILT_47, BUILT_49, BUILT_50, BUILT_52, SCAFFOLD, STUBS, stubIx } from "./stubs-v5";
+import { BUILT_47, BUILT_49, BUILT_50, BUILT_52, BUILT_55, SCAFFOLD, STUBS, stubIx } from "./stubs-v5";
 import { defaultFormats } from "./formats-kit";
 import { setFormatsIx } from "./instructions";
 import { reclaimIx, seed, spend } from "./vouchers";
@@ -85,6 +85,8 @@ const OWN_REASON: Record<string, string> = {
   PotTally: "JoinAccountsMismatch",
   // Sprint 52: the recount loads the pot first (the scaffold's does not exist), never paused.
   PotGuessRecount: "WrongOwner",
+  // Sprint 55: the post is never paused; on the scaffold's Cake, which does not exist, its load refuses (after the poster's check).
+  LedgerPost: "WrongOwner",
   PotFinalize: "WrongOwner",
   PotSettleEntry: "AlreadySettled",
   PotCollectFee: "WrongOwner",
@@ -227,6 +229,10 @@ describe("paused campaign refuses new money, never payouts", () => {
     for (const s of SCAFFOLD.filter((x) => BUILT_50.includes(x.name))) await run(s.name, await stubIx(s, referee));
     // Sprint 52: the guess pot's recount, never paused: the scaffold's pot does not exist, so its load refuses.
     for (const s of SCAFFOLD.filter((x) => BUILT_52.includes(x.name))) await run(s.name, await stubIx(s, referee));
+    // Sprint 55: R3's two, on the scaffold's accounts: the post is never paused and refuses the missing LedgerRules at its load (it runs first, 62 before
+    // 79), the admin's setter is a config change and creates it.
+    for (const s of SCAFFOLD.filter((x) => BUILT_55.includes(x.name)))
+      await run(s.name, await stubIx(s, s.name === "AdminSetLedger" ? admin : referee));
     await fornadaUnderPause(w, admin, fornada, keep);
     await poolUnderPause(w, run, pooled, referee);
 

@@ -51,7 +51,8 @@ import { stub, stubIx } from "../brot/stubs-v5";
 // the pot's eleven (55 to 59, 63 to 67, 77) since 49 (./pot-pairs.ts); its tally, snapshot, settlements and close (68, 70
 // to 76) since 50 (./pot-pairs-50.ts).
 // Sprint 52: `pot_guess_recount` (69) has its SDK builder now (lane qw's f1175813), so it leaves the list with NOT_BUILT's.
-const NO_BUILDER_YET: readonly string[] = NOT_BUILT;
+// Sprint 55: the program built `ledger_post` (62) and `admin_set_ledger` (79); their SDK builders are lane qw's, so they stay here until it adds them.
+const NO_BUILDER_YET: readonly string[] = [...NOT_BUILT, "LedgerPost", "AdminSetLedger"];
 /** A campaign's `question` when it stores no marker. */
 const NO_QUESTION = address("11111111111111111111111111111111");
 const params = Object.fromEntries(
