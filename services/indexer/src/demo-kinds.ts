@@ -4,13 +4,14 @@
  *          `readers/demo_operators.rs`: the house opener, the team, the admin and the campaign's own creator cannot join it), so the
  *          indexer, the ledger and the API read it from the campaign's own `origin`, with no event of a Cake: kind 19's flag stays the
  *          Cake's (cakes.ts). One list of the kinds, in one place, taken from the SDK's enum so a kind added to the range is not forgotten.
- * Version: 0.1.0
+ * Version: 0.2.0 (the range from the SDK's constants; 0.1.0)
  * Sprint:  54 (lane qs)
  */
-import { ReaderKind } from "@brot/sdk/read";
+import { QUESTION_CONSTANTS, ReaderKind } from "@brot/sdk/read";
 
-/** Kinds 9 (`ClockAtLeast`) to 18 (`HubBurnedAtLeast`): the range the program calls "kinds 9 to 18". */
-export const isDemoKindNumber = (kind: number): boolean => kind >= ReaderKind.ClockAtLeast && kind <= ReaderKind.HubBurnedAtLeast;
+/** Kinds 9 (`ClockAtLeast`) to 18 (`HubBurnedAtLeast`): the range the program calls "kinds 9 to 18", read from the SDK's constants (`HOUSE_DEMO_FIRST_KIND`, `HOUSE_DEMO_LAST_KIND`, a mirror of the program's `demo_operators.rs`). */
+export const isDemoKindNumber = (kind: number): boolean =>
+  kind >= QUESTION_CONSTANTS.HOUSE_DEMO_FIRST_KIND && kind <= QUESTION_CONSTANTS.HOUSE_DEMO_LAST_KIND;
 
 /** The stored names of kinds 9 to 18, for a query. */
 export const DEMO_KIND_NAMES: readonly string[] = Object.entries(ReaderKind as unknown as Record<string, unknown>).flatMap(([name, n]) =>

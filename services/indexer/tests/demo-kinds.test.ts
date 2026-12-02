@@ -9,13 +9,13 @@
  * Sprint:  54 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
-import { Origin, ReaderKind, SettleMode, type DecodedEvent, type RpcTransaction } from "@brot/sdk/read";
+import { Origin, QUESTION_CONSTANTS, ReaderKind, SettleMode, type DecodedEvent, type RpcTransaction } from "@brot/sdk/read";
 
 import { cakeItemFields } from "../src/api/cake-names";
 import { houseDemoOf, isHouseDemoOpening } from "../src/cakes";
 import { withoutHouseDemos } from "../src/cake-events";
 import { openStore } from "../src/db/store";
-import { DEMO_KIND_NAMES, demoByOrigin, isDemoKind } from "../src/demo-kinds";
+import { DEMO_KIND_NAMES, demoByOrigin, isDemoKind, isDemoKindNumber } from "../src/demo-kinds";
 import { createIngest } from "../src/ingest";
 import { refreshMetricViews } from "../src/metric-views";
 import { computeKpis } from "../src/kpis";
@@ -47,6 +47,12 @@ describe("kinds 9 to 18 by name and origin", () => {
       ["ClockAtLeast", "StakeShareAtLeast", "DammV2FeesAtLeast", "AmmLockedLpAtLeast", "ClmmFeesAtLeast", "DbcGraduatedWithin", "PepperGraduated", "KaminoReserveFeesAtLeast", "KaminoVaultFeesAtLeast", "HubBurnedAtLeast"].sort(),
     );
     expect(DEMO_KIND_NAMES.length).toBe(10);
+    // the range is the SDK's constants (the program's `demo_operators.rs`), and they are the enum's kinds 9 and 18
+    expect([QUESTION_CONSTANTS.HOUSE_DEMO_FIRST_KIND, QUESTION_CONSTANTS.HOUSE_DEMO_LAST_KIND]).toEqual([ReaderKind.ClockAtLeast, ReaderKind.HubBurnedAtLeast]);
+    expect(isDemoKindNumber(8)).toBe(false);
+    expect(isDemoKindNumber(9)).toBe(true);
+    expect(isDemoKindNumber(18)).toBe(true);
+    expect(isDemoKindNumber(19)).toBe(false);
     for (const name of ["PriceAtClose", "CakeAnswer", "PoolPriceAverage", "Nope", ""]) expect(isDemoKind(name)).toBe(false);
     expect([demoByOrigin("House"), demoByOrigin("Paid"), demoByOrigin("Credit"), demoByOrigin(null), demoByOrigin(undefined)]).toEqual([true, false, false, null, null]);
   });
