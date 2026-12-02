@@ -30,12 +30,12 @@ describe("the summary of the scaffold's stubs", () => {
     }
   });
 
-  test("NOT_BUILT names exactly the stubs: 62 and 79 (Sprint 52 built 69, Sprint 50 68 and 70 to 76, Sprint 49 55 to 59, 63 to 67 and 77)", () => {
-    const left = [62, 79];
+  test("NOT_BUILT names exactly the stubs: none (Sprint 55 built 62 and 79, Sprint 52 69, Sprint 50 68 and 70 to 76, Sprint 49 55 to 59, 63 to 67 and 77)", () => {
+    const left: number[] = [];
     const built = (n: number) => !left.includes(n);
     const stubs = BROT_MARKETS_IDL.instructions.filter((ix) => !built(ix.discriminant.value)).map((ix) => ix.name);
     expect([...NOT_BUILT]).toEqual(stubs);
     expect(STUBS.map((s) => s.name)).toEqual(stubs);
-    expect(stubs).toHaveLength(2);
+    expect(stubs).toHaveLength(0);
   });
 });
