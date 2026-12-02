@@ -23,7 +23,7 @@ const CLOSED = [7, 9, 10, 12];
 const COUNTER_BITS = (1 << Source.DammV2Fees) | (1 << Source.ClmmFees) | (1 << Source.KaminoVaultFees);
 const FORMATS = (1 << PotFormat.MultipleChoice) | (1 << PotFormat.Ranking);
 const REFUSED = [6303, 6308]; // CakeContentInvalid, SubjectsNotComparable
-const refused = (sent: { ok: boolean; code?: number }) => {
+const refused = (sent: { ok: boolean; code?: number | null }) => {
   expect(sent.ok).toBe(false);
   expect(REFUSED).toContain(sent.code as number);
 };
