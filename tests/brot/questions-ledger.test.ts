@@ -239,7 +239,20 @@ describe("R3 refusals", () => {
     );
     expectError(await open(112, { format: Format.Duel }), "CakeContentInvalid");
     expectError(
-      await open(112, { subjects: [{ source: 13, field: 1, pool: progs[0] }], ruleHash: HASHES[1] }),
+      await open(112, {
+        subjects: [{ source: 13, field: 1, pool: progs[0] }],
+        ruleHash: HASHES[1],
+        line: 0n,
+        minGap: 5n,
+      }),
+      "CakeContentInvalid",
+    );
+    // A duel on the lead's rule (F2's), content valid for that rule: only the pair refuses it.
+    expectError(
+      await open(107, {
+        subjects: base.subjects.map((s) => ({ ...s, field: 2 })),
+        ruleHash: HASHES[2],
+      }),
       "CakeContentInvalid",
     );
     // Both baskets in one group; a direction; a source byte past the count; the unused answer count.
