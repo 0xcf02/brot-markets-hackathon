@@ -69,7 +69,8 @@ async function reread(landing: LandingContext, at: PotAt): Promise<PotAt | null>
 /** A chunk of the round's steps landed: a SOL pot through the plain landing, a USDC pot through its token tail. */
 async function land(run: PotRun, at: PotAt, steps: readonly PotStep[]) {
   const { deps } = run;
-  const landing = onLane(run.landing, steps.some((s) => s.kind === "finalize") ? "D" : "Q"); // Sprint 54: the finalization is a duty with a date
+  // Sprint 54: the finalization is a duty with a date: the simulations ride Q and the SEND rides D only if the transaction still holds a `pot_finalize` after its simulation (landing.ts `laneOf`)
+  const landing: LandingContext = { ...onLane(run.landing, "Q"), laneOf: (live) => (live.some((i) => i.kind === "finalize") ? "D" : "Q") };
   if (at.pot.currency === Currency.Usdc) {
     const alert = (pot: string, detail: Record<string, string | number>) =>
       deps.alerter?.alert("payout_held", pot, detail);
