@@ -7,8 +7,9 @@
  *          also with Turbo on the entry counted last, then a guess below the measured value, a pot final by a lapse, an entry joined
  *          past the knee, all three together, and the three together on a longer question; ./questions-guess-cu-rows.ts) and held
  *          to the DEAREST OF THOSE ROWS. That is not a proven ceiling: the greatest page the second delta red team built is
- *          4,534 CU, and the line leaves 9 CU above it. A grid whose largest point is not an i64 is refused at the opening, so the
- *          wide-distance page cannot exist. `pot_finalize` of a guess against today's + 20%, `cake_resolve` of a guess and
+ *          4,534 CU, and the line leaves 9 CU above it. A grid whose largest point is not an i64 is refused at the opening, so a
+ *          GUESS is always a 64-bit one; a price's measured value is too, so the wide-distance page cannot exist on a price (a counter's growth can
+ *          pass an i64: question 81, measured in ./questions-counters-wide.test.ts as a figure). `pot_finalize` of a guess against today's + 20%, `cake_resolve` of a guess and
  *          `pot_guess_recount` against the ten-subject line (120,000; the recount has none of its own). Printed so the report can
  *          quote them. Needs the SBF build. The worlds are ./questions-guess-cu.ts's.
  * Version: 0.1.2 (Sprint 53, the train: the line at 150% on the rows the eight did not build; 0.1.1)
@@ -41,7 +42,7 @@ async function least(make: Make) {
 // (4,058 CU) on a table that missed the pages a guess below the measured value, a pot final by a lapse and an entry joined
 // past the knee make; raised to 150% [FD 2026-11-29, Ronaldo: "Vai de 1 (subir a linha do teste para 150% / 4.543 CU e incluir
 // os tres casos que faltavam). Nao mexe no programa"]: the second delta red team's greatest page is 4,534 CU. The opening
-// refuses a grid past 64 bits (`pot_guess_narrow`), so no wide-distance page can be asked for.
+// refuses a grid past 64 bits (`pot_guess_narrow`), so no wide-distance page can be asked for on a price (a counter's, ./questions-counters-wide.test.ts).
 const COUNTING_PAGE_OWN_PERCENT = 150;
 
 const AGAINST = [

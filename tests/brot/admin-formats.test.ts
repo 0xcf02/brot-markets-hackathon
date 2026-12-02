@@ -68,7 +68,7 @@ describe("the formats section", () => {
 
   test("kinds 9 to 19 are known to both masks, and none opens before its reader", async () => {
     const w = await openingWorld();
-    const bits = (1 << 15) | (1 << 18) | (1 << 19);
+    const bits = (1 << 16) | (1 << 19);
     const kinds = { ...DEFAULT_SWITCHES, kinds_enabled: DEFAULT_SWITCHES.kinds_enabled | bits };
     expectOk(await send(w, [await I.setSwitchesIx(w.admin, kinds)]));
     const house = { ...DEFAULT_LIMITS, house_kinds: DEFAULT_LIMITS.house_kinds | bits };
@@ -77,8 +77,8 @@ describe("the formats section", () => {
     expect([read.switches.kinds_enabled & bits, read.limits.house_kinds & bits]).toEqual([bits, bits]);
     const metric = setFixture(w.client, "checkin-mirror-record-devnet").address;
     // Sprint 46 built kinds 9 and 10 (./questions-clock.test.ts), Sprint 47 kind 19 (./questions-cake-*.test.ts);
-    // Sprint 53 built kinds 11 to 14 (./questions-pools*.test.ts); 15 to 18 still wait for their readers, and kind 19 here meets the formats gate, the section unset (fail closed).
-    for (const kind of [P.ReaderKind.PepperGraduated, P.ReaderKind.HubBurnedAtLeast, P.ReaderKind.CakeAnswer]) {
+    // Sprint 53 built kinds 11 to 14 (./questions-pools*.test.ts), Sprint 54 kinds 15, 17 and 18; kind 16 has a reader the program keeps out of `has_reader` (its field falls), and kind 19 here meets the formats gate, the section unset (fail closed).
+    for (const kind of [P.ReaderKind.KaminoReserveFeesAtLeast, P.ReaderKind.CakeAnswer]) {
       const deadlineAt = now(w.client) + 7n * P.DAY;
       const args = { id: newId(), feedId: new Uint8Array(32), deadlineAt, maxLamports: 0n, ...otherKind(kind, 55n) };
       const sent = await send(w, [await I25.houseOpenIx(w.team, args as I.OpenArgs, { metric })]);

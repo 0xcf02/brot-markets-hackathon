@@ -1,5 +1,5 @@
 /**
- * Purpose: the settlement of a HOUSE campaign for the LiteSVM tests of kinds 11 to 14 (Sprint 53): every baker tallied, the
+ * Purpose: the settlement of a HOUSE campaign for the LiteSVM tests of kinds 11 to 15, 17 and 18 (Sprints 53 and 54): every baker tallied, the
  *          snapshot after the review, each entry settled, the fee collected (a house campaign's creator share is Brot's,
  *          `collect_fee` takes it: `settle_creator_share` is refused, `CreatorShareNotDue`), the close. What each baker received.
  * Version: 0.1.0

@@ -138,7 +138,8 @@ function writeScalar(view: DataView, data: Uint8Array, at: number, type: Scalar,
     case "u8":
       return view.setUint8(at, Number(v));
     case "bool":
-      return view.setUint8(at, v ? 1 : 0);
+      // A number is written as it is: a refusal's case names a byte the program must refuse (an `order_desc` of 2).
+      return view.setUint8(at, typeof v === "number" ? v : v ? 1 : 0);
     case "u16":
       return view.setUint16(at, Number(v), true);
     case "u32":

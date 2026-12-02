@@ -1627,5 +1627,221 @@
     "slot": 524091817,
     "note": "Sprint 45's regression proof: clock (scripts/capture-fixtures-campaigns.ts)",
     "cluster": "devnet"
+  },
+  "house-kamino-reserve-mainnet": {
+    "address": "d4A2prbA2whesmvHaL88BH6Ewn5N4bTSU2Ze8P6Bc4Q",
+    "owner": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
+    "length": 8624,
+    "sha256": "31639011b0828d5349eda9fcc6062eab502f489514aa3339bdcb2a355cc61fff",
+    "slot": 475826056,
+    "note": "Kamino Lend Reserve (KLend2g3…), the main market (7u3HeHxY…), its SOL reserve (wSOL mint at byte 128), 8,624 bytes, discriminator 2bf2ccca1af73b7f (kind 16, VKL)",
+    "cluster": "mainnet"
+  },
+  "house-kamino-vault-mainnet-a": {
+    "address": "5YxwKgsvyTdT8q2CBgwA4L9BKbnKNrB66K9wUzij5wH",
+    "owner": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+    "length": 62552,
+    "sha256": "8efde88952363d30386cff8df62e28746b40f8cbfd85da7aa69228c0077c6d68",
+    "slot": 475826056,
+    "note": "Kamino Vaults VaultState (KvauGMsp…), 62,552 bytes, discriminator e4c452a562d2eb98; none exists on devnet (kind 17, VKV)",
+    "cluster": "mainnet"
+  },
+  "house-kamino-vault-mainnet-b": {
+    "address": "8AMY55aBV8JboErk4H4hzCsiApnxKxnFtpKi9t8qMTH",
+    "owner": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+    "length": 62552,
+    "sha256": "5e28c712cecfcb15233a9f2c6b96ba2dbbc02d806f340c75889164d967e484d4",
+    "slot": 475826056,
+    "note": "Kamino Vaults VaultState, a second vault for the comparisons (61, 70) (kind 17, VKV)",
+    "cluster": "mainnet"
+  },
+  "house-hub-burnstate-mainnet": {
+    "address": "AmpRKpy32ihbMowZvPqLmCMcXPUj5DGTueLwFdaLWuC3",
+    "owner": "7c5oPs9GvX8vrC5jVFketNx1ZLuPs7HeH8Qc4XJx7b7i",
+    "length": 113,
+    "sha256": "879306aad8875423004c30f7c0dd7564ea5357eebe0a3160b87244970ecfec62",
+    "slot": 475826056,
+    "note": "hub BurnState (7c5oPs9G…), 113 bytes, discriminator 159dd6ecb0854634, the only one on mainnet (kind 18, VHB)",
+    "cluster": "mainnet"
+  },
+  "house-kamino-reserve-devnet": {
+    "address": "HRwMj8uuoGVWCanKzKvpTWN5ZvXjtjKGxcFbn2qTPKMW",
+    "owner": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
+    "length": 8624,
+    "sha256": "7d663b9f0916b4bd98b30801143df7f9cdbeba0983c8cf69ba798c5fa9dfd6f6",
+    "slot": 528003125,
+    "note": "Kamino Lend Reserve on devnet, the one inventory E13 names (kind 16, VKL)",
+    "cluster": "devnet"
+  },
+  "house-pepper-curve-devnet-a": {
+    "address": "mAxWV4hgkYLnvWLGxzGRqPSTD3jKDmCLpr9wxCmyYME",
+    "owner": "CDPwGWGWbAE8FL5f2oVdzfkTutrnsKJcAcgqWktC3dwZ",
+    "length": 196,
+    "sha256": "4d01b3f6ca495bb333c8d0c5f577d306a262ecb49254c7acb91edc94f1969de6",
+    "slot": 528003125,
+    "note": "pepper_curve Curve (CDPwGWGW…), 196 bytes, discriminator bfb4f942b44733b6; none exists on mainnet (kind 15, VPC)",
+    "cluster": "devnet"
+  },
+  "house-pepper-curve-devnet-b": {
+    "address": "3XkgQpjNtHZuWnBNotp8swobNUkDuovvSEFg4ijUmXsV",
+    "owner": "CDPwGWGWbAE8FL5f2oVdzfkTutrnsKJcAcgqWktC3dwZ",
+    "length": 196,
+    "sha256": "b975dce0cba667d8a43f0d4efcbf90624357283f3b39648ed06f4df88a9d1609",
+    "slot": 528003125,
+    "note": "pepper_curve Curve, devnet, a second of the 54 (kind 15, VPC)",
+    "cluster": "devnet"
+  },
+  "house-pepper-curve-devnet-c": {
+    "address": "3w2z2J5yhQxhMPgaUQNxx6v6i6QGKpTMhFf6fdsuFnDh",
+    "owner": "CDPwGWGWbAE8FL5f2oVdzfkTutrnsKJcAcgqWktC3dwZ",
+    "length": 196,
+    "sha256": "5b38f83717ac60e9fe3e502ea6f0bb5f5540e257ded55af44a0773746ea383cb",
+    "slot": 528003125,
+    "note": "pepper_curve Curve, devnet, a third of the 54 (kind 15, VPC)",
+    "cluster": "devnet"
+  },
+  "house-hub-burnstate-devnet": {
+    "address": "AmpRKpy32ihbMowZvPqLmCMcXPUj5DGTueLwFdaLWuC3",
+    "owner": "7c5oPs9GvX8vrC5jVFketNx1ZLuPs7HeH8Qc4XJx7b7i",
+    "length": 113,
+    "sha256": "b77c09b79589cd36ab2a63ed4e6e3516627a54f9b7d236e28ffb0e54a84d4dab",
+    "slot": 528003125,
+    "note": "hub BurnState on devnet, the same address as on mainnet and the only one there (inventory E16) (kind 18, VHB)",
+    "cluster": "devnet"
+  },
+  "house-kamino-reserve-mainnet-later": {
+    "address": "d4A2prbA2whesmvHaL88BH6Ewn5N4bTSU2Ze8P6Bc4Q",
+    "owner": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
+    "length": 8624,
+    "sha256": "9d1bb1f12807d975104e2a5dbfdcbd2a69ffe773059f2247e1d4d387182409d7",
+    "slot": 475845321,
+    "note": "The same SOL reserve read again at a later slot, for question 40: whether accumulated_protocol_fees_sf can fall (kind 16, VKL)",
+    "cluster": "mainnet"
+  },
+  "house-amm-pool-mainnet": {
+    "address": "DRrgWUdUViWHaVudgYwVS8ca8aUkhrXLGrKsyx4HNPZY",
+    "owner": "Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB",
+    "length": 952,
+    "sha256": "8492f1393e2f0c3e34e01cd4cecd0e3055aaabca524fabc2e6f4911b44bf051e",
+    "slot": 475846239,
+    "note": "Meteora older AMM Pool (Eo7WjKq6…), 952 bytes, the largest u64 at 395 on mainnet (kind 12, total_locked_lp)",
+    "cluster": "mainnet"
+  },
+  "house-amm-pool-mainnet-later": {
+    "address": "DRrgWUdUViWHaVudgYwVS8ca8aUkhrXLGrKsyx4HNPZY",
+    "owner": "Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB",
+    "length": 952,
+    "sha256": "8492f1393e2f0c3e34e01cd4cecd0e3055aaabca524fabc2e6f4911b44bf051e",
+    "slot": 475852555,
+    "note": "The same older AMM pool read again at a later slot (kind 12, offset 395 twice)",
+    "cluster": "mainnet"
+  },
+  "house-amm-pool-devnet": {
+    "address": "9hngHs2FTi3FLaprNWBLEZCgRSKwQopSym3u8e3f9V17",
+    "owner": "Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB",
+    "length": 952,
+    "sha256": "c5cccb15d25829d06994ae2ebb8e08d1d80688d62dfebbe168dc77c6d04b5d65",
+    "slot": 528021171,
+    "note": "Meteora older AMM Pool on devnet, the largest u64 at 395 there (kind 12)",
+    "cluster": "devnet"
+  },
+  "house-damm-devnet-983mkbta": {
+    "address": "983MkBTadPPcuucxCKWoS3dvMzA6KJZENG1XZ1h3mZ8K",
+    "owner": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+    "length": 1112,
+    "sha256": "109cb427985b59942313beb474cdd7a60f3c44790d195c60cdab8e94b2d8b434",
+    "slot": 528021187,
+    "note": "DAMM v2 Pool on devnet named by D36, fee mode 0, wSOL as token B (kind 11)",
+    "cluster": "devnet"
+  },
+  "house-damm-devnet-mode2-solb": {
+    "address": "16LT6jUQ8QJQqF1J9JjoGwnDvFnuyXkQYKTwEY2kLZL",
+    "owner": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+    "length": 1112,
+    "sha256": "01f1e9da3c1ddf56c64e8a443897eabee7f78096bad03c2b2685ba2b2c58fa2d",
+    "slot": 528021187,
+    "note": "DAMM v2 Pool on devnet, fee mode 2 (byte 484), wSOL as token B (kind 11)",
+    "cluster": "devnet"
+  },
+  "house-damm-devnet-mode2-sola": {
+    "address": "6TuXQw1xbZMmAYB9AYPNoxv8VYCBgSZZetD3wgdvU35",
+    "owner": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+    "length": 1112,
+    "sha256": "b1675248b383d69a7c4508e7c5ed6dd89f27957e475758db9ec52d5effe066a6",
+    "slot": 528021187,
+    "note": "DAMM v2 Pool on devnet, fee mode 2, wSOL as token A: the opening refuses it (kind 11)",
+    "cluster": "devnet"
+  },
+  "house-damm-devnet-mode1-solb": {
+    "address": "13FbJuYiVvUGXb4iDJJCQuW3t8Gc8yC89Ep4unzTNy7",
+    "owner": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+    "length": 1112,
+    "sha256": "de3bcdc9007a5d2f3872d08de6d3b2020f879ad08f772dc1ab7cfb8e47d78c6e",
+    "slot": 528021187,
+    "note": "DAMM v2 Pool on devnet, fee mode 1, wSOL as token B (kind 11)",
+    "cluster": "devnet"
+  },
+  "house-clmm-stabble-mainnet": {
+    "address": "Qiv197UKaJ3eDkxnAXzah3BoKLceCGNr3R4DtLhVyFN",
+    "owner": "6dMXqGZ3ga2dikrYS9ovDXgHGh5RUsb2RTUj6hrQXhk6",
+    "length": 1544,
+    "sha256": "076de11548f94de0629b779e956426dd1ed8736df8f72c2fa28854910f11ac7c",
+    "slot": 475846290,
+    "note": "PoolState under Stabble on mainnet, a wSOL side (kind 13)",
+    "cluster": "mainnet"
+  },
+  "house-clmm-raydium-devnet": {
+    "address": "1AosCDyRPcYxx3fswbfYSSfgWRCvS465hRvTZZTLMyR",
+    "owner": "devi51mZmdwUJGU9hjN27vEz64Gps7uUefqxg27EAtH",
+    "length": 1544,
+    "sha256": "4bd015785085e82b4aa19254229f9096f8304aa57b3af9164dd3dfa62a2507e0",
+    "slot": 528021205,
+    "note": "PoolState under Raydium CLMM's devnet program (devi51mZ…), 1,544 bytes, a wSOL side (kind 13)",
+    "cluster": "devnet"
+  },
+  "house-clmm-pancakeswap-devnet": {
+    "address": "12ihLfcRAen93T7FwSFGTiGPSMuXfxnvXCaLGcmEWDqH",
+    "owner": "HpNfyc2Saw7RKkQd8nEL4khUcuPhQ7WwY1B2qjx8jxFq",
+    "length": 1544,
+    "sha256": "2f7fe996d51f8d97c79dd35c48a365be756af9a227e96b096359646b90ca41d1",
+    "slot": 528021205,
+    "note": "PoolState under PancakeSwap (HpNfyc2S…) on devnet, a wSOL side (kind 13)",
+    "cluster": "devnet"
+  },
+  "house-clmm-stabble-devnet": {
+    "address": "r75K5hnp5qZEmj2mGzQfnTnD9P6Jnx7Y3rDyaU3grxj",
+    "owner": "6dMXqGZ3ga2dikrYS9ovDXgHGh5RUsb2RTUj6hrQXhk6",
+    "length": 1544,
+    "sha256": "a3dfcc5eda2f49a71932c57de28b8cbef2d4a52527137382bc367fb5bfab450c",
+    "slot": 528021205,
+    "note": "PoolState under Stabble (6dMXqGZ3…) on devnet; none of its 12 devnet pools has a wSOL side (kind 13)",
+    "cluster": "devnet"
+  },
+  "house-dbc-config-devnet-graduated": {
+    "address": "9xGXNbh3iH1iqU5DoHQMSJjFWTQssoZJRtYra5taVeAL",
+    "owner": "dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN",
+    "length": 1048,
+    "sha256": "9d8f791a789d7839629d4f1a197ca2964116c715eb2d96460bb496b78ac6e12c",
+    "slot": 528021221,
+    "note": "DBC PoolConfig of dbc-pool-devnet-graduated, 1,048 bytes, a 1 at byte 234 (activation_type) (kind 14)",
+    "cluster": "devnet"
+  },
+  "house-dbc-pool-devnet-timed": {
+    "address": "zvevvfzBCtmXfLJPgz5sMxbUhKdGYaHxsw6pAoSQziV",
+    "owner": "dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN",
+    "length": 424,
+    "sha256": "715ec672e73a3086e36c316fce6bb3c2c0e16815cd455e473933fee7b946ce59",
+    "slot": 528021221,
+    "note": "DBC VirtualPool on devnet launched by time and still on its curve (finish_curve_timestamp 0) (kind 14)",
+    "cluster": "devnet"
+  },
+  "house-dbc-config-devnet-timed": {
+    "address": "1QfcJGxeiA42LZehhiyiAkjtv81585AdtkVZnQD6gMV",
+    "owner": "dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN",
+    "length": 1048,
+    "sha256": "88a91ee69284ede32aa92feaab17c98d056ad93da47d05de00040a53569ccc38",
+    "slot": 528021221,
+    "note": "DBC PoolConfig of house-dbc-pool-devnet-timed, byte 234 at 1 (kind 14)",
+    "cluster": "devnet"
   }
 }
