@@ -122,7 +122,12 @@ describe("the recheck of kinds 12, 15, 17 and 18", () => {
       expect(await recheck(early.o.campaign, rpc!.url)).toMatchObject({ matches: true, consistent: true });
       rpc!.close();
       // After the deadline a stamp of zero is "nothing shows it was in time": NO (flagged `met_late`), and the recheck agrees.
-      const late = await resolved(K.PepperGraduated, REAL.pepperSeed, (w) => setHouse(w, { curve: { phase: 2, real: 0n, stamp } }), true);
+      const late = await resolved(
+        K.PepperGraduated,
+        REAL.pepperSeed,
+        (w) => setHouse(w, { curve: { phase: 2, real: 0n, stamp } }),
+        true,
+      );
       expect(late.k.outcome).toBe(P.Outcome.No);
       expect(await recheck(late.o.campaign, rpc!.url)).toMatchObject({ matches: true, consistent: true });
       rpc!.close();
@@ -130,7 +135,9 @@ describe("the recheck of kinds 12, 15, 17 and 18", () => {
   });
 
   test("kind 16 is closed: no campaign of it can exist, and a recheck of one is refused, never answered with another kind's note", async () => {
-    const { w, o } = await resolved(K.AmmLockedLpAtLeast, REAL.locked * 2n, (w) => setHouse(w, { locked: REAL.locked * 2n }));
+    const { w, o } = await resolved(K.AmmLockedLpAtLeast, REAL.locked * 2n, (w) =>
+      setHouse(w, { locked: REAL.locked * 2n }),
+    );
     rewrite(w, o.campaign, (d) => (d[offsetOf(CAMPAIGN, "kind")] = K.KaminoReserveFeesAtLeast));
     await expect(recheck(o.campaign, rpc!.url)).rejects.toThrow(/KaminoReserveFeesAtLeast \(kind 16\) is closed/);
   });

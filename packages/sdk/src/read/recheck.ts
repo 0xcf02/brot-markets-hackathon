@@ -86,7 +86,9 @@ export async function recheck(campaign: Address | string, rpcUrl: string, search
   if (c.outcome === Outcome.Unresolved) throw new Error("the campaign is not resolved yet");
   // Sprint 54 [FD 2026-12-01, D54-10]: kind 16 is closed (the program opens none), so there is nothing to re-read: never another kind's note.
   if (c.kind === ReaderKind.KaminoReserveFeesAtLeast) {
-    throw new Error("KaminoReserveFeesAtLeast (kind 16) is closed: the program opens no campaign of it, so there is nothing to re-check");
+    throw new Error(
+      "KaminoReserveFeesAtLeast (kind 16) is closed: the program opens no campaign of it, so there is nothing to re-check",
+    );
   }
   const chain = await readChainTime(rpc);
   const base = result(c, at, chain);

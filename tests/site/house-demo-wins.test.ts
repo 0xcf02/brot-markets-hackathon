@@ -21,7 +21,9 @@ import { hiddenDemo } from "../../app/features/my-wins/model";
 import { isHouseDemo } from "../../app/features/victory/house-demo";
 import { closedWinCampaignOf, winView } from "../../app/features/victory/present";
 
-const KINDS_9_TO_18 = Object.entries(ReaderKind).flatMap(([name, n]) => (typeof n === "number" && n >= 9 && n <= 18 ? [name] : []));
+const KINDS_9_TO_18 = Object.entries(ReaderKind).flatMap(([name, n]) =>
+  typeof n === "number" && n >= 9 && n <= 18 ? [name] : [],
+);
 const item = (kind: string, origin: string, more: Record<string, unknown> = {}) =>
   ({ ...ISLAND_FIRST, kind, origin, state: "paid", outcome: "Yes", ...more }) as typeof ISLAND_FIRST;
 const win = {
@@ -60,7 +62,18 @@ describe("a house demonstration of kinds 9 to 18 on the win surfaces", () => {
 
   test("the campaign page's win has no share link for a house opening of kinds 9 to 18, and keeps it for a wallet's", () => {
     const campaign = (kind: number, origin: number) =>
-      ({ id: 7n, kind, origin, currency: 0, outcome: 1, poolYes: 1n, poolNo: 1n, prizeLamports: 1n, sponsorPrizeLamports: 0n, resolvedAt: 5n }) as never;
+      ({
+        id: 7n,
+        kind,
+        origin,
+        currency: 0,
+        outcome: 1,
+        poolYes: 1n,
+        poolNo: 1n,
+        prizeLamports: 1n,
+        sponsorPrizeLamports: 0n,
+        resolvedAt: 5n,
+      }) as never;
     expect(pageWinCampaign(campaign(ReaderKind.DammV2FeesAtLeast, Origin.House), null).demo).toBe(true);
     expect(pageWinCampaign(campaign(ReaderKind.HubBurnedAtLeast, Origin.House), null).demo).toBe(true);
     expect(pageWinCampaign(campaign(ReaderKind.DammV2FeesAtLeast, Origin.Paid), null).demo).toBe(false);
@@ -68,7 +81,12 @@ describe("a house demonstration of kinds 9 to 18 on the win surfaces", () => {
   });
 
   test("My wins and Biggest win: the closed row of a house opening is hidden, and the item's own flag cannot show it", () => {
-    const shell = { campaign: ISLAND_FIRST.campaign, state: "closedAccount", sentence: null, title: "x" } as unknown as Row;
+    const shell = {
+      campaign: ISLAND_FIRST.campaign,
+      state: "closedAccount",
+      sentence: null,
+      title: "x",
+    } as unknown as Row;
     for (const name of KINDS_9_TO_18) {
       const row = withClosed(shell, item(name, "House", { house_demo: false }));
       expect(row.houseKind).toBe(true);

@@ -90,9 +90,19 @@ describe("kinds 12, 15, 17 and 18 in the builders", () => {
   test("kind 16's line says it is closed, as kind 6's says it is retired (coordinator F8); its opening is untrusted", async () => {
     const opener = await generateKeyPairSigner();
     const [pool] = await addresses(1);
-    const target = { kind: K.KaminoReserveFeesAtLeast, direction: 0, feedId: new Uint8Array(32), target: 100n, epoch: 0n };
-    expect(what(target, pool, undefined)).toBe(`KaminoReserveFeesAtLeast (closed: no build opens it) of Kamino reserve ${pool}, target 100`);
-    const item = itemOf(await T.buildHouseOpenCampaign({ opener, args: ask(K.KaminoReserveFeesAtLeast, 100n), metricAccount: pool }));
+    const target = {
+      kind: K.KaminoReserveFeesAtLeast,
+      direction: 0,
+      feedId: new Uint8Array(32),
+      target: 100n,
+      epoch: 0n,
+    };
+    expect(what(target, pool, undefined)).toBe(
+      `KaminoReserveFeesAtLeast (closed: no build opens it) of Kamino reserve ${pool}, target 100`,
+    );
+    const item = itemOf(
+      await T.buildHouseOpenCampaign({ opener, args: ask(K.KaminoReserveFeesAtLeast, 100n), metricAccount: pool }),
+    );
     expect(item.trusted).toBe(false);
   });
 

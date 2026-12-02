@@ -44,26 +44,51 @@ afterEach(() => {
 describe("the old flags go at the start of a look", () => {
   test("findWins: a wallet with no paid campaign still prunes the flag past its days, and keeps a younger one", async () => {
     browser();
-    const look = await findWins({} as SolanaRpc, "Wallet", async () => null, async () => []);
+    const look = await findWins(
+      {} as SolanaRpc,
+      "Wallet",
+      async () => null,
+      async () => [],
+    );
     expect(look).toEqual({ wins: [], complete: true });
     expect([...store.keys()]).toEqual([fresh]);
   });
 
   test("findPotWins: a wallet with no paid pot does the same", async () => {
     browser();
-    const look = await findPotWins({ paid: [], missed: 0 }, "Wallet", async () => null, () => true);
+    const look = await findPotWins(
+      { paid: [], missed: 0 },
+      "Wallet",
+      async () => null,
+      () => true,
+    );
     expect(look.wins).toEqual([]);
     expect([...store.keys()]).toEqual([fresh]);
   });
 
   test("once per page load: a flag that turns old later waits for the next load", async () => {
     browser();
-    await findWins({} as SolanaRpc, "Wallet", async () => null, async () => []);
+    await findWins(
+      {} as SolanaRpc,
+      "Wallet",
+      async () => null,
+      async () => [],
+    );
     store.set(old, String(Date.now() - (SEEN_DAYS + 1) * DAY));
-    await findWins({} as SolanaRpc, "Wallet", async () => null, async () => []);
+    await findWins(
+      {} as SolanaRpc,
+      "Wallet",
+      async () => null,
+      async () => [],
+    );
     expect(store.has(old)).toBe(true);
     forgetPruned();
-    await findWins({} as SolanaRpc, "Wallet", async () => null, async () => []);
+    await findWins(
+      {} as SolanaRpc,
+      "Wallet",
+      async () => null,
+      async () => [],
+    );
     expect(store.has(old)).toBe(false);
   });
 });

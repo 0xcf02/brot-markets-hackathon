@@ -12,7 +12,14 @@
 import { describe, expect, test } from "bun:test";
 import type { Address, KeyPairSigner } from "@solana/kit";
 
-import { checkJoin, checkSealedEntry, decodeCampaign, decodeEntry, decodeGlobalConfig, errorName } from "@brot/sdk/read";
+import {
+  checkJoin,
+  checkSealedEntry,
+  decodeCampaign,
+  decodeEntry,
+  decodeGlobalConfig,
+  errorName,
+} from "@brot/sdk/read";
 
 import { join } from "../brot/flows";
 import * as P from "../brot/program";
@@ -28,7 +35,12 @@ const raw = (w: PoolsWorld, at: Address) => {
   const a = w.client.svm.getAccount(at);
   return a.exists ? { owner: a.programAddress as string, data: new Uint8Array(a.data) } : null;
 };
-const fetched = (w: PoolsWorld, at: Address) => ({ address: at, owner: P.SYSTEM_PROGRAM_ID as string, data: new Uint8Array(), ...raw(w, at) });
+const fetched = (w: PoolsWorld, at: Address) => ({
+  address: at,
+  owner: P.SYSTEM_PROGRAM_ID as string,
+  data: new Uint8Array(),
+  ...raw(w, at),
+});
 const TARGET = { [K.PepperGraduated]: REAL.pepperSeed, [K.KaminoVaultFeesAtLeast]: 1_100n };
 
 const open = (w: PoolsWorld, kind: keyof typeof TARGET, operators: Address[]) => {

@@ -72,7 +72,11 @@ describe("a metric account that stops reading at a join, kinds 11, 12, 13, 17 an
   test("kinds 11 and 13", async () => {
     const w = await poolsWorld();
     const deadlineAt = now(w.client) + 7n * P.DAY;
-    const damm = await openedPool(w, { kind: K.DammV2FeesAtLeast, target: REAL.dammProtocolA + 17n * P.SOL, deadlineAt });
+    const damm = await openedPool(w, {
+      kind: K.DammV2FeesAtLeast,
+      target: REAL.dammProtocolA + 17n * P.SOL,
+      deadlineAt,
+    });
     const clmm = await openedPool(w, { kind: K.ClmmFeesAtLeast, target: REAL.clmmFees0 + 300n * P.SOL, deadlineAt });
     await stopsReading(w, damm.campaign);
     await stopsReading(w, clmm.campaign);
@@ -88,7 +92,12 @@ describe("a metric account that stops reading at a join, kinds 11, 12, 13, 17 an
       [K.HubBurnedAtLeast, HOUSE.burned * 2n],
     ];
     for (const [kind, target] of targets) {
-      const o = await openedPool(w, { kind, target, deadlineAt: deadlineAt + BigInt(kind), metric: HOUSE_METRIC[kind] });
+      const o = await openedPool(w, {
+        kind,
+        target,
+        deadlineAt: deadlineAt + BigInt(kind),
+        metric: HOUSE_METRIC[kind],
+      });
       await stopsReading(w, o.campaign);
     }
   });

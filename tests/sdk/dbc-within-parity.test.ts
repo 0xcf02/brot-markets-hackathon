@@ -90,7 +90,11 @@ describe("kind 14 in the opening mirror: two refusals at once, the rows no case 
     // The program the pool pointed at is the config's owner too: any other is the reader's wrong owner.
     setRawAccount(w.client, DBC_CONFIG, bytes, address(FIXTURES["damm-sol-usdc"]!.owner));
     await within(w, "ReaderWrongOwner", 3_600n);
-    for (const copy of [bytes.slice(0, bytes.length - 8), Uint8Array.from([...bytes, 0]), new Uint8Array(bytes.length)]) {
+    for (const copy of [
+      bytes.slice(0, bytes.length - 8),
+      Uint8Array.from([...bytes, 0]),
+      new Uint8Array(bytes.length),
+    ]) {
       setConfigBytes(w, copy);
       await within(w, "ReaderBadLayout", 3_600n);
     }
