@@ -14,6 +14,7 @@
  * of `kinds_enabled` is on (every opening path checks it): with bits 9 and 10 off, as on devnet today, no such page,
  * card or catalogue row can show (`rowsOpenOnDevnet`), and the creation box offers neither kind (../open-campaign).
  */
+import { QUESTION_READER } from "./question-kind-facts";
 import {
   CPMM_PROGRAM_ID,
   DAMM_V2_PROGRAM_ID,
@@ -39,7 +40,16 @@ export type KindName =
   | "close"
   | "clock"
   | "stake-share"
-  | "cake";
+  | "cake"
+  | RenderedQuestionKind;
+
+/**
+ * Sprint 55: the question expansion's house demonstrations that have a reader and a page: kinds 11 to 15, 17 and 18 (a pool's fees, locked
+ * LP, a CLMM pool's fees, a curve's graduation inside a window, a pepper_curve token, a Kamino vault's performance fees, the hub's burned
+ * tokens). Kind 16 (a balance anyone can lower) is closed and has no page.
+ */
+export type RenderedQuestionKind =
+  "damm-fees" | "amm-locked-lp" | "clmm-fees" | "curve-within" | "pepper-curve" | "kamino-vault-fees" | "hub-burns";
 
 /** The kinds that read a Pyth feed: the price touch and, since the catalogue's V3, the closing price. */
 export const isFeedKind = (kind: KindName): kind is "price" | "close" => kind === "price" || kind === "close";
@@ -77,17 +87,10 @@ export const READER: Record<KindName, { owner: string; ownerId: string; field: s
   },
   // Sprint 47: kind 19 reads its Cake, this program's account: its records and its result.
   cake: { owner: "Brot Markets (the Cake)", ownerId: PROGRAM_ID, field: "the Cake's records and its result" },
+  ...QUESTION_READER,
 };
 
-export type QuestionKindName =
-  | "damm-fees"
-  | "amm-locked-lp"
-  | "clmm-fees"
-  | "curve-within"
-  | "pepper-curve"
-  | "kamino-reserve-fees"
-  | "kamino-vault-fees"
-  | "hub-burns";
+export type QuestionKindName = RenderedQuestionKind | "kamino-reserve-fees";
 
 type QuestionKind =
   | ReaderKind.DammV2FeesAtLeast
@@ -111,6 +114,11 @@ export const QUESTION_KIND_OF: Record<QuestionKind, QuestionKindName> = {
   [ReaderKind.HubBurnedAtLeast]: "hub-burns",
 };
 
+/** Whether `name` is one of the seven question kinds with a page (kinds 11 to 15, 17 and 18). */
+export const isRenderedQuestionKind = (name: string): name is RenderedQuestionKind =>
+  isQuestionKindName(name) && name !== "kamino-reserve-fees";
+/** Kind 16's name, the one question kind with no page (its field falls when anyone redeems the fees). */
+export const isClosedQuestionKindName = (name: string): boolean => name === "kamino-reserve-fees";
 export const isQuestionKindName = (name: string): name is QuestionKindName =>
   (Object.values(QUESTION_KIND_OF) as string[]).includes(name);
 
@@ -131,10 +139,16 @@ export const KIND_OF: Record<ReaderKind, KindName | QuestionKindName> = {
   [ReaderKind.CakeAnswer]: "cake",
 };
 
-/** The site's name for `kind`; throws for a byte no reader has, or a kind 11 to 18 the site does not render yet. */
+/** The site's name for `kind`; throws for a byte no reader has, or kind 16, which the site never renders (a closed reader). */
 export function kindOf(kind: ReaderKind): KindName {
   const name = KIND_OF[kind] as KindName | QuestionKindName | undefined;
-  if (name === undefined || isQuestionKindName(name))
+  if (name === undefined || isClosedQuestionKindName(name))
     throw new Error(`the site does not render the campaign kind ${kind}`);
-  return name;
+  return name as KindName;
 }
+
+/** Whether the site draws a campaign of reader kind `kind`: every kind but 16 (and a byte no reader has). */
+export const hasPage = (kind: ReaderKind): boolean => {
+  const name = KIND_OF[kind] as KindName | QuestionKindName | undefined;
+  return name !== undefined && !isClosedQuestionKindName(name);
+};

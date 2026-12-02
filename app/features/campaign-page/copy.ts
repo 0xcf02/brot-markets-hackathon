@@ -11,6 +11,7 @@
 import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
 import { checkinAround, checkinCondition, checkinShort } from "./copy-checkins";
 import { QUESTION_KIND_NAMES, questionConditions, questionRules } from "./copy-clock-stake";
+import { COUNTER_BY } from "./copy-question-kinds";
 import type { CakeTerms } from "@/features/cake/copy";
 import type { KindName } from "./proof";
 
@@ -102,6 +103,7 @@ function condition(a: ShortTerms): string {
 
 /** The word before a kind's deadline, for the kinds that have one. */
 const BY: Partial<Record<KindName, string>> = {
+  ...COUNTER_BY,
   price: "before",
   burn: "before",
   lock: "before",

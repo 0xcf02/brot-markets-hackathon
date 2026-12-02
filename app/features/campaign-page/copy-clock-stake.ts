@@ -19,12 +19,18 @@
 import { VoidReason } from "@brot/sdk/read";
 
 import { CAKE_COPY, CAKE_VOID, cakeCondition, cakeRule, type CakeTerms } from "@/features/cake/copy";
+import { counterConditions, counterRules, QUESTION_COUNTER_NAMES } from "./copy-question-kinds";
 import { STATES, VOID_REASON } from "./copy-states";
 
 /** What decides a rule's words: the kind, for the Clock what it counts, and since Sprint 47 kind 19's two answers. */
 type Terms = { name: string; target: string; deadline: string; epoch: string; counts?: "slot" | "epoch" } & CakeTerms;
 
-export const QUESTION_KIND_NAMES = { clock: "Clock", "stake-share": "Stake share", cake: CAKE_COPY.kind } as const;
+export const QUESTION_KIND_NAMES = {
+  clock: "Clock",
+  "stake-share": "Stake share",
+  cake: CAKE_COPY.kind,
+  ...QUESTION_COUNTER_NAMES,
+} as const;
 
 const PACE =
   "Nobody moves the Clock: the network's own pace decides when, and entries lock once the target is reached or once the program's bounds on that pace (200 ms to 1 s a slot) already decide the answer.";
@@ -43,6 +49,8 @@ export const questionRules = (a: Terms) => ({
   "stake-share": `YES if the vote account ${a.name} holds at least ${a.target} of the network's active stake in epoch ${a.epoch}, its own stake against the total as the network records both for that epoch. NO if less. ${SHARE_EPOCH.replace("epoch E", `epoch ${a.epoch}`)}`,
   // Sprint 47 [PROP]: kind 19, by its two answers' names (@/features/cake/copy.ts).
   cake: cakeRule(a),
+  // Sprint 55 [PROP]: the house demonstrations of kinds 11 to 15, 17 and 18.
+  ...counterRules(a),
 });
 
 /** The two rules in one line, without the deadline (./copy.ts adds it for the Clock). */
@@ -53,6 +61,7 @@ export const questionConditions = (a: Terms) => ({
       : `YES if a reading finds the network at slot ${a.target} or past it`,
   "stake-share": `YES if the vote account ${a.name} holds at least ${a.target} of the stake in epoch ${a.epoch}`,
   cake: cakeCondition(a),
+  ...counterConditions(a),
 });
 
 /** The proof's note on a stake share: both stakes are syscalls of the measured epoch. */

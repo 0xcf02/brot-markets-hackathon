@@ -10,15 +10,18 @@
  */
 import type { ReaderKind } from "@brot/sdk/read";
 
+import { isRenderedQuestionKind } from "../campaign-page/kind-names";
 import { kindOf, type KindName } from "../campaign-page/proof";
+import type { RenderedQuestionKind } from "../campaign-page/kind-names";
 
-export type OpenKindName = Exclude<KindName, "checkins" | "clock" | "stake-share" | "cake">;
+/** Sprint 55: the seven house demonstrations (kinds 11 to 15, 17 and 18) have pages and no opening here: only the house opens them. */
+export type OpenKindName = Exclude<KindName, "checkins" | "clock" | "stake-share" | "cake" | RenderedQuestionKind>;
 
 /** The box's name for the kind of an opening it prepared; it prepares no check-in, Clock or stake-share campaign. */
 export function openKindOf(kind: ReaderKind): OpenKindName {
   const name = kindOf(kind);
   if (name === "checkins") throw new Error("the creation box opens no check-in campaign: the kind is retired");
-  if (name === "clock" || name === "stake-share" || name === "cake")
+  if (name === "clock" || name === "stake-share" || name === "cake" || isRenderedQuestionKind(name))
     throw new Error(`the creation box opens no ${name} campaign`);
   return name;
 }
