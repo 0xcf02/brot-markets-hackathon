@@ -27,6 +27,23 @@ export function houseOperators(campaign: Pick<Campaign, "reserved">): [Address, 
   return [decoder.decode(bytes.slice(0, 32)), decoder.decode(bytes.slice(32, 64))];
 }
 
+/**
+ * Who the two operator keys of a house demonstration are, by role (`orch/s54-qp-b-interface.txt`, item 4): the people who can move the
+ * measured number. A page and a signing review say the ROLE, never a key beside a person's name: a third party's wallet tied to a name and to
+ * a suspicion that it can steer the result, with no way to be told (privacy review M1, Sprint 54). The interface names roles for 15, 17 and 18
+ * only; any other kind says "a key that could move this number".
+ */
+export const OPERATOR_ROLES: Readonly<Partial<Record<number, readonly [string, string]>>> = {
+  15: ["the curve's creator", "the curve's buyer"],
+  17: ["the vault's admin", "the vault's depositor"],
+  18: ["the buyback's keeper", "the burn record's authority"],
+};
+export const OPERATOR_ROLE_FALLBACK = "a key that could move this number";
+
+/** The role of operator `index` (0 or 1) of a house demonstration of `kind`. */
+export const operatorRole = (kind: number, index: 0 | 1): string =>
+  OPERATOR_ROLES[kind]?.[index] ?? OPERATOR_ROLE_FALLBACK;
+
 /** The campaign is a house demonstration of kinds 9 to 18 (`demo_kind` and origin `House` of `operators_cannot_join`). */
 export const isHouseDemoKind = (campaign: Pick<Campaign, "kind" | "origin">): boolean =>
   campaign.kind >= C.HOUSE_DEMO_FIRST_KIND &&
