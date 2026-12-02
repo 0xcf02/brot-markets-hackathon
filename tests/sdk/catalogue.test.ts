@@ -2,7 +2,7 @@
  * Purpose: the question catalogue as data (`CATALOGUE`, packages/sdk/src/read/catalogue) held to its sources: every row's
  *          class, format and number against docs/technical/QUESTION-EXPANSION-INVENTORY.md's own table, the 22 that open
  *          today on a kind the devnet build opens, the three of kinds 9 and 10 (Sprint 46) and the three of kind 19
- *          (Sprints 47 and 48), the counts (D 35, H 18, M 20, X 24: nine of the H are the house readers' sprint, hidden), every record whole (template, words and three
+ *          (Sprints 47 and 48), the counts (D 35, H 26, M 20, X 24: seventeen of the H are the house readers' and the counters' sprints, hidden), every record whole (template, words and three
  *          examples in both languages), and the words of QUESTION-FORMATS-SPEC section 14 (the manipulable sentences
  *          and the rest) verbatim. The manipulable rule: the kinds the spec names (3, 4 and 10) and the four the founder
  *          chose for (1, 2, 5 and 7, FD 2026-11-24), all "Anyone with money". Needs no binary.
@@ -43,7 +43,7 @@ describe("the question catalogue as data", () => {
     }
   });
 
-  test("the 22 that open today, the 3 a new reader and the 3 a new format opens, then M and X: D 35, H 18, M 20, X 24 (nine of the H hidden, the house readers' sprint)", () => {
+  test("the 22 that open today, the 3 a new reader and the 3 a new format opens, then M and X: D 35, H 26, M 20, X 24 (seventeen of the H hidden, the house readers' and the counters' sprints)", () => {
     const inventory = inventoryRows();
     const opens = [...inventory].filter(
       ([, r]) => (r.status === "D" || r.status === "H") && r.build.startsWith("none"),
@@ -84,7 +84,7 @@ describe("the question catalogue as data", () => {
     // Sprint 52: 79, the typed guess on SOL's close, opens from the site; 81, a house guess, waits for the client's counter subjects (the program reads them since Sprint 54).
     expect(R.catalogueRow(79)).toMatchObject({ status: "D", devnetBuildOpens: true, format: "F7", kind: null });
     expect(R.catalogueRow(81)).toMatchObject({ status: "H", devnetBuildOpens: false, format: "F7" });
-    expect(R.catalogueRow(81)?.why).toContain("counter subjects");
+    expect(R.catalogueRow(81)?.why).toContain("on a counter");
     const demos = [68, 81, 87, 91, 95];
     const built = R.CATALOGUE.filter((row) => row.devnetBuildOpens);
     const offered = [
@@ -96,11 +96,12 @@ describe("the question catalogue as data", () => {
     const later = [...inventory].filter(([, r]) => r.status === "M" || r.status === "X").map(([n]) => n);
     const notOffered = R.CATALOGUE.filter((row) => !row.devnetBuildOpens).map((row) => row.n);
     // Sprint 54: 27 and the eight of the house readers' sprint are in the catalogue, hidden (./rows-house.ts).
-    const houseHidden = [27, 34, 40, 41, 49, 61, 65, 70, 78];
+    // Sprint 55: 26, 28, 31, 35 (kinds 11 to 14) and the counters' 56, 62, 67 and 100 (./rows-house-pools.ts), hidden too.
+    const houseHidden = [26, 27, 28, 31, 34, 35, 40, 41, 49, 56, 61, 62, 65, 67, 70, 78, 100];
     expect(notOffered).toEqual([...later, 54, ...demos, ...houseHidden].sort((a, b) => a - b));
     for (const n of houseHidden) expect(R.catalogueRow(n)).toMatchObject({ status: "H", devnetBuildOpens: false });
     expect(R.catalogueRow(54)?.why).toContain("[FD 2026-11-24]");
-    expect(R.catalogueCounts()).toEqual({ D: 35, H: 18, M: 20, X: 24 });
+    expect(R.catalogueCounts()).toEqual({ D: 35, H: 26, M: 20, X: 24 });
     expect(new Set(R.CATALOGUE.map((row) => row.n)).size).toBe(R.CATALOGUE.length);
   });
 
@@ -195,6 +196,25 @@ describe("the question catalogue as data", () => {
     }
     expect(R.manipulableSentence(K.StakeAtLeast)?.en).toBe("Anyone with money can move this number");
     expect(R.manipulableSentence(K.StakeShareAtLeast)?.pt).toBe("Qualquer pessoa com dinheiro pode mover este número");
+    // Sprint 55, the train's D3 [PROP]: kinds 11 to 15 "anyone with money", 17 and 18 the operator's; none confirmed, so none shows a sentence.
+    const proposed = {
+      [K.DammV2FeesAtLeast]: "anyone-with-money",
+      [K.AmmLockedLpAtLeast]: "anyone-with-money",
+      [K.ClmmFeesAtLeast]: "anyone-with-money",
+      [K.DbcGraduatedWithin]: "anyone-with-money",
+      [K.PepperGraduated]: "anyone-with-money",
+      [K.KaminoVaultFeesAtLeast]: "operator",
+      [K.HubBurnedAtLeast]: "operator",
+    };
+    for (const [key, mover] of Object.entries(proposed)) {
+      const kind = Number(key) as R.ReaderKind;
+      expect([kind, R.MANIPULABLE_KINDS[kind]?.mover, R.MANIPULABLE_KINDS[kind]?.confirmed]).toEqual([
+        kind,
+        mover,
+        false,
+      ] as never);
+    }
+    expect([K.KaminoReserveFeesAtLeast, R.kindIsManipulable(K.KaminoReserveFeesAtLeast)]).toEqual([16, false]);
     // The Clock does not move (section 3.2); a Pyth price is not cheap; kind 6 is retired.
     for (const kind of [K.PriceTouch, K.PriceAtClose, K.CheckinMirror, K.ClockAtLeast])
       expect([kind, R.kindIsManipulable(kind), R.manipulableSentence(kind)]).toEqual([kind, false, null]);
@@ -221,6 +241,11 @@ describe("the question catalogue as data", () => {
       // Privacy L-1 and L-2: a decision by its date and where its reason is written, never a person or a claim.
       expect([row.n, /Ronaldo|at will|co-signature|can force|tip root/.test(row.why ?? "")]).toEqual([row.n, false]);
     }
+    // "devnet" is a forbidden word in public text (the Sprint 54 train's D2, done in Sprint 55): a template and an example never carry it;
+    // a row's `why` is a record for the team, not a page's text.
+    for (const row of R.CATALOGUE)
+      for (const text of [row.template.en, row.template.pt, ...row.examples.en, ...row.examples.pt])
+        expect([row.n, text, /devnet/i.test(text)]).toEqual([row.n, text, false]);
     for (const n of [37, 60, 69, 82, 89])
       expect([n, R.catalogueRow(n)!.why]).toEqual([n, expect.stringContaining("privacy review")]);
     // The format templates generalize section 6's examples: proposals, never "spec".
