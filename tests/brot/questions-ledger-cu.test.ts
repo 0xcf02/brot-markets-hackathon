@@ -29,13 +29,21 @@ describe("R3 budget", () => {
     for (let i = 0; i < RUNS; i++) {
       const w0 = await cakeWorld({ public: false });
       const poster0 = await generateKeyPairSigner();
-      note("admin_set_ledger (first call)", cu(expectOk(await send(w0, [await adminSetLedgerIx(w0.admin, poster0.address)]))));
-      note("admin_set_ledger (again)", cu(expectOk(await send(w0, [await adminSetLedgerIx(w0.admin, poster0.address)]))));
+      note(
+        "admin_set_ledger (first call)",
+        cu(expectOk(await send(w0, [await adminSetLedgerIx(w0.admin, poster0.address)]))),
+      );
+      note(
+        "admin_set_ledger (again)",
+        cu(expectOk(await send(w0, [await adminSetLedgerIx(w0.admin, poster0.address)]))),
+      );
       for (const q of [107, 108, 112, 121] as const) {
         const { w, poster } = await ledgerWorld();
         const a = ask(q, w, await addresses(2));
         const campaign = await P.campaignPda(newId());
-        const created = expectOk(await send(w, [await cakeCreateIx(w.opener, campaign, { ...a, tail: [await P.ledgerRulesPda()] })]));
+        const created = expectOk(
+          await send(w, [await cakeCreateIx(w.opener, campaign, { ...a, tail: [await P.ledgerRulesPda()] })]),
+        );
         note(`cake_create ${q}`, cu(created));
         const o = await openLedger(w, a);
         expectOk(o.sent);
@@ -43,7 +51,9 @@ describe("R3 budget", () => {
         const mask = (1 << a.subjects.length) - 1;
         note(`cake_record clock ${q}`, cu(expectOk(await send(w, [cakeRecordIx(o.cake, o.campaign, 1, mask, [])]))));
         const total: [bigint, bigint] = q === 107 ? [100n, 1n] : [q === 108 ? 5n : 100n, 0n];
-        const posted = expectOk(await send(w, [await ledgerPostIx(poster, o.cake, o.campaign, postOf(w, o.cake, total))]));
+        const posted = expectOk(
+          await send(w, [await ledgerPostIx(poster, o.cake, o.campaign, postOf(w, o.cake, total))]),
+        );
         note(`ledger_post ${q}`, cu(posted));
         note(`cake_resolve ${q}`, cu(expectOk(await send(w, [cakeResolveIx(o.cake, o.campaign)]))));
       }
