@@ -10,6 +10,8 @@ import {
   combineCodec,
   fixDecoderSize,
   fixEncoderSize,
+  getArrayDecoder,
+  getArrayEncoder,
   getBooleanDecoder,
   getBooleanEncoder,
   getBytesDecoder,
@@ -87,20 +89,22 @@ export type LedgerPostInstructionData = {
   ruleHash: ReadonlyUint8Array;
   fromSlot: bigint;
   toSlot: bigint;
-  total: bigint;
+  totals: Array<bigint>;
   crossed: boolean;
   crossingSlot: bigint;
   crossingTime: bigint;
+  dataHash: ReadonlyUint8Array;
 };
 
 export type LedgerPostInstructionDataArgs = {
   ruleHash: ReadonlyUint8Array;
   fromSlot: number | bigint;
   toSlot: number | bigint;
-  total: number | bigint;
+  totals: Array<number | bigint>;
   crossed: boolean;
   crossingSlot: number | bigint;
   crossingTime: number | bigint;
+  dataHash: ReadonlyUint8Array;
 };
 
 export function getLedgerPostInstructionDataEncoder(): FixedSizeEncoder<LedgerPostInstructionDataArgs> {
@@ -110,10 +114,11 @@ export function getLedgerPostInstructionDataEncoder(): FixedSizeEncoder<LedgerPo
       ["ruleHash", fixEncoderSize(getBytesEncoder(), 32)],
       ["fromSlot", getU64Encoder()],
       ["toSlot", getU64Encoder()],
-      ["total", getI128Encoder()],
+      ["totals", getArrayEncoder(getI128Encoder(), { size: 2 })],
       ["crossed", getBooleanEncoder()],
       ["crossingSlot", getU64Encoder()],
       ["crossingTime", getI64Encoder()],
+      ["dataHash", fixEncoderSize(getBytesEncoder(), 32)],
     ]),
     (value) => ({ ...value, discriminator: LEDGER_POST_DISCRIMINATOR }),
   );
@@ -125,10 +130,11 @@ export function getLedgerPostInstructionDataDecoder(): FixedSizeDecoder<LedgerPo
     ["ruleHash", fixDecoderSize(getBytesDecoder(), 32)],
     ["fromSlot", getU64Decoder()],
     ["toSlot", getU64Decoder()],
-    ["total", getI128Decoder()],
+    ["totals", getArrayDecoder(getI128Decoder(), { size: 2 })],
     ["crossed", getBooleanDecoder()],
     ["crossingSlot", getU64Decoder()],
     ["crossingTime", getI64Decoder()],
+    ["dataHash", fixDecoderSize(getBytesDecoder(), 32)],
   ]);
 }
 
@@ -162,10 +168,11 @@ export type LedgerPostInput<
   ruleHash: LedgerPostInstructionDataArgs["ruleHash"];
   fromSlot: LedgerPostInstructionDataArgs["fromSlot"];
   toSlot: LedgerPostInstructionDataArgs["toSlot"];
-  total: LedgerPostInstructionDataArgs["total"];
+  totals: LedgerPostInstructionDataArgs["totals"];
   crossed: LedgerPostInstructionDataArgs["crossed"];
   crossingSlot: LedgerPostInstructionDataArgs["crossingSlot"];
   crossingTime: LedgerPostInstructionDataArgs["crossingTime"];
+  dataHash: LedgerPostInstructionDataArgs["dataHash"];
 };
 
 export function getLedgerPostInstruction<
