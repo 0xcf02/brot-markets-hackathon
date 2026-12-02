@@ -14,7 +14,7 @@ import { generateKeyPairSigner } from "@solana/kit";
 import { cakeRecordIx, cakeResolveIx, later, openCake } from "./questions-cake-flow";
 import { CakeState, Format, onGrid, Source, type CakeAsk } from "./questions-cake-kit";
 import { readCake } from "./questions-cake-read";
-import { addresses, counterWorld, setVault, WSOL } from "./questions-counters-kit";
+import { addresses, counterWorld, OPERATORS, setVault, WSOL } from "./questions-counters-kit";
 import { ask, openPot, PotFormat, potWorld, readPot, ZERO } from "./questions-pot-kit";
 import { expectError, expectOk, now, send, setTime } from "./setup";
 
@@ -36,6 +36,7 @@ async function start(subject: Partial<CakeAsk["subjects"][number]> = {}) {
     ],
     deadlineAt: onGrid(now(w.client) + WEEK),
     mint: WSOL,
+    operators: OPERATORS,
   };
   return { w, a: a!, b: b!, ask };
 }

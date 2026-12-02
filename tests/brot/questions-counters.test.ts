@@ -18,7 +18,7 @@ import { CakeState, Format, onGrid, PUBLIC_CAKE, Source, type CakeAsk } from "./
 import { readCake } from "./questions-cake-read";
 import { bake } from "./questions-clock-settle";
 import { settleHouse } from "./questions-pools-settle";
-import { addresses, counterWorld, setClmm, setDamm, WSOL } from "./questions-counters-kit";
+import { addresses, counterWorld, OPERATORS, setClmm, setDamm, WSOL } from "./questions-counters-kit";
 import { defaultFormats } from "./formats-kit";
 import * as I from "./instructions";
 import { expectError, expectOk, now, send } from "./setup";
@@ -42,6 +42,7 @@ async function start(
     ],
     deadlineAt: onGrid(now(w.client) + WEEK),
     mint: WSOL,
+    operators: OPERATORS,
     usdc: o.usdc,
     ...o.ask,
   };
@@ -114,6 +115,7 @@ describe("kind 19 counters (questions 56 and 62)", () => {
       ],
       deadlineAt: onGrid(now(w.client) + WEEK),
       mint: WSOL,
+      operators: OPERATORS,
     };
     const o = await openCake(w, ask, "house");
     expectOk(o.sent);

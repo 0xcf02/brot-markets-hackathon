@@ -14,7 +14,7 @@ import { newId } from "./flows";
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx, later, openCake } from "./questions-cake-flow";
 import { cakeCreateIx, Format, onGrid, Source, type CakeAsk } from "./questions-cake-kit";
-import { addresses, counterWorld, setDamm, WSOL } from "./questions-counters-kit";
+import { addresses, counterWorld, OPERATORS, setDamm, WSOL } from "./questions-counters-kit";
 import { expectOk, now, send } from "./setup";
 
 const RUNS = 24;
@@ -30,6 +30,7 @@ async function tenCounters() {
     subjects: pools.map((pool, i) => ({ source: Source.DammV2Fees, field: 0, group: i < 5 ? 0 : 1, pool })),
     deadlineAt: onGrid(now(w.client) + 7n * 86_400n),
     mint: WSOL,
+    operators: OPERATORS,
   };
   const id = newId();
   const campaign = await P.campaignPda(id);
@@ -60,5 +61,9 @@ describe("ten counters", () => {
     console.log(show("cake_create, ten counters", creates));
     console.log(show("cake_resolve, ten counters", resolves));
     expect(Math.max(...records) <= LINE).toBe(true);
+    // Pinned at the figures of this build (the fix round: the first log's 6,258 predated source 11 and the counter duel's operator key), so a change is seen.
+    expect([Math.min(...records), Math.max(...records)]).toEqual([6457, 6457]);
+    expect([Math.min(...resolves), Math.max(...resolves)]).toEqual([3490, 3490]);
+    expect(Math.max(...creates) <= 220_000).toBe(true); // the creation's own bump tries move it: 14,319 to 18,819 on this build
   }, 600_000);
 });

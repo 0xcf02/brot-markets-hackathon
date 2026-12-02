@@ -16,12 +16,36 @@ import type { World } from "./setup";
 
 export const WSOL = address("So11111111111111111111111111111111111111112");
 export const USDC_MAINNET = address("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+/** The operator key a counter duel names (a house demonstration: section 7.9; the program refuses a duel with none). */
+export const OPERATOR = address("Stake11111111111111111111111111111111111111");
+export const OPERATORS = [OPERATOR, address("11111111111111111111111111111111")];
 export const RAYDIUM_CLMM_DEVNET = address("devi51mZmdwUJGU9hjN27vEz64Gps7uUefqxg27EAtH");
 /** DAMM v2's counters: `total_lp_{a,b}_fee` (u128) and `total_protocol_{a,b}_fee` (u64); `collect_fee_mode` (u8). */
-export const DAMM_AT = { lpA: 568, lpB: 584, protocolA: 600, protocolB: 608, mode: 484 } as const;
+export const DAMM_AT = {
+  lpA: 568,
+  lpB: 584,
+  protocolA: 600,
+  protocolB: 608,
+  mode: 484,
+  protocolPercent: 48,
+  activationPoint: 472,
+  activationType: 480,
+  status: 481,
+} as const;
 export const CLMM_AT = { fees0: 1_032, fees1: 1_048 } as const;
 
-export type Counters = { lpA?: bigint; lpB?: bigint; protocolA?: bigint; protocolB?: bigint; mode?: number };
+export type Counters = {
+  lpA?: bigint;
+  lpB?: bigint;
+  protocolA?: bigint;
+  protocolB?: bigint;
+  mode?: number;
+  /** What `damm_v2_live.rs` reads: the protocol share (a percent), the activation (a point and its type) and the status. */
+  protocolPercent?: number;
+  activationPoint?: bigint;
+  activationType?: number;
+  status?: number;
+};
 
 /** A DAMM v2 pool at `at`: the captured SOL/USDC pool's bytes with the counters named (the others as captured). */
 export function setDamm(w: World, at: Address, c: Counters = {}) {
@@ -37,6 +61,10 @@ export function setDamm(w: World, at: Address, c: Counters = {}) {
       if (c.protocolA !== undefined) view.setBigUint64(DAMM_AT.protocolA, c.protocolA, true);
       if (c.protocolB !== undefined) view.setBigUint64(DAMM_AT.protocolB, c.protocolB, true);
       if (c.mode !== undefined) data[DAMM_AT.mode] = c.mode;
+      if (c.protocolPercent !== undefined) data[DAMM_AT.protocolPercent] = c.protocolPercent;
+      if (c.activationPoint !== undefined) view.setBigUint64(DAMM_AT.activationPoint, c.activationPoint, true);
+      if (c.activationType !== undefined) data[DAMM_AT.activationType] = c.activationType;
+      if (c.status !== undefined) data[DAMM_AT.status] = c.status;
     },
   });
 }

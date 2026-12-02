@@ -18,7 +18,7 @@ import { cakeRecordIx, cakeResolveIx, later, openCake } from "./questions-cake-f
 import { CakeState, Format, onGrid, Source, type CakeAsk } from "./questions-cake-kit";
 import { readCake } from "./questions-cake-read";
 import { bake } from "./questions-clock-settle";
-import { addresses, counterWorld, setDamm, WSOL } from "./questions-counters-kit";
+import { addresses, counterWorld, OPERATORS, setDamm, WSOL } from "./questions-counters-kit";
 import { settleHouse } from "./questions-pools-settle";
 import { expectOk, now, send } from "./setup";
 
@@ -39,6 +39,7 @@ async function played(to: [bigint, bigint], orderDesc = 0) {
     ],
     deadlineAt: onGrid(now(w.client) + WEEK),
     mint: WSOL,
+    operators: OPERATORS,
     orderDesc,
   };
   const o = await openCake(w, ask, "house");
@@ -91,7 +92,8 @@ describe("kind 19 on a counter that fell (the red team's H1)", () => {
       ],
       deadlineAt: onGrid(now(w.client) + WEEK),
       mint: WSOL,
-        orderDesc: 1,
+      operators: OPERATORS,
+      orderDesc: 1,
     };
     const o = await openCake(w, ask, "house");
     expectOk(o.sent);

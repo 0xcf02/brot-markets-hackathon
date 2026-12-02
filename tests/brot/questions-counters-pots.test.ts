@@ -126,7 +126,6 @@ describe("counter pots: the opening", () => {
     // The same on three pools and four answers, which the counts alone would let through: only the format refuses it.
     expectError((await opened(PotFormat.Ranges, 3, { over: { answerCount: 4 } })).at.sent, "CakeContentInvalid");
     for (const [n, over] of [
-      [2, {}], // two pools are a duel
       [8, {}], // eight pools, nine answers
       [4, { answerCount: 4 }], // no "none grew"
       [4, { orderDesc: 1 }], // "the most" has one order
@@ -137,6 +136,9 @@ describe("counter pots: the opening", () => {
       expectError(r.at.sent, "CakeContentInvalid");
     }
     expectError((await opened(PotFormat.Ranking, 4, { over: { answerCount: 6 } })).at.sent, "CakeContentInvalid");
+    // Two pools are a duel, which kind 19 asks: F4 and F11 say so as they do on prices.
+    expectError((await opened(PotFormat.MultipleChoice, 2)).at.sent, "DegenerateQuestion");
+    expectError((await opened(PotFormat.Ranking, 2)).at.sent, "DegenerateQuestion");
     // A field the pool's source does not have, a subject in the second basket, a direction: a pot's subjects name none.
     const marks = [{ field: 4 }, { field: 0, group: 1 }, { field: 0, direction: 1 }] as const;
     for (const mark of marks) {
@@ -229,7 +231,7 @@ describe("counter pots: the measure", () => {
       send(r.w, [cakeRecordIx(r.at.cake, r.at.pot, what, mask, pools)]);
     expectError(await record(0b111), "RecordOutOfWindow"); // before the deadline
     setTime(r.w.client, deadline + 30n);
-    expectError(await record(0b011, r.pools.slice(0, 2)), "BadInstructionData"); // not every subject
+    expectError(await record(0b011, r.pools.slice(0, 2)), "RecordIncomplete"); // not every subject
     expectError(await record(0b111, [r.pools[1]!, r.pools[0]!, r.pools[2]!]), "SubjectMismatch");
     expectError(await record(0b111, r.pools, 0), "RecordAlreadyMade"); // the baseline was read at birth
     expectError(await send(r.w, [cakeResolveIx(r.at.cake, r.at.pot)]), "NotResolvableYet");
