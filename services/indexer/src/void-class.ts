@@ -10,7 +10,7 @@
  *          Since Sprint 47, a kind 19 opening holds 1 whatever the switch (`copy` writes it), so its `StaleFeed` and
  *          `ExponentChanged` are house failures; the team's void refuses a `TeamOutsideCause` over such a void
  *          (`HouseFailureRelabel`, 6377), and any stored reason is classed as `campaign_void_class` classes it.
- * Version: 0.2.0 (Sprint 47: kind 19 holds 1; 0.1.0, Sprint 46)
+ * Version: 0.3.0 (the Sprint 54 train's fix round: the opening's origin, D54-13; 0.2.0, Sprint 47: kind 19 holds 1; 0.1.0, Sprint 46)
  * Sprint:  46 (the question expansion's services, lane qs); 47 (lane qs)
  *
  * The mainnet build's `ConfigChanged` carries no formats section, so its openings rebuild as 0, as that build writes
@@ -19,6 +19,7 @@
  */
 import {
   campaignVoidClass,
+  Origin,
   ReaderKind,
   readsFeed,
   VoidReason,
@@ -101,5 +102,10 @@ export function storedVoidClass(
   reserved[0] = priceFailureByte(store, timeline, row.address, row.opening);
   const kind = numberOf(ReaderKind, row.kind, "ReaderKind");
   const voidReason = numberOf(VoidReason, row.void_reason ?? "None", "VoidReason");
-  return campaignVoidClass({ kind, voidReason, reserved }, cluster);
+  // D54-13: a house kind 19 campaign's `UnreadableAccount` is a house failure, which the class reads from the opening's origin.
+  const stored = store.db
+    .query("SELECT origin FROM campaigns WHERE address = ? AND opening = ?")
+    .get(row.address, row.opening) as { origin: string } | null;
+  const origin = stored === null ? Origin.Paid : numberOf(Origin, stored.origin, "Origin");
+  return campaignVoidClass({ kind, voidReason, reserved, origin }, cluster);
 }
