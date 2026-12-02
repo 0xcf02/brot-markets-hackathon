@@ -7,7 +7,7 @@
  *          with no mark and older than `STALE_SECS` is `state_stale` (a process that was ALIVE and could not write, or a long outage); WITH the mark it is
  *          never stale, whatever its age inside the same UTC day (N8: a two-minute stop or a reboot must not cost the day). A file that is missing, cannot
  *          be parsed, belongs to another program or cluster, or is of a newer version is `state_lost`; an older version is MIGRATED field by field, never
- *          lost. A life that ended with no mark within `SHORT_LIFE_SECS` of its boot is a short life; from the seventh in a day the word `boots` says
+ *          lost. A life that ended with no mark within `SHORT_LIFE_SECS` of its boot is a short life; at the boot after the seventh in a day the word `boots` says
  *          safe mode. In stage 1 every one of these is a WORD (call-day.ts): nothing shuts and nothing holds.
  * Version: 0.1.0
  * Sprint:  54 (lane qs, the keeper's day, stage 1)

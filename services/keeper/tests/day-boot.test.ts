@@ -2,7 +2,7 @@
  * Purpose: the keeper's start with the day's settings (Sprint 54, lane qs, the keeper's day, stage 1; design v2 L4 and M5), RUN as a process on a closed
  *          loopback port (no cluster, no key): (1) with NEITHER `KEEPER_DAY_CALLS` nor `KEEPER_DAY_STATE` set (a server whose keeper.env has not been
  *          edited yet) it starts and goes as far as the cluster check, where the closed port stops it, as before; (2) with `KEEPER_DAY_STATE` it has
- *          WRITTEN the day file before that first call (the boot's write); (3) a `KEEPER_DAY_CALLS` out of reason is refused at start, before any call;
+ *          WRITTEN the day file before that first call (the boot's write); (3) a `KEEPER_DAY_CALLS` out of reason no longer stops the start (it warns once and the day has no allowance), and `KEEPER_DAY=off` builds no day;
  *          (4) `KEEPER_MODE=house` reads its mode BEFORE the day is built: it builds none (no file, and a setting the day would refuse is not read), and
  *          stops where it always did.
  * Version: 0.1.0
@@ -59,12 +59,27 @@ describe("the keeper's start with the day's settings", () => {
     expect(data).toMatchObject({ version: 1, program: PROGRAM_ID, cluster: "devnet", used: 0, cleanStop: false, shortLives: 0 });
   }, 60_000);
 
-  test("a KEEPER_DAY_CALLS out of reason is refused at start, naming the setting, before any call and before any file", async () => {
-    const file = join(dir, "refused", "day.json");
-    const { text, code } = await start({ KEEPER_DAY_STATE: file, KEEPER_DAY_CALLS: "100" });
+  test("a KEEPER_DAY_CALLS out of reason (`13,600`, `13_600`, `1500`) does NOT stop the keeper: it warns once, the day file is written and only the closed port stops it", async () => {
+    for (const [i, bad] of ["13,600", "13_600", "1500"].entries()) {
+      const file = join(dir, `typo${i}`, "day.json");
+      const { text, code } = await start({ KEEPER_DAY_STATE: file, KEEPER_DAY_CALLS: bad });
+      expect(code).not.toBe(0);
+      expect(text).toContain("the keeper stopped:"); // the cluster check, as with nothing set
+      expect(text).not.toContain("is refused");
+      expect(text.split("no_allowance").length - 1).toBe(1); // warned ONCE
+      expect(text).toContain(`KEEPER_DAY_CALLS=${bad}`);
+      expect(existsSync(file)).toBe(true); // the day started
+    }
+  }, 120_000);
+
+  test("KEEPER_DAY=off runs the old expression: no day, no file, one client, and the setting the day would warn of is not read", async () => {
+    const file = join(dir, "off", "day.json");
+    const { text, code } = await start({ KEEPER_DAY: "off", KEEPER_DAY_STATE: file, KEEPER_RACE_STATE: join(dir, "off", "race.json"), KEEPER_DAY_CALLS: "13,600" });
     expect(code).not.toBe(0);
-    expect(text).toContain("KEEPER_DAY_CALLS=100 is refused");
+    expect(text).toContain("the keeper stopped:");
+    expect(text).not.toContain("KEEPER_DAY_CALLS");
     expect(existsSync(file)).toBe(false);
+    expect(existsSync(join(dir, "off", "race.json.day"))).toBe(false);
   }, 60_000);
 
   test("KEEPER_MODE=house reads its mode before the day is built: no file, and the setting the day would refuse is not read", async () => {

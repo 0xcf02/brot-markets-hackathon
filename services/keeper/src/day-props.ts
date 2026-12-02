@@ -67,7 +67,7 @@ export const DAY_PROPS = {
   SKEW_SPAN_SECS: 3_600,
   /** [PROP] N9: a steady skew counts only within this of the skew stored at the last roll (a lag drifts slowly; a stepped clock does not). */
   SKEW_ANCHOR_SECS: 1_800,
-  /** [PROP] a life shorter than this, ended without a clean stop, is a crash; SAFE_BOOTS of them in a day and the next boot is in safe mode. */
+  /** [PROP] a life shorter than this, ended without a clean stop, is a crash; MORE than SAFE_BOOTS of them in a day (the seventh) and the boot after it is in safe mode (day-file.ts: `shortLives > SAFE_BOOTS`; the code wins over the design's wording). */
   SHORT_LIFE_SECS: 600,
   SAFE_BOOTS: 6,
 } as const;
@@ -75,5 +75,8 @@ export const DAY_PROPS = {
 /** The calls one transaction may cost, as the design writes it: `batchMax` simulations plus 57 (67 at 10, 69 at 12). */
 export const txMax = (batchMax: number): number => batchMax + DAY_PROPS.TX_EXTRA;
 
-/** The least allowance the arithmetic can hold: `GUARD` + `DUTY_CALLS` + `TX_MAX` at the widest batch (12). */
-export const MIN_ALLOWANCE = DAY_PROPS.GUARD + DAY_PROPS.DUTY_CALLS + txMax(12);
+/**
+ * The least allowance the arithmetic can hold at a batch: `GUARD` + `DUTY_CALLS` + `TX_MAX` = 300 + 1,500 + `batchMax` + 57: 1,867 at batch 10 (the
+ * keeper's default), 1,869 at batch 12 (the most it allows). Computed from the keeper's own `batchMax`, never one figure for every batch.
+ */
+export const minAllowance = (batchMax: number): number => DAY_PROPS.GUARD + DAY_PROPS.DUTY_CALLS + txMax(batchMax);

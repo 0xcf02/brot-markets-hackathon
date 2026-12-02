@@ -90,9 +90,9 @@ const unknown = (u: UnknownEvent) =>
     unknownKey(u),
     unknownDetail(u, build),
   );
-// Sprint 54, the keeper's day (stage 1: counts and tells, shuts nothing): the mode is read BEFORE the day is built (the house opener builds none and starts
+// Sprint 54, the keeper's day (stage 1: counts and tells, shuts nothing; KEEPER_DAY=off builds none: one client, no file, as house mode): the mode is read BEFORE the day is built (the house opener builds none and starts
 // as today) and the file is written BEFORE the first call; six clients, one a lane, over one transport, each also feeding `budget`.
-const dayConfig = config.mode === "house" ? null : dayConfigFromEnv();
+const dayConfig = config.mode === "house" || process.env.KEEPER_DAY === "off" ? null : dayConfigFromEnv(process.env, ops.batchMax);
 dayConfig?.warnings.forEach((warning) => log("day-config", { warning }));
 const wired = dayConfig && startDay({ config: dayConfig, transport: createDefaultRpcTransport({ url: config.rpcUrl }), cluster: config.cluster, cycleMs: config.cycleMs, batchMax: ops.batchMax, also: budget, wrap: (r) => watchEvents(r, build, unknown), plain: true, timer: true });
 const rpc = wired?.rpc ?? watchEvents(rpcFor(config.rpcUrl, calls), build, unknown);
@@ -120,7 +120,7 @@ const cakeOff = process.env.KEEPER_CAKE === "off";
 // Sprint 50: the pots' duties share the settlement's USDC memory, so the escrows a pot's payouts move into are released.
 const usdc = createUsdcState();
 const cake = cakeSetup({
-  ...{ rpc, payer, alerter, log, landingFor: landingNow, off: cakeOff, cluster: config.cluster, calls: budget },
+  ...{ rpc, wRpc: wired?.lanes.W, payer, alerter, log, landingFor: landingNow, off: cakeOff, cluster: config.cluster, calls: budget },
   ...{ settle: ops.settle, usdc, active: () => active() }, // `active` is defined with the standby below
 });
 const cycle: CycleContext = {
