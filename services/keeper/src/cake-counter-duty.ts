@@ -37,7 +37,8 @@ export async function counterTasks(t: CakeTask): Promise<number> {
   const used = cake.subjects.slice(0, Math.min(cake.subjectCount, cake.subjects.length));
   const mask = used.reduce((bits, _, i) => bits | (1 << i), 0);
   const ix = await cakeRecordIx(cakeAt, campaign as Address, MEASURE, mask, used.map((s) => s.account as Address));
-  const landed = await landSteps(landing, "cakeRecord", `cake:${cakeAt}:counters`, [[ix]]);
+  // Lane W: the record has a window of seconds ([deadline, deadline + 300 s)), and the design's rule is that a send with a window is W.
+  const landed = await landSteps(landing, "cakeRecord", `cake:${cakeAt}:counters`, [[ix]], "W");
   if (landed.ok === true) {
     deps.memory.done(key);
     return 1;
