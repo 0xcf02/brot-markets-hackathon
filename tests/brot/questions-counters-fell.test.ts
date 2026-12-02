@@ -3,9 +3,10 @@
  *          field that can fall is a balance and is refused"; Sprint 54's fix round, the red team's H1), through the binary in
  *          LiteSVM: the red team's four rows (both fell; the second fell by one; the first fell by one; a reset that "grows
  *          less") and a basket whose members net to a rise, each a void `UnreadableAccount` that returns every entry to the
- *          unit, and the same duel on counters that grew, which still pays the winning side. Needs the SBF build. Filter:
- *          `bun test tests/ -t "a counter that fell"`.
- * Version: 0.1.0
+ *          unit, and the same duel on counters that grew, which still pays the winning side. Everything comes back: every entry,
+ *          and a SEALED entry's fee too, which D54-13 [FD 2026-12-02] makes a house failure's on a house Cake (the lamports are
+ *          in `questions-counters-fell-fee.test.ts`). Needs the SBF build. Filter: `bun test tests/ -t "a counter that fell"`.
+ * Version: 0.1.2 (the train's fix round: sealed fees come back, D54-13; 0.1.1 had said "every entry back")
  * Sprint:  54 (the fix round)
  */
 import { describe, expect, test } from "bun:test";
@@ -54,7 +55,7 @@ async function played(to: [bigint, bigint], orderDesc = 0) {
 }
 
 /** The Cake and the campaign void with `FELL`, and the settlement gives every baker back what it paid in. */
-async function voidsEverythingBack(r: Awaited<ReturnType<typeof played>>) {
+async function voidsEveryEntryBack(r: Awaited<ReturnType<typeof played>>) {
   const cake = readCake(r.w, r.o.cake);
   expect([cake.state, cake.void_reason]).toEqual([CakeState.Void, FELL]);
   expectOk(await send(r.w, [buildResolveCampaign({ campaign: r.o.campaign, metricAccount: r.o.cake })]));
@@ -73,7 +74,7 @@ describe("kind 19 on a counter that fell (the red team's H1)", () => {
   ];
   for (const [name, to, orderDesc] of rows) {
     test(`a counter that fell voids the duel and returns every entry: ${name}`, async () => {
-      await voidsEverythingBack(await played(to, orderDesc));
+      await voidsEveryEntryBack(await played(to, orderDesc));
     });
   }
 
@@ -103,7 +104,7 @@ describe("kind 19 on a counter that fell (the red team's H1)", () => {
     setDamm(w, q!, { lpA: 100n });
     expectOk(await send(w, [cakeRecordIx(o.cake, o.campaign, 1, 0b111, [p!, q!, r!])]));
     expectOk(await send(w, [cakeResolveIx(o.cake, o.campaign)]));
-    await voidsEverythingBack({ w, o, ...baked });
+    await voidsEveryEntryBack({ w, o, ...baked });
   });
 
   test("a counter that stood still or grew still decides: A grew 500 against 100, YES is paid", async () => {

@@ -15,6 +15,7 @@ import { readCampaign } from "./flows";
 import * as P from "./program";
 import { cakeRecordIx, cakeReleaseIx, cakeResolveIx, later, laterSlot, openCake } from "./questions-cake-flow";
 import { CakeState, Format, onGrid, PUBLIC_CAKE, Source, type CakeAsk } from "./questions-cake-kit";
+import { capturedTotals, E, POOL_A, setPool } from "./questions-cake-pools";
 import { readCake } from "./questions-cake-read";
 import { bake } from "./questions-clock-settle";
 import { settleHouse } from "./questions-pools-settle";
@@ -144,6 +145,10 @@ describe("kind 19 counters (questions 56 and 62)", () => {
       (await open({ subjects: [t.ask.subjects[0]!, { source: Source.PythPrice, feed: "SOL", group: 1 }] })).sent,
       "SubjectsNotComparable",
     );
+    // A stake pool before a counter is another unit too: the first subject's family decides (the Sprint 54 train's L3).
+    setPool(t.w, POOL_A, E, capturedTotals(POOL_A).total, capturedTotals(POOL_A).supply);
+    const pool = { source: Source.StakePoolSize, group: 0, pool: POOL_A.at };
+    expectError((await open({ subjects: [pool, t.ask.subjects[1]!] })).sent, "SubjectsNotComparable");
     // One counter as F2 is kind 11's question.
     expectError(
       (await open({ format: Format.OverUnder, subjects: [t.ask.subjects[0]!], line: 5n })).sent,

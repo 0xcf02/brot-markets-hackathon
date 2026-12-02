@@ -3,10 +3,10 @@
  *          QUESTION-FORMATS-SPEC 1.0.3 section 3.4), for the cancel line (the fix round's item 8): a voided Cake's
  *          reason; on an open one, in `judge`'s order, the 30-day backstop (`MissedWindow`), a stale price record
  *          (`StaleFeed`), a changed exponent (`ExponentChanged`), and a record whose window has lapsed (a price's grace
- *          after its moment, a pool's epoch passed: `MissedWindow`). `null` when it gives no void it can tell yet.
+ *          after its moment, a counter's after the deadline, a pool's epoch passed: `MissedWindow`). `null` when it gives no void it can tell yet.
  *          Sprint 52 (part B): a pot's race on prices (`cakes/pot_race.rs` `judge`, `cakes/record_live.rs` `verdict`) and a typed
  *          guess's measure at or below zero (`cakes/pot_outcome.rs`), each in its own function, `raceVoidNow` and `guessVoidNow`.
- * Version: 0.3.0 (Sprint 53: the guess's measure after the marks and the records, a level format's baseline not waited for; 0.2.0, Sprint 52: the race's liveness rows and the guess's non-positive measure; 0.1.0)
+ * Version: 0.3.1 (the Sprint 54 train's fix round: `cakeLapsed` has the counter arm; 0.3.0, Sprint 53: the guess's measure after the marks and the records, a level format's baseline not waited for; 0.2.0, Sprint 52: the race's liveness rows and the guess's non-positive measure; 0.1.0)
  * Sprint:  47 (lane qw, the fix round; tests/sdk/rust-bodies-pinned-47.ts pins `judge` and `lapsed`); 52; 53
  *
  * `judge`'s last arm (every record made, a ratio no value: `UnreadableAccount`) is not mirrored: it is an outside cause,
@@ -21,12 +21,28 @@ export const CAKE_RESOLVE_LIMIT_SECS = 2_592_000n;
 
 type Judged = Pick<
   Cake,
-  "state" | "voidReason" | "reserved" | "content" | "subjects" | "subjectCount" | "recorded" | "priceGraceSecs"
+  | "state"
+  | "voidReason"
+  | "reserved"
+  | "content"
+  | "subjects"
+  | "subjectCount"
+  | "recorded"
+  | "priceGraceSecs"
+  | "counterGraceSecs"
 > &
   Partial<Pick<Cake, "format" | "records" | "bookClosesAt">>;
 
-/** `lapsed`: whether a missing record's window has passed at `now`, in `epoch`. */
+/** `counters::is_counter`: the two pools' fee counters and a Kamino vault's cumulative fees (sources 6, 8 and 11). */
+const isCounter = (source: number) =>
+  source === SubjectSource.DammV2Fees || source === SubjectSource.ClmmFees || source === SubjectSource.KaminoVaultFees;
+
+/**
+ * `lapsed`: whether a missing record's window has passed at `now`, in `epoch`. A counter's baseline is read at birth and never
+ * lapses; its measure's window closes `counterGraceSecs` after the deadline (Sprint 54: the train's delta red team, L1).
+ */
 export function cakeLapsed(cake: Judged, source: number, what: "baseline" | "measure", now: bigint, epoch: bigint) {
+  if (isCounter(source)) return what === "measure" && now >= cake.content.deadlineAt + BigInt(cake.counterGraceSecs);
   if (source === SubjectSource.PythPrice) {
     const at = what === "baseline" ? cake.content.opensAt : cake.content.deadlineAt;
     return now > at + BigInt(cake.priceGraceSecs);

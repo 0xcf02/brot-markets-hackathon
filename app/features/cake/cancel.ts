@@ -11,11 +11,11 @@
  * Cake voided with its reason; on one still open, the 30-day backstop, a stale price record (`StaleFeed`), a changed
  * exponent (`ExponentChanged`), or a record whose window has lapsed (`MissedWindow`, the fix round's item 8).
  */
-import { cakeVoidNow, campaignVoidClass, ReaderKind, type Cake, type Campaign } from "@brot/sdk/read";
+import { cakeVoidNow, campaignVoidClass, Origin, ReaderKind, type Cake, type Campaign } from "@brot/sdk/read";
 
 /** Whether a kind 19 campaign's cancel would keep a fee its resolution returns (the line's condition). */
 export function cancelKeepsReturnedFee(
-  campaign: Pick<Campaign, "kind" | "reserved">,
+  campaign: Pick<Campaign, "kind" | "reserved"> & Partial<Pick<Campaign, "origin">>,
   cake: Cake | null,
   /** The chain's time: a record window lapsed by now is a void already certain (item 8); without it, marks only. */
   chain?: { unixTimestamp: bigint; epoch: bigint },
@@ -23,5 +23,12 @@ export function cancelKeepsReturnedFee(
   if (campaign.kind !== ReaderKind.CakeAnswer || cake === null) return false;
   const reason = chain ? cakeVoidNow(cake, chain.unixTimestamp, chain.epoch) : cakeVoidNow(cake, 0n, 0n);
   if (reason === null) return false;
-  return campaignVoidClass({ kind: campaign.kind, voidReason: reason, reserved: campaign.reserved }) === "HouseFailure";
+  return (
+    campaignVoidClass({
+      kind: campaign.kind,
+      voidReason: reason,
+      reserved: campaign.reserved,
+      origin: campaign.origin ?? Origin.Paid,
+    }) === "HouseFailure"
+  );
 }

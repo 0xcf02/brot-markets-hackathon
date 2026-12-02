@@ -6,7 +6,7 @@
  *          copied P-1's switch at 1, a Pyth failure is a house failure, `StaleFeed` on kinds 0 and 8 and
  *          `UnreadableAccount` on kind 0, so Brot's opening fee goes back; any other reason, and a campaign holding 0,
  *          keeps `VoidClass::of` (./void.ts).
- * Version: 0.2.0 (Sprint 47: kind 19's arm and `relabelRefused`; 0.1.0, Sprint 45)
+ * Version: 0.3.0 (the Sprint 54 train's fix round: a house Cake's `UnreadableAccount`, D54-13; 0.2.0, Sprint 47: kind 19's arm and `relabelRefused`; 0.1.0, Sprint 45)
  * Sprint:  45 (lane qw: P-1 in the SDK [FD 2026-10-26; FD 2026-11-17, page 4 option 2]); 47
  *
  * Per cluster, as the program's `cfg` lines build it (../clusters.ts, `readsPriceFailureByte`): the devnet build
@@ -16,7 +16,7 @@
  * build's answer there too. tests/sdk/contract-p1.test.ts holds each line to the program's source.
  */
 import type { Campaign } from "../../idl/generated/accounts";
-import { ReaderKind, VoidReason } from "../../idl/generated/types";
+import { Origin, ReaderKind, VoidReason } from "../../idl/generated/types";
 import { CLUSTERS, type Cluster } from "../clusters";
 import { voidClassOf, type VoidClass } from "./void";
 
@@ -24,7 +24,7 @@ import { voidClassOf, type VoidClass } from "./void";
 export const PRICE_FAILURE_HOUSE_OFFSET = 765;
 
 /** What the class reads of a campaign: its kind, its stored reason and its reserve. */
-export type VoidClassInput = Pick<Campaign, "kind" | "voidReason" | "reserved">;
+export type VoidClassInput = Pick<Campaign, "kind" | "voidReason" | "reserved" | "origin">;
 
 /** P-1: a Pyth failure is a house failure on this campaign (its opening copied the switch at 1), where the build reads it. */
 export const priceFailureHouse = (c: Pick<Campaign, "reserved">, cluster: Cluster = "devnet"): boolean =>
@@ -44,6 +44,14 @@ export function isPythFailure(kind: number, reason: VoidReason): boolean {
 }
 
 /**
+ * `is_house_cake_unreadable` (D54-13 [FD 2026-12-02]): kind 19 opened by the house, whose `UnreadableAccount` (a counter that fell, a
+ * subject's account, an overflow) is a house failure: a sealed entry's fee returns, as it does on a silence. It sits in `void_class.rs`, which the
+ * mainnet build does not compile, so it applies where P-1's byte is read; it needs no byte itself. No other kind, origin or reason changes class.
+ */
+export const isHouseCakeUnreadable = (c: Pick<Campaign, "kind" | "origin">, reason: VoidReason): boolean =>
+  c.kind === ReaderKind.CakeAnswer && c.origin === Origin.House && reason === VoidReason.UnreadableAccount;
+
+/**
  * `relabel_allowed` (state/campaign/void_class.rs, Sprint 47's fix round [ORCH 2026-11-24, decision 13]): on a campaign
  * holding P-1's byte at 1, a team key's void in review or the admin's at stage 2 may not record `TeamOutsideCause`
  * over a stored void classed as a house failure (`HouseFailureRelabel`); a stored YES or NO, or byte 0, passes.
@@ -60,5 +68,6 @@ export const relabelRefused = (c: VoidClassInput, reason: VoidReason, cluster: C
  */
 export function campaignVoidClass(c: VoidClassInput, cluster: Cluster = "devnet"): VoidClass | null {
   if (priceFailureHouse(c, cluster) && isPythFailure(c.kind, c.voidReason)) return "HouseFailure";
+  if (CLUSTERS[cluster].readsPriceFailureByte && isHouseCakeUnreadable(c, c.voidReason)) return "HouseFailure";
   return voidClassOf(c.voidReason);
 }
