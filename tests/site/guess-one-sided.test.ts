@@ -1,9 +1,9 @@
 /**
  * Purpose: a typed guess pot that settled ONE-SIDED (no loser paid anyone) is not told as won, on the three surfaces that told it (Sprint 53, the
  *          Sprint 52 delta red team M1; the fix round, decision D19): the closed page, the list card and the live page. The program settles
- *          one-sided in two cases: nothing lay outside the radius ("Every guess was among the closest, so each entry came back, less any
- *          fee.") and guesses lay outside but their money was too small to pay anyone ("Nobody was paid as a winner: each entry came back,
- *          less any fee."). Each line shows only once the pot is paid; the list card and My entries' row cannot know what lay outside, so they
+ *          one-sided in two cases: nothing lay outside the radius ("Every guess was among the closest, so each entry's own money came back, less any
+ *          fee.") and guesses lay outside but their money was too small to pay anyone ("Nobody was paid as a winner: each entry's own money
+ *          came back, less any fee."). Each line shows only once the pot is paid; the list card and My entries' row cannot know what lay outside, so they
  *          say the second, which is true either way. Before the snapshot a pot that would settle one-sided never says "share the pot", and
  *          the picture shows no band over a pot that paid no winner. A split is told as before. The bodies are lane qs's route shapes.
  *          Filter: `bun test tests/ -t "a one-sided typed guess"`.
@@ -24,8 +24,8 @@ import { at, cakeOf, OPENS, potOf, UNIT } from "./pot-fixtures";
 import { row, SOL, summary } from "./pot-list-fixtures";
 
 const NOW = 1_801_000_000n;
-const ALL_WITHIN = "Every guess was among the closest, so each entry came back, less any fee.";
-const NOBODY_PAID = "Nobody was paid as a winner: each entry came back, less any fee.";
+const ALL_WITHIN = "Every guess was among the closest, so each entry's own money came back, less any fee.";
+const NOBODY_PAID = "Nobody was paid as a winner: each entry's own money came back, less any fee.";
 const names = {
   format: "Guess",
   answer_count: 0,
@@ -170,6 +170,9 @@ describe("a one-sided typed guess", () => {
         pass: 1,
         entriesPassed: 3,
         stakeWithin: o.within ?? 5n * UNIT,
+        weightedWithin: o.within ?? 5n * UNIT,
+        turboWithin: 0n,
+        weightedTurboWithin: 0n,
         radiusConfirmed: 15n * 100_000_000n,
       },
     } as R.Pot;
@@ -229,6 +232,40 @@ describe("a one-sided typed guess", () => {
     expect(left.radiusLine?.[0]).toBe("The closest guesses are known.");
     expect(JSON.stringify(left.radiusLine)).not.toMatch(/share the pot|win/i);
     expect(left.radius).toBe(15n * 100_000_000n);
+  });
+
+  test("before the snapshot: a little money outside the radius, too little to pay anyone, is told as unpaid, at the unit where the snapshot flips (the Sprint 53 delta red team's L1)", () => {
+    const inReview = { mode: null, status: R.Status.InReview } as const;
+    // 0.04 SOL outside 4.96 SOL within: the snapshot settles it one-sided, so the page never says who shares.
+    const little = page({ ...inReview, within: 5n * UNIT - 40_000_000n });
+    expect([little.unpaid, little.shared, little.oneSided, little.radiusLine, little.radius]).toEqual([
+      true,
+      false,
+      null,
+      null,
+      null,
+    ]);
+    expect(page({ ...inReview, within: 5n * UNIT - 40_000_000n }).paysLine).toBeDefined();
+    // The page and the snapshot's own mirror flip at the same lamport: the largest outside money that settles one-sided is unpaid, one
+    // lamport more is told as the closest being known.
+    const modeAt = (outside: bigint) => R.guessSnapshotMode(pot({ ...inReview, within: 5n * UNIT - outside }));
+    let [lo, hi] = [0n, 5n * UNIT - 1n];
+    while (hi - lo > 1n) {
+      const mid = (lo + hi) / 2n;
+      if (modeAt(mid) === ONE) lo = mid;
+      else hi = mid;
+    }
+    expect([modeAt(lo), modeAt(lo + 1n)]).toEqual([ONE, R.PotSettleMode.Split]);
+    expect(lo).toBeGreaterThan(0n);
+    expect(page({ ...inReview, within: 5n * UNIT - lo }).unpaid).toBe(true);
+    const over = page({ ...inReview, within: 5n * UNIT - lo - 1n });
+    expect([over.unpaid, over.radiusLine?.[0]]).toEqual([false, "The closest guesses are known."]);
+    // No money inside the radius settles one-sided too (the radius confirmed with no winner's money); one lamport inside is a split.
+    expect([modeAt(5n * UNIT), modeAt(5n * UNIT - 1n)]).toEqual([ONE, R.PotSettleMode.Split]);
+    // Books the mirror cannot read (a late column above its pool) say nothing: the page falls back to "nothing outside".
+    const odd = { ...pot({ ...inReview, within: 4n * UNIT }) } as R.Pot;
+    odd.books = { ...odd.books, late: [6n * UNIT, 0n, 0n, 0n, 0n, 0n, 0n, 0n] };
+    expect(R.guessSnapshotMode(odd)).toBeNull();
   });
 
   test("the words stay clear of the brand's barred ones, and say 'any fee' (the first baker pays none)", () => {

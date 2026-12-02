@@ -41,6 +41,9 @@ export * from "./builders/vouchers";
 export { ataAddress, buildOpenUsdcAccount, escrowSlots, type Usdc } from "./builders/token-tail";
 export { readPace } from "./prepare-open-reads";
 export type { CoCreator } from "./builders/opening-accounts";
+// Sprint 54: what a house demonstration's opening takes beyond its listed accounts (the pool config, the operators' trailer).
+export { kindAccountCount, takesCurveConfig } from "./builders/opening-accounts";
+export { kindMayNameOperators, OPERATORS_TRAILER_LEN, operatorTrailer } from "./builders/house-operators";
 export * from "./simulate";
 export * from "./summary";
 export * from "./summary-budget";

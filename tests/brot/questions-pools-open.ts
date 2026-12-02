@@ -1,12 +1,11 @@
 /**
  * Purpose: the opening of kinds 11 to 15, 17 and 18 for the LiteSVM tests (Sprint 53), its failed bump tries counted (Sprint 54): the SDK's house or paid builder, then what it does
- *          not know yet (lane qw's): kind 14's `PoolConfig` account at index 10 (the eleventh account) and the operator keys' 64-byte trailer,
- *          then the question marker's slot. `openingOf` builds the instruction, `openPool` sends it, `openedPool` sends it and
- *          must succeed. The world and the captured pools are ./questions-pools-kit.ts's.
- * Version: 0.2.0 (Sprint 54's fix round: `openingOf` returns the id and the failed bump tries; 0.1.0, split out of the kit in Sprint 53's fix round)
- * Sprint:  53 (kinds 11 to 14 and the house demonstrations)
+ *          not do by itself (the question marker's slot, a refused config or trailer made by hand). `openingOf` builds the instruction and returns the
+ *          id and the failed bump tries, `openPool` sends it, `openedPool` sends it and must succeed. The world and the captured pools are ./questions-pools-kit.ts's.
+ * Version: 0.3.0 (Sprint 54's fix rounds: the builders pass kind 14's config and the operators' trailer; `openingOf` returns the id and the tries; 0.1.0, split out of the kit in Sprint 53's fix round)
+ * Sprint:  53 (kinds 11 to 14 and the house demonstrations); 54
  */
-import { AccountRole, getAddressEncoder, getProgramDerivedAddress, type Address, type Instruction } from "@solana/kit";
+import { getAddressEncoder, getProgramDerivedAddress, type Address, type Instruction } from "@solana/kit";
 
 import { Currency } from "@brot/sdk/read";
 import { buildHouseOpenCampaign, buildOpenCampaign } from "@brot/sdk/tx";
@@ -62,23 +61,38 @@ export async function openingOf(w: PoolsWorld, a: Ask) {
     expectedParamsVersion: await version(w),
     currency,
   };
+  // Sprint 54: the SDK's builders pass kind 14's `PoolConfig` (the eleventh account) and a house demonstration's operator keys
+  // (the 64-byte trailer); `config: false` drops the account again and `trailer` or an empty `operators` stay hand-made, so the
+  // program's refusals of a malformed one are still reached.
+  const kind14 = a.kind === P.ReaderKind.DbcGraduatedWithin;
+  const curveConfig = kind14 ? (a.config === false ? DBC_CONFIG : (a.config ?? DBC_CONFIG)) : undefined;
+  const named = (a.operators ?? []).length > 0 && a.trailer === undefined && a.kind >= 9 && a.kind <= 18;
+  const operators = named && (a.path ?? "house") === "house" ? a.operators : undefined;
   let ix: Instruction =
     (a.path ?? "house") === "house"
-      ? await buildHouseOpenCampaign({ opener: w.opener, args: question, metricAccount: metric, usdc })
+      ? await buildHouseOpenCampaign({
+          opener: w.opener,
+          args: question,
+          metricAccount: metric,
+          curveConfig,
+          usdc,
+          operators,
+        })
       : await buildOpenCampaign({
           creator: w.creator,
           args: { ...question, tier: P.Tier.Loaf, maxLamports: a.usdc ? 500n * USD : 10n * P.SOL },
           metricAccount: metric,
+          curveConfig,
           usdc,
         });
   const accounts = [...ix.accounts!];
-  const config =
-    a.kind === P.ReaderKind.DbcGraduatedWithin && a.config !== false ? (a.config ?? DBC_CONFIG) : undefined;
-  if (config) accounts.splice(10, 0, { address: config, role: AccountRole.READONLY });
+  if (a.config === false) accounts.splice(10, 1);
   const keys = (a.operators ?? []).map((k) => getAddressEncoder().encode(k) as Uint8Array);
   const trailer =
     a.trailer ??
-    (a.operators ? concat(...keys, ...Array.from({ length: 2 - keys.length }, () => new Uint8Array(32))) : undefined);
+    (a.operators && !operators
+      ? concat(...keys, ...Array.from({ length: 2 - keys.length }, () => new Uint8Array(32)))
+      : undefined);
   ix = { ...ix, accounts, data: trailer ? concat(ix.data!, trailer) : ix.data };
   const asked = { kind: a.kind, direction: P.Direction.Above, metric, target: a.target };
   const marker = await questionMarkerOf({ ...asked, deadlineAt: a.deadlineAt, epoch: 0n, currency });

@@ -77,7 +77,8 @@ export async function prepareVoucherEntry(a: {
   const chain = await readChainTime(a.rpc);
   if (!voucherFits(a.voucher, campaign, config, a.wallet, chain.unixTimestamp)) return "this voucher does not fit here";
   const amount = a.voucher.lamports;
-  const check = checkJoin({ campaign, config, entry, metric, chain, side: sideOf(a.side), amount, turbo: a.turbo });
+  // Sprint 54: the wallet too, so a house demonstration's operator is refused here with the refusal's words, not at the simulation.
+  const check = checkJoin({ campaign, config, entry, metric, chain, side: sideOf(a.side), amount, turbo: a.turbo, baker: a.wallet });
   if (!check.ok) return refusalWords(check.refusal.errorName);
   const floor = (check.estimateBps * BigInt(10_000 - FLOOR_BPS)) / 10_000n;
   const minReturnBps = Number(floor > 4_294_967_295n ? 4_294_967_295n : floor);

@@ -8,8 +8,8 @@
  *          and then the notification comes once per visit. The site-wide notification and the campaign page's share both, so a
  *          win is announced once; and a page showing that win's box opens it in place when the site-wide one is clicked there
  *          (`seeHere`).
- * Version: 0.3.0 (the flag's lifetime is bounded; 0.2.0, the site-wide notification; 0.1.0, the first screen)
- * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100); 51
+ * Version: 0.3.1 (Sprint 54: the prune also runs at the start of a look; 0.3.0, the flag's lifetime is bounded; 0.2.0, the site-wide notification; 0.1.0, the first screen)
+ * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100); 51; 54
  */
 const PREFIX = "brot-win-seen:";
 const key = (campaign: string, wallet: string) => `${PREFIX}${campaign}:${wallet}`;
@@ -50,6 +50,16 @@ const pruneOnce = () => {
   if (pruned) return;
   pruned = true;
   pruneSeen();
+};
+
+/**
+ * The wallet's look begins (`findWins`, `findPotWins`): the old flags go now, once per page load, whether or not the look finds a win to
+ * ask `wasSeen` about, so a flag older than `SEEN_DAYS` is gone even for a wallet with no paid campaign (Sprint 54, privacy L1).
+ */
+export const pruneAtLookStart = (): void => pruneOnce();
+/** For a test: the next prune runs again, as on a new page load. */
+export const forgetPruned = (): void => {
+  pruned = false;
 };
 
 export function wasSeen(campaign: string, wallet: string): boolean {

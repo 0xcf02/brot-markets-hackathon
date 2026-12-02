@@ -63,6 +63,15 @@ describe("the typed guess's join trust", () => {
     expect(one(await join(0, 0n), read({ answerCount: 0 })).text).toContain("with the guess 0");
     expect(one(await join(3, 7n), read({ answerCount: 0 })).trusted).toBe(false);
     expect(one(await join(0, -7n), read({ answerCount: 0 })).trusted).toBe(false);
+    // Sprint 54 (the Sprint 53 delta red team's L4): a negative guess is GuessOffGrid on a guess pot, BadInstructionData on a pot with answers,
+    // and AnswerOutOfRange first when the answer is not one the pot takes: the reason names each, not GuessOffGrid alone.
+    const negative = one(await join(0, -7n), read({ answerCount: 0 })).text;
+    for (const name of [
+      "GuessOffGrid on a typed guess's pot",
+      "BadInstructionData on a pot with answers",
+      "AnswerOutOfRange first",
+    ])
+      expect(negative).toContain(name);
     expect(one(await join(0, -7n)).trusted).toBe(false);
   });
 

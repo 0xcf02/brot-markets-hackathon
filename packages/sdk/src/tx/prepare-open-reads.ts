@@ -8,6 +8,7 @@
 import type { Address } from "@solana/kit";
 
 import { ReaderKind } from "../read/constants";
+import { takesCurveConfig } from "./builders/opening-accounts";
 import { curveConfigOf } from "../read/chain/dbc";
 import { poolOpeningAccounts } from "../read/chain/pool-price";
 import { epochScheduleFromBytes } from "../read/chain/epoch";
@@ -46,7 +47,7 @@ export async function kindAccountsOf(
   poolAt: readonly [Address, Address, Address, Address] | null;
   pool: ReadAt[] | null;
 }> {
-  const curveAt = kind === ReaderKind.DbcGraduated ? curveConfigOf(metric) : null;
+  const curveAt = takesCurveConfig(kind) ? curveConfigOf(metric) : null;
   const curve = curveAt ? await readAt(rpc, curveAt) : null;
   const poolAt =
     kind === ReaderKind.PoolPriceAverage && metric ? poolOpeningAccounts(metric.owner, metric.data, usdcMint) : null;

@@ -97,7 +97,8 @@ export const POT_REFUSALS: Partial<Record<BrotErrorName, Said>> = {
   ReturnBelowMinimum: ["The pot moved while this was prepared.", "Review again: the amount you would receive changed."],
   JoinWhilePaused: ["New entries are paused.", "Entries come back when the pause ends."],
   OpenWhilePaused: ["New questions are paused.", "Openings come back when the pause ends."],
-  OperatorCannotJoin: ["Brot's own keys cannot join.", "Join from your own wallet."],
+  // Sprint 54 [PROP], privacy M1: a house demonstration may name a third party's wallet, so the line no longer says only Brot's own keys.
+  OperatorCannotJoin: ["The wallets named for this demonstration cannot join.", "Anyone else can join from their own wallet."],
   FormatNotOpen: ["This kind of question is not open now.", "The team opens each one with a switch."],
   FormatsSectionUnset: ["This kind of question is not open now.", "The team opens each one with a switch."],
   SourceNotPublic: ["This kind of value is not open to every wallet yet.", "The team opens each one with a switch."],

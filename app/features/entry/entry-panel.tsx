@@ -81,7 +81,7 @@ export function EntryPanel({
 
   const c = data.campaign;
   const inputs = data.metric
-    ? { campaign: c, config: data.config, entry: data.mine, metric: data.metric, chain: data.chain }
+    ? { campaign: c, config: data.config, entry: data.mine, metric: data.metric, chain: data.chain, baker: wallet ?? undefined }
     : null;
   const amount = parseSol(text);
   const estimate = amount !== null ? safely(inputs, side, amount) : null;

@@ -5,13 +5,14 @@
  *          rounded; one guess per wallet, so a wallet that has guessed sees its guess and may only add money), the standing, the value
  *          once measured, the radius and the winners in plain words, and the 30-day backstop. Pure, so a test reads it; `null` for any pot
  *          that is not a typed guess's. No figure of what a guess would pay is made here: where the value lands decides it.
- * Version: 0.1.0
- * Sprint:  52 (lane qw)
+ * Version: 0.1.1 (Sprint 54: a pot whose snapshot will be one-sided is told as unpaid before it, not only one with nothing outside; 0.1.0)
+ * Sprint:  52 (lane qw); 54
  */
 import {
   Currency,
   Format,
   formatUtc,
+  guessSnapshotMode,
   onGuessGrid,
   potPublicState,
   PotSettleMode,
@@ -117,7 +118,13 @@ export function guessPageModel(a: {
   const confirmedRadius = view?.confirmed ? view.radius : null;
   // What the snapshot decided (`null` until `pot_finalize`): a one-sided pot paid no winner; a split shares the pot among the closest.
   const mode = state.settleMode;
-  const unpaidSoon = view?.confirmed === true && mode === null && guessAllWithin(a.pot);
+  // Before it, the snapshot the pot WILL take decides (Sprint 54, the Sprint 53 delta red team's L1): a little money outside the radius
+  // settles one-sided too, so "nothing lay outside" is not the test. If the mirror cannot say, only a pot with nothing outside is unpaid.
+  const coming = view?.confirmed === true && mode === null ? guessSnapshotMode(a.pot) : null;
+  const unpaidSoon =
+    coming === null
+      ? view?.confirmed === true && mode === null && guessAllWithin(a.pot)
+      : coming === PotSettleMode.OneSided;
   const unpaid = mode === PotSettleMode.OneSided || unpaidSoon;
   const shared = mode === PotSettleMode.Split;
   // No band over a pot that paid no winner: it would read as the winners' (fix round, the picture's band).

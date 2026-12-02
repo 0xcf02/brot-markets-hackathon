@@ -5,7 +5,7 @@
  *          used), the day of the result, the kind's tile in the dark palette, and the card's input. Pure, so tests
  *          read it. The campaign comes from its account (the live page) or from the read API once it closed. Since
  *          2026-11-16 the view carries the settlement a shared link names, and the server's card uses it too.
- * Version: 0.4.0 (the fix round: the figures in ./figures.ts, a null `house_demo` hides on every opening; 0.3.0, the shared link's key; 0.2.0, a closed campaign's win; 0.1.0, the first screen)
+ * Version: 0.4.1 (Sprint 54: a house demonstration of kinds 9 to 18 is none to win; 0.4.0, the fix round: the figures in ./figures.ts, a null `house_demo` hides on every opening; 0.3.0, the shared link's key; 0.2.0, a closed campaign's win; 0.1.0, the first screen)
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 import { Outcome, ReaderKind, type Campaign } from "@brot/sdk/read";
@@ -21,6 +21,7 @@ import { CAKE_COPY } from "@/features/cake/copy";
 import { itemCakeOf } from "@/features/cake/naming";
 import { kindAnswers } from "@/features/cake/view";
 import { amountOf, dayOf, shortDayOf, usdOf } from "./figures";
+import { isHouseDemo } from "./house-demo";
 import { shareKeyOf } from "./share-link";
 
 export { amountOf, countOf, dayOf, shortDayOf, usdOf } from "./figures";
@@ -102,8 +103,9 @@ export const winCampaignOf = (c: Campaign): WinCampaign => ({
 /** A closed campaign as the read API gives it (the account is gone once every payout went out). */
 export const closedWinCampaignOf = (c: ClosedCampaign): WinCampaign => ({
   // Sprint 48 and the fix round: a kind 19 win shows only on the indexer's `house_demo: false`; true, null (it cannot tell)
-  // and absent all hide it, on every opening, as My wins does (QUESTION-FORMATS-SPEC section 7.9, rule 3).
-  demo: c.kind === "CakeAnswer" && c.house_demo !== false,
+  // and absent all hide it, on every opening, as My wins does (QUESTION-FORMATS-SPEC section 7.9, rule 3). Sprint 54: and a
+  // house opening of kinds 9 to 18, whatever the indexer's flag says (the client reads the rule from `origin` and `kind` too).
+  demo: (c.kind === "CakeAnswer" && c.house_demo !== false) || isHouseDemo(c),
   id: BigInt(c.id),
   money: c.currency === "Usdc" ? "USDC" : "SOL",
   kind: c.kind,

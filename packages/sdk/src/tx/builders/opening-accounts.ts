@@ -3,10 +3,10 @@
  *          (the feed's sponsored account for the price kind, the only one the program accepts there), the campaign
  *          and its vault, the question marker at the PDA of the key the program computes, and `DbcGraduated`'s pool
  *          config, or `PoolPriceAverage`'s pool record, mint and two vaults, after the listed accounts, read-only.
- * Version: 0.2.2 (Sprint 43: the pool-price kind's four accounts; 0.2.1, Sprint 29: the currency in the key; the
+ * Version: 0.2.3 (Sprint 54: kind 14 takes the curve config too; 0.2.2, Sprint 43: the pool-price kind's four accounts; 0.2.1, Sprint 29: the currency in the key; the
  *          co-creator and the token tail after the listed accounts)
  * Sprint:  25 (house campaigns and Levain credits; moved out of ./campaign.ts, which `buildOpenCampaign` still uses); 29;
- *          43
+ *          43; 54
  *
  * A builder checks nothing a program rule decides: ../../read/validate/open-campaign.ts mirrors the paid opening's
  * rules for the preview, and the program decides (A-10).
@@ -23,6 +23,10 @@ const NO_CO_CREATOR = "11111111111111111111111111111111";
 
 /** The schedule's default deadline grid of the question key (V5-PROGRAM-SPEC section 3.2), when none is passed. */
 export const DEFAULT_QUESTION_GRID_SECS = 300;
+
+/** The curve kinds that pass the pool's `PoolConfig` after the listed accounts: kind 5 and, since Sprint 53, kind 14. */
+export const takesCurveConfig = (kind: number): boolean =>
+  kind === ReaderKind.DbcGraduated || kind === ReaderKind.DbcGraduatedWithin;
 
 /** The question an opening asks; the price-only and epoch-only fields default to zero. */
 export type QuestionArgs = {
@@ -47,7 +51,7 @@ const feedBytes = (feedId: Uint8Array | string | undefined) =>
 
 /**
  * The accounts and the canonical bytes of an opening: the metric account defaults to the feed's sponsored account for
- * the price kind, the other kinds must name theirs; only `DbcGraduated` takes a curve config, and only
+ * the price kind, the other kinds must name theirs; only `DbcGraduated` and `DbcGraduatedWithin` take a curve config, and only
  * `PoolPriceAverage` the pool's four accounts (Sprint 43); the question marker is at the config's
  * `question_deadline_grid_secs` (`questionGridSecs`, 300 by default; any other address is `PdaMismatch`).
  */
@@ -62,8 +66,9 @@ export async function openingAccounts(a: {
   if (feedId.length !== 32) throw new RangeError("feedId must be 32 bytes");
   const metricAccount = a.metricAccount ?? (readsFeed(a.args.kind) ? await sponsoredPriceAddress(feedId) : undefined);
   if (!metricAccount) throw new RangeError("this kind needs its metric account");
-  const graduation = a.args.kind === ReaderKind.DbcGraduated;
-  if (graduation !== (a.curveConfig !== undefined)) throw new RangeError("only DbcGraduated takes a curve config");
+  const graduation = takesCurveConfig(a.args.kind);
+  if (graduation !== (a.curveConfig !== undefined))
+    throw new RangeError("only DbcGraduated and DbcGraduatedWithin take a curve config, and both need it");
   const pool = a.args.kind === ReaderKind.PoolPriceAverage;
   if (pool !== (a.poolAccounts !== undefined) || (pool && a.poolAccounts?.length !== POOL_OPENING_ACCOUNTS))
     throw new RangeError("only PoolPriceAverage takes the pool's record, mint and two vaults, all four");
@@ -105,7 +110,7 @@ export const withCurveConfig = (ix: Instruction, curveConfig?: Address, poolAcco
 
 /** How many accounts an opening of `kind` passes after its listed ones, before the co-creator and the token tail. */
 export const kindAccountCount = (kind: number): number =>
-  kind === ReaderKind.DbcGraduated ? 1 : kind === ReaderKind.PoolPriceAverage ? POOL_OPENING_ACCOUNTS : 0;
+  takesCurveConfig(kind) ? 1 : kind === ReaderKind.PoolPriceAverage ? POOL_OPENING_ACCOUNTS : 0;
 
 /** V1 (Sprint 29): an opening's co-creator, who signs too, and its split in bps of the creator share (0 to 10,000). */
 export type CoCreator = { signer: TransactionSigner; shareBps: number };

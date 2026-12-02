@@ -7,8 +7,8 @@
  *          Later sprints add each D and H row of the new formats as its sprint opens it: Sprint 46 the three of kinds 9
  *          and 10 (50, 51 and 52, ./rows-clock-stake.ts); Sprint 47 the three of kind 19 (53, 54 and 55,
  *          ./rows-cake.ts), 54 not offered on devnet [FD 2026-11-24]; Sprint 48 kind 19's F2, 137 (the same file).
- * Version: 0.1.6 (Sprint 52: rows 79 and 81, the typed guess, ./rows-pot-guess.ts; 0.1.5, Sprint 51: rows 85 to 87, 90, 91, 93, 95, 97 and 98, the pot's F8 to F11, ./rows-pot-more.ts; 0.1.4, Sprint 50: rows 63, 68, 71 and 76, the pot's F4 and F5, ./rows-pot.ts; 0.1.3, Sprint 48: row 137; 0.1.2, Sprint 47: rows 53 to 55; 0.1.1, Sprint 46: rows 50 to 52)
- * Sprint:  44 (lane qw); 46; 47; 48; 50; 51
+ * Version: 0.1.7 (Sprint 54: row 27 and the eight of Sprint 54, ./rows-house.ts, all hidden; 0.1.6, Sprint 52: rows 79 and 81, the typed guess, ./rows-pot-guess.ts; 0.1.5, Sprint 51: rows 85 to 87, 90, 91, 93, 95, 97 and 98, the pot's F8 to F11, ./rows-pot-more.ts; 0.1.4, Sprint 50: rows 63, 68, 71 and 76, the pot's F4 and F5, ./rows-pot.ts; 0.1.3, Sprint 48: row 137; 0.1.2, Sprint 47: rows 53 to 55; 0.1.1, Sprint 46: rows 50 to 52)
+ * Sprint:  44 (lane qw); 46; 47; 48; 50; 51; 54
  *
  * Nothing here is shown on a page yet: every new kind, format and word stays hidden while its switch is off. Every
  * Portuguese text, every template but the site's own English and every example after the first is a proposal [PROP]
@@ -25,6 +25,7 @@ import { CLOCK_STAKE_ROWS } from "./rows-clock-stake";
 import { MORE_BLOCKED_ROWS } from "./rows-blocked-more";
 import { LEDGER_ROWS } from "./rows-ledger";
 import { MAINNET_ROWS } from "./rows-mainnet";
+import { HOUSE_ROWS } from "./rows-house";
 import { OTHER_OPEN_ROWS } from "./rows-open";
 import { PRICE_ROWS } from "./rows-price";
 import type { CatalogueRow, CatalogueStatus } from "./types";
@@ -44,6 +45,7 @@ export const CATALOGUE: readonly CatalogueRow[] = [
   ...POT_ROWS,
   ...POT_MORE_ROWS,
   ...POT_GUESS_ROWS,
+  ...HOUSE_ROWS,
   ...MAINNET_ROWS,
   ...LEDGER_ROWS,
   ...BLOCKED_ROWS,

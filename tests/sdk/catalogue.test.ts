@@ -2,11 +2,11 @@
  * Purpose: the question catalogue as data (`CATALOGUE`, packages/sdk/src/read/catalogue) held to its sources: every row's
  *          class, format and number against docs/technical/QUESTION-EXPANSION-INVENTORY.md's own table, the 22 that open
  *          today on a kind the devnet build opens, the three of kinds 9 and 10 (Sprint 46) and the three of kind 19
- *          (Sprints 47 and 48), the counts (D 25, H 4, M 20, X 24), every record whole (template, words and three
+ *          (Sprints 47 and 48), the counts (D 35, H 18, M 20, X 24: nine of the H are the house readers' sprint, hidden), every record whole (template, words and three
  *          examples in both languages), and the words of QUESTION-FORMATS-SPEC section 14 (the manipulable sentences
  *          and the rest) verbatim. The manipulable rule: the kinds the spec names (3, 4 and 10) and the four the founder
  *          chose for (1, 2, 5 and 7, FD 2026-11-24), all "Anyone with money". Needs no binary.
- * Version: 0.5.0 (Sprint 48: row 137, F2 on a pool's yield; 0.4.0, Sprint 47: rows 53 to 55, 54 not offered on devnet,
+ * Version: 0.5.1 (Sprint 54: the header's counts follow the assert; 0.5.0, Sprint 48: row 137, F2 on a pool's yield; 0.4.0, Sprint 47: rows 53 to 55, 54 not offered on devnet,
  *          55 manipulable by its source; 0.3.0, Sprint 46: rows 50 to 52 behind their switches; K1, K2, K5 and K7
  *          confirmed; 0.2.0, the fix round)
  * Sprint:  44 (lane qw); 46; 47; 48
@@ -43,7 +43,7 @@ describe("the question catalogue as data", () => {
     }
   });
 
-  test("the 22 that open today, the 3 a new reader and the 3 a new format opens, then M and X: D 35, H 9, M 20, X 24 (with the pots'", () => {
+  test("the 22 that open today, the 3 a new reader and the 3 a new format opens, then M and X: D 35, H 18, M 20, X 24 (nine of the H hidden, the house readers' sprint)", () => {
     const inventory = inventoryRows();
     const opens = [...inventory].filter(
       ([, r]) => (r.status === "D" || r.status === "H") && r.build.startsWith("none"),
@@ -81,10 +81,10 @@ describe("the question catalogue as data", () => {
       expect(R.catalogueRow(n)).toMatchObject({ status: "H", devnetBuildOpens: false, kind: null });
       expect(R.catalogueRow(n)?.why).toContain("house demonstration");
     }
-    // Sprint 52: 79, the typed guess on SOL's close, opens from the site; 81, a house guess, waits for Sprint 53's reader.
+    // Sprint 52: 79, the typed guess on SOL's close, opens from the site; 81, a house guess, waits for the client's counter subjects (the program reads them since Sprint 54).
     expect(R.catalogueRow(79)).toMatchObject({ status: "D", devnetBuildOpens: true, format: "F7", kind: null });
     expect(R.catalogueRow(81)).toMatchObject({ status: "H", devnetBuildOpens: false, format: "F7" });
-    expect(R.catalogueRow(81)?.why).toContain("Sprint 53");
+    expect(R.catalogueRow(81)?.why).toContain("counter subjects");
     const demos = [68, 81, 87, 91, 95];
     const built = R.CATALOGUE.filter((row) => row.devnetBuildOpens);
     const offered = [
@@ -95,9 +95,12 @@ describe("the question catalogue as data", () => {
     expect(built).toHaveLength(38);
     const later = [...inventory].filter(([, r]) => r.status === "M" || r.status === "X").map(([n]) => n);
     const notOffered = R.CATALOGUE.filter((row) => !row.devnetBuildOpens).map((row) => row.n);
-    expect(notOffered).toEqual([...later, 54, ...demos].sort((a, b) => a - b));
+    // Sprint 54: 27 and the eight of the house readers' sprint are in the catalogue, hidden (./rows-house.ts).
+    const houseHidden = [27, 34, 40, 41, 49, 61, 65, 70, 78];
+    expect(notOffered).toEqual([...later, 54, ...demos, ...houseHidden].sort((a, b) => a - b));
+    for (const n of houseHidden) expect(R.catalogueRow(n)).toMatchObject({ status: "H", devnetBuildOpens: false });
     expect(R.catalogueRow(54)?.why).toContain("[FD 2026-11-24]");
-    expect(R.catalogueCounts()).toEqual({ D: 35, H: 9, M: 20, X: 24 });
+    expect(R.catalogueCounts()).toEqual({ D: 35, H: 18, M: 20, X: 24 });
     expect(new Set(R.CATALOGUE.map((row) => row.n)).size).toBe(R.CATALOGUE.length);
   });
 
