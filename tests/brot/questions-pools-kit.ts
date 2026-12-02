@@ -1,12 +1,12 @@
 /**
- * Purpose: what the LiteSVM tests of kinds 11 to 14 share (QUESTION-FORMATS-SPEC sections 3.3, 5.3, 6.1, 7.9 and 12;
- *          questions 26, 27, 28, 31 and 35, Sprint 53): a USDC world with the four kinds switched on for every origin and
- *          the formats section set (the four sources public only when asked); the captured pools written into it (DAMM
+ * Purpose: what the LiteSVM tests of kinds 11 to 15, 17 and 18 share (QUESTION-FORMATS-SPEC sections 3.3, 5.3, 6.1, 7.9 and 12;
+ *          questions 26, 27, 28, 31, 34, 35, 41 and 49, Sprints 53 and 54): a USDC world with the kinds switched on for every
+ *          origin and the formats section set (the sources public only when asked); the captured pools written into it (DAMM
  *          v2's two mainnet pools as they are; Raydium's CLMM pool re-owned to a program the devnet build reads; a DBC
- *          pool edited into a time-launched curve, REAL bytes with two fields changed; a SYNTHETIC older-AMM pool); and an
- *          opening of any of the four is ./questions-pools-open.ts's. Kind 12 is out of the
- *          program's `has_reader` (no real byte): its bit is switched on here so a test can show it still opens nowhere.
- * Version: 0.2.0 (Sprint 53's fix round: `OPEN_KINDS`, `windowDeadline`, an optional edited DAMM pool for the mode byte)
+ *          pool edited into a time-launched curve, REAL bytes with two fields changed; the REAL older-AMM pool, pepper
+ *          curve, Kamino vault and hub burn state, each EDITED where a scenario moves its counter); an opening of any of
+ *          them is ./questions-pools-open.ts's. Kind 16 is switched on too, so a test can show it opens nowhere.
+ * Version: 0.3.0 (Sprint 54's fix round: the header names what is held now; 0.2.0, Sprint 53's fix round: `OPEN_KINDS`, `windowDeadline`, an optional edited DAMM pool for the mode byte)
  * Sprint:  53 (kinds 11 to 14 and the house demonstrations)
  */
 import { address, type Address } from "@solana/kit";
@@ -77,7 +77,7 @@ export const DAMM_POOL = address(FIXTURES["damm-sol-usdc"]!.address);
 export const CLMM_POOL = address(FIXTURES["pool-clmm-sol-usdc"]!.address);
 export const DBC_POOL = address(FIXTURES["dbc-pool-stage0"]!.address);
 export const DBC_CONFIG = address(FIXTURES["dbc-config-85sol"]!.address);
-/** A synthetic older-AMM pool: no account of Meteora's older AMM is in the fixtures. */
+/** The REAL older-AMM pool (`house-amm-pool-mainnet`, Meteora's Eo7WjKq6...), 952 bytes. */
 export const AMM_POOL = address(FIXTURES["house-amm-pool-mainnet"]!.address);
 export const CURVE = address(FIXTURES["house-pepper-curve-devnet-a"]!.address);
 export const VAULT = address(FIXTURES["house-kamino-vault-mainnet-a"]!.address);

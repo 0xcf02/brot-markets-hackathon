@@ -61,7 +61,7 @@ export function requireFormatsForOpening(kind: number, config: Pick<GlobalConfig
   if (!expansionHasReader(kind)) return;
   const section = storedFormats(config);
   if (section === null) return refuse("FormatsSectionUnset");
-  // Sprint 53 (`readers/subject_floor.rs`): kinds 10 to 14 need their source's floor above zero, the house's opening too.
+  // Sprint 53 (`readers/subject_floor.rs`): kinds 10 to 15, 17 and 18 need their source's floor above zero, the house's opening too (kind 9's Clock has none).
   const floored = (EXPANSION_READERS as Partial<Record<number, SubjectSource>>)[kind];
   if (kind !== ReaderKind.ClockAtLeast && floored !== undefined && (section.subjectFloorsUsd[floored] ?? 0n) === 0n)
     refuse("SubjectBelowFloor");

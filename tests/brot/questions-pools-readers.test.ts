@@ -5,7 +5,7 @@
  *          red team M4), Raydium's devnet program as the one CLMM owner, and each adjacent pair of rows broken at once to pin the
  *          order. Pools are REAL mainnet bytes (a DAMM v2 pool, Raydium's CLMM pool RE-OWNED to the devnet program), EDITED where a
  *          test name says so. Needs the SBF build (the devnet one). Filter: `bun test tests/ -t "the readers' rows"`.
- * Version: 0.1.0
+ * Version: 0.2.0 (Sprint 54's fix round: the captured pools under their own programs, kind 13's open_time; 0.1.0)
  * Sprint:  53 (kinds 11 to 14 and the house demonstrations)
  */
 import { describe, test } from "bun:test";
@@ -75,6 +75,32 @@ describe("kinds 11 and 13: the readers' rows on the binary", () => {
     }
     setFixture(w.client, "pool-clmm-sol-usdc", { owner: RAYDIUM_MAINNET });
     expectError((await clmm(w)).sent, "ReaderWrongOwner");
+  });
+
+  test("kind 13 opens on PancakeSwap's and Stabble's captured pools under their OWN programs, unedited", async () => {
+    const w = await poolsWorld();
+    // Each capture at its own address and owner (no re-owning): fresh devnet pools hold zero, Stabble's mainnet pool real fees.
+    for (const [name, counter] of [
+      ["house-clmm-pancakeswap-devnet", 0n],
+      ["house-clmm-stabble-mainnet", 3_165_499n],
+    ] as const) {
+      const pool = setFixture(w.client, name);
+      expectOk((await clmm(w, { metric: pool.address, target: counter + 1_000_000_000n })).sent);
+    }
+  });
+
+  test("kind 13: a Raydium pool that opens after the deadline is AnswerImpossibleAtBirth, at the deadline it opens (open_time EDITED at 1,080)", async () => {
+    const w = await poolsWorld();
+    const deadlineAt = now(w.client) + 7n * P.DAY;
+    const opensAt = (unix: bigint) =>
+      setFixture(w.client, "pool-clmm-sol-usdc", {
+        owner: RAYDIUM_DEVNET,
+        mutate: (data, view) => view.setBigUint64(1_080, unix, true),
+      });
+    opensAt(BigInt(deadlineAt) + 1n);
+    expectError((await clmm(w, { deadlineAt })).sent, "AnswerImpossibleAtBirth");
+    opensAt(BigInt(deadlineAt));
+    expectOk((await clmm(w, { deadlineAt })).sent);
   });
 
   test("a pool with its mints EDITED to no wrapped-SOL side is PoolHasNoSolSide, in kind 11 (mints at 168 to 231) and kind 13 (73 to 136)", async () => {
