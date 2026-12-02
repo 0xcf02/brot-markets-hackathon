@@ -10,7 +10,7 @@
  *          which the campaign page uses for a closed id; an address reused after a close has one item per opening.
  *          Paged by `limit` (1 to 100, 100 by default) and `offset`. Reads only; adds to TP §6, changes nothing in it.
  *          Since Sprint 48 (lane qs), `house_demo`: a kind 19 opening whose Cake is a house demonstration (section
- *          7.9, cakes.ts), so the site keeps a closed demonstration off its win surfaces; false on every other kind;
+ *          7.9, cakes.ts), so the site keeps a closed demonstration off its win surfaces; since Sprint 54 a house opening of kinds 9 to 18 too; false on every other;
  *          since its second fix round `null` when the indexer cannot tell (no `CakeCreated` found for the opening).
  *          The shared-win route (`/api/v1/wins/:key`, shared-win.ts) embeds one item, so it carries the field too.
  *          Since Sprint 49, `cake`: what names a kind 19 opening's answers (its format, its subjects by group,
