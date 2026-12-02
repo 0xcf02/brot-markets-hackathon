@@ -47,6 +47,23 @@ describe("counter guess (question 81)", () => {
     );
   });
 
+  test("a counter names no feed: a stray feed_index is refused, so one question has one encoding", async () => {
+    const r = await opened(false);
+    const [pool] = await addresses(1);
+    setDamm(r.w, pool!, { lpA: 1n });
+    const guess = (feedIndex: number) =>
+      ask(r.w, {
+        format: PotFormat.Guess,
+        answerCount: 0,
+        counters: [{ pool: pool! }],
+        values: [0n, 100n, 10n],
+        operators: [r.pool, ZERO],
+        marks: [{ feed_index: feedIndex }],
+      });
+    expectError((await openPot(r.w, guess(3), "house", { extra: [pool!] })).sent, "CakeContentInvalid");
+    expectOk((await openPot(r.w, guess(0), "house", { extra: [pool!] })).sent);
+  });
+
   for (const usdc of [false, true]) {
     test(`${usdc ? "USDC" : "SOL"}: the measured value is the growth; the right claim confirms, wrong ones are recounted, every unit has a payee`, async () => {
       const rows = CROWD.map(([g]) => ({ guess: g }));

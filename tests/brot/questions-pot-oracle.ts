@@ -56,7 +56,7 @@ export type PotAsk = {
   /** DBC curves (question 68, F4 on stamps), in ascending address order: one subject each, and a last answer "none". */
   curves?: Address[];
   /** Sprint 51: each subject's `field` and `direction` (a race's absolute or percent target and its way; F9's slot or epoch). */
-  marks?: { field?: number; direction?: number; group?: number }[];
+  marks?: { field?: number; direction?: number; group?: number; feed_index?: number }[];
   /** Sprint 54: DAMM v2 or CLMM pools whose fee counters are the subjects (questions 67, 81 and 100), in ascending address order. */
   counters?: { pool: Address; source?: number; field?: number }[];
 };
