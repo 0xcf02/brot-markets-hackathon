@@ -5,12 +5,15 @@
  *          says a race is behind when its unread minutes pass one run's scan (30); the pass then serves the races in step first, each group by the
  *          nearest book close. Counted: with the budget a catching-up race spends whole, the race in step still reads its minute every run, and the
  *          race catching up gets the rest; without the order the same run reads nothing of the race in step.
- * Version: 0.1.0
+ *          Fix round (the red team's L7): "in step first" must not spend the whole minute at the request cap with enough races in step (60 at the default
+ *          cap, 5 at the least): while a race is catching up the races in step may use at most half of the minute's requests, so it gets the rest.
+ * Version: 0.2.0
  * Sprint:  54 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
 import { potCakeAddress } from "@brot/sdk/read";
 
+import { RaceCap } from "../src/race-cap";
 import { catchingUp, racePass } from "../src/race-pass";
 import { scanOf } from "../src/race-state";
 import { KEY } from "./kit/accounts";
@@ -78,5 +81,32 @@ describe("the races' pass: in step before catching up", () => {
     await racePass(r.deps, [r.step.task, r.behind.task], null, r.report);
     expect(frontierOf(r, r.behind.task.cakeAt)).toBe(NOW - 1n * M); // up to the last minute whose proof can exist (five seconds settle)
     expect(frontierOf(r, r.step.task.cakeAt)).toBe(NOW - 1n * M);
+  });
+});
+
+describe("the red team's L7: in step first cannot starve the race catching up", () => {
+  const capped = async (perMin: number, stepUnread: bigint, behindToo = true) => {
+    const r = await two();
+    r.deps.memory.raceCap = new RaceCap(perMin);
+    r.deps.budgetMs = 60_000; // the cap, not the time, is what runs out
+    scanOf(r.deps.memory.race, r.step.task.cakeAt).frontier = NOW - stepUnread * M; // in step (30 unread minutes or fewer) but with many minutes to read
+    if (!behindToo) scanOf(r.deps.memory.race, r.behind.task.cakeAt).frontier = NOW - 5n * M;
+    await racePass(r.deps, [r.step.task, r.behind.task], null, r.report);
+    const inStep = r.asked.filter((m) => m > NOW - (stepUnread + 2n) * M).length;
+    return { r, inStep, others: r.asked.length - inStep };
+  };
+  for (const perMin of [60, 10, 5])
+    test(`a cap of ${perMin} a minute: the race in step takes at most half (${Math.ceil(perMin / 2)}), the one catching up the rest`, async () => {
+      const { r, inStep, others } = await capped(perMin, 28n);
+      const wanted = 27; // the race in step has 27 whole minutes to read: at the default cap of 60 it needs less than half, so the limit is not reached
+      expect(inStep).toBe(Math.min(Math.ceil(perMin / 2), wanted));
+      expect(others).toBe(perMin - inStep);
+      expect(r.deps.memory.raceCap.used(r.clock())).toBe(perMin);
+      expect(r.deps.memory.raceCap.stepLimit).toBeNull(); // the pass leaves no limit behind
+    });
+  test("with no race catching up the races in step keep the whole minute (the limit applies only while one is behind)", async () => {
+    const { r, inStep, others } = await capped(10, 28n, false);
+    expect([inStep, others]).toEqual([10, 0]);
+    expect(r.deps.memory.raceCap.stepLimit).toBeNull();
   });
 });

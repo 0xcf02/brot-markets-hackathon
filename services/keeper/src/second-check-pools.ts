@@ -2,17 +2,17 @@
  * Purpose: the second read of kinds 11 to 18 (a pool's fee counter, a curve's graduation within a window, a vault's fees, a hub's burn counter; Sprint 54, lane qs), which the SDK's
  *          `recheck` does not name: its default arm answers "the epoch stake is read by syscall", which is false for them and, being "not checked"
  *          and not final, would read the campaign's metric account through RPC B on every pass for the whole review window for nothing. What a
- *          later read of such a pool can say about the recorded value: a protocol-fee counter of a DAMM v2 pool is claimed by its owner and falls
- *          back (it can be below the recorded value on a YES that was true), the CLMM's total only grows but may pass a target a NO was recorded
- *          against after the deadline, and a curve's graduation stamp is read against a launch time the campaign does not keep: so no later read
- *          proves or disproves the recorded outcome, and nothing is compared. A void read nothing, so it is final; a YES or a NO is "not checked"
- *          and NOT final: the existing rule then queues it as `second_read_unchecked` once, in the review's last hour, so a person looks at every
- *          resolution of these kinds before it can be paid (a house demonstration at most: they open on the house path). No RPC call is made here.
+ *          later read of such a pool can say: the counters the program reads only GROW (a DAMM v2 pool's `metrics.total_protocol_*` and the other
+ *          cumulative counters of kinds 11, 13 and 17: collecting fees does not reset them, `readers/values/damm_v2_fees.rs`), so a later read at or
+ *          above the target could in principle confirm a recorded YES, though never disprove a NO; kinds 12, 14 and 18 and a stamp written once
+ *          (15) have no later read that proves what stood at the resolution. THE KEEPER DOES NOT MAKE THESE READS: the comparison belongs to the SDK's
+ *          `recheck` (lane `qw`'s mirror), so for now nothing is compared. A void read nothing, so it is final; a YES or a NO is "not checked" and NOT
+ *          final: the existing rule then queues it as `second_read_unchecked` once, in the review's last hour, so a person can look at it before it is
+ *          paid (a house demonstration at most: they open on the house path). The queue is a line in a file, not a hold, and the second read runs
+ *          only in the standby (`standby-loop.ts`): the review window ends and the campaign is finalized whether or not anyone looked. No RPC call is made here.
  *          Kind 16 is out of the program's readers (its field is a balance anyone can lower, so it does not open; lane qp-b's interface, 2026-12-01)
  *          and is named so that a return needs no second edit; kind 12 is back in them (its offset proven from the program's layout, not from a
- *          before and after capture). Kinds 15 (a curve's `graduated_at`, a stamp the reader reads from the
- *          account's own phase), 17 (a vault's performance-fee counter, which only grows) and 18 (the hub's `total_hub_burned`, which a devnet reset can
- *          clear) have no read either that proves the recorded outcome as it stood at the resolution: a later value is only ever a later one.
+ *          before and after capture).
  * Version: 0.2.0 (Sprint 54: kinds 15 to 18 too; 0.1.0, kinds 11 to 14)
  * Sprint:  54 (lane qs). The SDK's `recheck` for these kinds is lane `qw`'s; when it names them, replace this arm by it.
  */

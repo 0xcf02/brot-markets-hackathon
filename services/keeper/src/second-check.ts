@@ -119,6 +119,8 @@ export function checkCampaign(kind: ReaderKind, at: Address, deps: Deps, listed?
   if (kind === ReaderKind.StakeShareAtLeast) return checkStakeShare();
   if (kind === ReaderKind.ClockAtLeast) return checkClock(deps.rpcB, at);
   if (kind === ReaderKind.CakeAnswer) return checkCakeAnswer(deps, at, listed);
-  if (isPoolKind(kind)) return Promise.resolve(checkPoolKind(listed)); // Sprint 54: kinds 11 to 18, no read of its own (second-check-pools.ts)
+  // Sprint 54: kinds 11 to 18, no read of its own (second-check-pools.ts). THIS ARM MUST GO when lane `qw`'s `recheckPools` is merged (the train does it): it answers
+  // first, "not checked, not final", and would SHADOW the real recheck below (`checkOther`), so nothing would ever be compared.
+  if (isPoolKind(kind)) return Promise.resolve(checkPoolKind(listed));
   return kind === ReaderKind.PriceTouch ? checkPrice(deps.rpcB, at) : checkOther(deps.recheck, at);
 }

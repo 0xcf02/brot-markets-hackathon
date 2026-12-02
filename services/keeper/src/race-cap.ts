@@ -14,7 +14,7 @@
  *          A cap below `MIN_RACE_REQUESTS_PER_MIN` (5: a joint ask and the four feeds of a race alone) would never finish one minute of
  *          one race: it is refused at start with its reason, never silently kept.
  *          The cold catch-up of a 30-day race is 43,200 minutes, one request each: 12 hours at the default 60 a minute.
- * Version: 0.2.0 (the fix round: one pause a burst, the floor, the refusal; 0.1.0)
+ * Version: 0.3.0 (Sprint 54: `stepLimit`, the in-step group's half of the minute; 0.2.0, the fix round: one pause a burst, the floor, the refusal; 0.1.0)
  * Sprint:  52 (lane qs)
  */
 import { HermesRefused, type HermesClient } from "./pyth-hermes";
@@ -38,8 +38,14 @@ export class RateCapped extends Error {
 
 export class RaceCap {
   private readonly at: number[] = [];
+  private readonly stepAt: number[] = [];
   private pausedUntil = 0;
   private limits = 0;
+  /**
+   * Sprint 54's fix round (the red team's L7): while set, the requests now made are a race IN STEP's, and the last minute may hold at most this many
+   * of them (race-pass.ts sets it to half the cap while a race is catching up, so "in step first" cannot spend the whole minute and starve it).
+   */
+  stepLimit: number | null = null;
 
   constructor(readonly perMin = DEFAULT_RACE_REQUESTS_PER_MIN) {}
 
@@ -48,6 +54,11 @@ export class RaceCap {
     if (nowMs < this.pausedUntil) return false;
     while (this.at.length > 0 && nowMs - this.at[0]! >= WINDOW_MS) this.at.shift();
     if (this.at.length >= this.perMin) return false;
+    if (this.stepLimit !== null) {
+      while (this.stepAt.length > 0 && nowMs - this.stepAt[0]! >= WINDOW_MS) this.stepAt.shift();
+      if (this.stepAt.length >= this.stepLimit) return false;
+      this.stepAt.push(nowMs);
+    }
     this.at.push(nowMs);
     return true;
   }

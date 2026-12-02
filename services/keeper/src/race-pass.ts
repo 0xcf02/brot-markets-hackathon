@@ -8,7 +8,7 @@
  *          apart from this pass: a race the pass never reaches (its budget spent by a catching-up race, the duties' time spent,
  *          another duty's throw) is still alerted before its book closes. It needs no scan and no network.
  *          Since Sprint 54 the races in step go before the ones catching up (`catchingUp`): the nearest book close decides within each group.
- * Version: 0.3.0 (Sprint 54: in step first; 0.2.0, the delta round; 0.1.0, the fix round)
+ * Version: 0.4.0 (Sprint 54: in step first, at most half the minute's requests while one catches up; 0.3.0, in step first; 0.2.0, the delta round; 0.1.0, the fix round)
  * Sprint:  51 (lane qs: the fix round, the delta round); 54
  */
 import { CakeState } from "@brot/sdk/read";
@@ -47,9 +47,16 @@ export async function racePass(
   const behind = new Map(tasks.map((t) => [t, catchingUp(t, deps.memory.race)] as const));
   const order = (a: CakeTask, b: CakeTask) =>
     Number(behind.get(a)!) - Number(behind.get(b)!) || Number(a.cake.bookClosesAt - b.cake.bookClosesAt);
-  for (const task of [...tasks].sort(order)) {
-    if (clock() >= until) break;
-    recorded += await touchTasks(task, until);
+  // The red team's L7: with a race catching up, the races in step may use at most half of the minute's requests, so "in step first" cannot starve it.
+  const [cap, anyBehind] = [deps.memory.raceCap, [...behind.values()].some(Boolean)];
+  try {
+    for (const task of [...tasks].sort(order)) {
+      if (clock() >= until) break;
+      cap.stepLimit = anyBehind && !behind.get(task) ? Math.ceil(cap.perMin / 2) : null;
+      recorded += await touchTasks(task, until);
+    }
+  } finally {
+    cap.stepLimit = null;
   }
   report.recorded += recorded;
   if (open && pruneScans(deps.memory.race, open)) deps.memory.persistRace?.();
