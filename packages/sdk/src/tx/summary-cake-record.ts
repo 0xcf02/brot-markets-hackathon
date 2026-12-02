@@ -14,6 +14,7 @@ import { AccountRole, type Address } from "@solana/kit";
 
 import type { Cake } from "../idl/generated/accounts";
 import { Format, SubjectSource } from "../idl/generated/types";
+import { isCounterSource } from "../read/chain/counters";
 import { firstTouchMinute } from "../read/first-minute";
 import { formatUtc } from "../read/format";
 import { plainRecordRefused } from "./builders/pot-record";
@@ -46,6 +47,14 @@ export function recordExtras(
   if (d.what <= 1 && owner === "pot" && cake && plainRecordRefused(cake, d.what === 0 ? "baseline" : "measure"))
     return "the program refuses a plain baseline or measure on a question that records touches or a Clock crossing (BadInstructionData)";
   const named = bitsOf(d.subjects).length;
+  // Sprint 54 (`record_counters::together`): a Cake that reads counters takes every subject in ONE record, and its baseline was read at
+  // birth. Told only for a Cake the screen read; the bytes alone cannot say which Cake they are for.
+  if (d.what <= 1 && cake !== undefined && isCounterSource(cake.subjects[0]?.source ?? -1)) {
+    if (d.subjects !== 2 ** cake.subjectCount - 1)
+      return `a counter Cake takes all of its ${cake.subjectCount} subjects in one record: the program refuses a record that leaves one out (RecordIncomplete)`;
+    if (d.what === 0)
+      return "a counter's baseline was read when the Cake was created: the program refuses another (RecordAlreadyMade)";
+  }
   if (d.what === 3) {
     if (named !== 1) return "a touch names exactly one subject: the program refuses more or fewer (BadInstructionData)";
     if (d.at <= 0n || d.at % 60n !== 0n)

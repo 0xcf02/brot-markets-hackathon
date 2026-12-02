@@ -22,7 +22,7 @@ import { ACCOUNT_LEN_QUESTIONS, SEEDS_QUESTIONS } from "../read/constants-questi
 import { formatSol } from "../read/format";
 import { REREAD_EXTRA_PROOFS_MAX } from "./reread";
 import { recordExtras, recordText } from "./summary-cake-record";
-import { POOLS, questionText, subjectsText, used } from "./summary-cake-question";
+import { passesAccount, questionText, subjectsText, used } from "./summary-cake-question";
 import { findPdaSync } from "./summary-vault";
 
 export { feedName } from "./summary-cake-question";
@@ -64,10 +64,10 @@ const WRONG_SEAT = "the Cake is neither the pot's (`pot_cake`) nor the campaign'
 export function cakeExtras(type: B, d: Record<string, any>, a: Slots, extra: readonly Meta[], ctx: Ctx) {
   switch (type) {
     case B.CakeCreate: {
-      const pools = used(d).filter((s) => POOLS.includes(s.source)).length;
+      const pools = used(d).filter((s) => passesAccount(s.source)).length;
       return extra.length === pools && allReadOnly(extra)
         ? null
-        : "a Cake's creation takes each stake-pool subject's pool, read-only, after the listed accounts, and nothing else";
+        : "a Cake's creation takes each stake-pool or counter subject's pool (or vault), read-only, after the listed accounts, in subject order, and nothing else";
     }
     case B.CakeRecord: {
       const owner = cakeOwnerKind(a);

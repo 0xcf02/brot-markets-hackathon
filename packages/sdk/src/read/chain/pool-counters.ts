@@ -23,7 +23,7 @@ import { Cursor } from "./cursor";
 export const RAYDIUM_CLMM_DEVNET_PROGRAM_ID = address("devi51mZmdwUJGU9hjN27vEz64Gps7uUefqxg27EAtH");
 export const PANCAKE_CLMM_PROGRAM_ID = address("HpNfyc2Saw7RKkQd8nEL4khUcuPhQ7WwY1B2qjx8jxFq");
 export const STABBLE_CLMM_PROGRAM_ID = address("6dMXqGZ3ga2dikrYS9ovDXgHGh5RUsb2RTUj6hrQXhk6");
-const CLMM_OWNERS: readonly string[] = [
+export const CLMM_OWNERS: readonly string[] = [
   RAYDIUM_CLMM_DEVNET_PROGRAM_ID,
   PANCAKE_CLMM_PROGRAM_ID,
   STABBLE_CLMM_PROGRAM_ID,
@@ -32,14 +32,14 @@ const CLMM_OWNERS: readonly string[] = [
 export const AMM_V1_PROGRAM_ID = address("Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB");
 
 /** DAMM v2's `Pool`: 1,112 bytes starting with `sha256("account:Pool")[..8]`. */
-const DAMM_DISCRIMINATOR = [0xf1, 0x9a, 0x6d, 0x04, 0x11, 0xb1, 0x6d, 0xbc] as const;
-const DAMM_LEN = 1_112;
+export const DAMM_DISCRIMINATOR = [0xf1, 0x9a, 0x6d, 0x04, 0x11, 0xb1, 0x6d, 0xbc] as const;
+export const DAMM_LEN = 1_112;
 /** The offsets `values/damm_v2_fees.rs` pins: the mints, `total_protocol_{a,b}_fee` and `collect_fee_mode`. */
 export const DAMM_FEES_AT = { mintA: 168, mintB: 200, protocolA: 600, protocolB: 608, collectFeeMode: 484 } as const;
 /** The one `collect_fee_mode` proven to book a fee in token A. */
-const BOTH_TOKENS = 0;
+export const BOTH_TOKENS = 0;
 /** The last mode the program defines (`CollectFeeMode`: BothToken, OnlyB, Compounding): a wrapped-SOL-as-B pool under a mode past it is `ReaderBadLayout`. */
-const LAST_MODE = 2;
+export const LAST_MODE = 2;
 /** `damm_v2_live.rs`: `protocol_fee_percent` (u8), `activation_point` (u64), `activation_type` (u8: 1 a Unix second) and `pool_status` (u8: 0 enabled). */
 export const DAMM_LIVE_AT = {
   protocolFeePercent: 48,
@@ -47,11 +47,11 @@ export const DAMM_LIVE_AT = {
   activationType: 480,
   poolStatus: 481,
 } as const;
-const BY_TIMESTAMP = 1;
+export const BY_TIMESTAMP = 1;
 
 /** A CLMM `PoolState`: 1,544 bytes starting with `sha256("account:PoolState")[..8]`. */
-const CLMM_DISCRIMINATOR = [0xf7, 0xed, 0xe3, 0xf5, 0xd7, 0xc3, 0xde, 0x46] as const;
-const CLMM_LEN = 1_544;
+export const CLMM_DISCRIMINATOR = [0xf7, 0xed, 0xe3, 0xf5, 0xd7, 0xc3, 0xde, 0x46] as const;
+export const CLMM_LEN = 1_544;
 /** The offsets `values/clmm_fees.rs` pins: the two mints and `total_fees_token_{0,1}`. */
 export const CLMM_FEES_AT = {
   mint0: 73,

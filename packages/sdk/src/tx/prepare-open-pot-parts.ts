@@ -6,11 +6,14 @@
  * Sprint:  49 (lane qw); 52
  */
 import { bytesToHex } from "../read/bytes";
+import { SYSTEM_PROGRAM_ID } from "../read/constants";
+import type { SolanaRpc } from "../read/rpc";
 import type { Currency } from "../read/constants";
 import type { PotAsk } from "../read/pot-ask";
 import { potKeyOf } from "../read/pot-key";
 import { validatePotOpen, type PotOpenCheck, type PotOpenCheckInput } from "../read/validate/pot-open";
 import { CAKE_TRY_AGAIN, laterChain } from "./cake-landing";
+import { readAt } from "./prepare-open-reads";
 
 type Checked = Extract<PotOpenCheck, { ok: true }>;
 
@@ -33,4 +36,18 @@ export async function landingProblem(input: PotOpenCheckInput, now: Checked): Pr
   const chain = laterChain(input.chain, input.pace ?? undefined);
   const later = await validatePotOpen({ ...input, chain, readPriceAt: input.chain });
   return later.ok && bytesToHex(later.questionKey) === bytesToHex(now.questionKey) ? null : CAKE_TRY_AGAIN;
+}
+
+/**
+ * Each subject's own account as it stands (a curve, a pool or a vault the opening passes first after the listed slots); one that is not
+ * there reads as an empty account of the System Program's, which the program refuses as it refuses any account that is not the reader's.
+ */
+export async function subjectAccounts(rpc: SolanaRpc, ask: PotAsk) {
+  return Promise.all(
+    ask.subjects.map(async (s) => {
+      if (!s.account) return null;
+      const got = (await readAt(rpc, s.account)).account;
+      return got ?? { address: s.account, owner: SYSTEM_PROGRAM_ID, data: new Uint8Array(0) };
+    }),
+  );
 }

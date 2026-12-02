@@ -34,8 +34,10 @@ export type CakeSubjectAsk = {
   group?: number;
   /** A price subject's index in this cluster's compiled feed list (`feeds.rs`). */
   feedIndex?: number;
-  /** A stake-pool subject's pool, passed after the listed slots. */
+  /** A stake-pool or counter subject's pool (or vault), passed after the listed slots, in subject order. */
   pool?: Address;
+  /** A counter subject's field (Sprint 54): a DAMM v2 pool's counter 0 to 3, a CLMM pool's total 0 or 1, a vault's 0 to 2; zero otherwise. */
+  field?: number;
 };
 
 /** A two-answer question's compact content (`CompactContent`, section 8.2); the program adds `opens_at`. */
@@ -58,8 +60,15 @@ export type CakeAsk = {
   answerCount?: number;
 };
 
-const POOL_SOURCES: readonly SubjectSource[] = [SubjectSource.StakePoolYield, SubjectSource.StakePoolSize];
-/** Whether a subject of `source` passes its account at the Cake's creation (a stake pool does; a price does not). */
+const POOL_SOURCES: readonly SubjectSource[] = [
+  SubjectSource.StakePoolYield,
+  SubjectSource.StakePoolSize,
+  // Sprint 54: a counter subject passes its pool or vault the same way (`counters.rs`), after the listed slots, in subject order.
+  SubjectSource.DammV2Fees,
+  SubjectSource.ClmmFees,
+  SubjectSource.KaminoVaultFees,
+];
+/** Whether a subject of `source` passes its account at the Cake's creation (a stake pool or a counter does; a price does not). */
 export const subjectPassesAccount = (source: SubjectSource): boolean => POOL_SOURCES.includes(source);
 
 const readonly = (address: Address) => ({ address, role: AccountRole.READONLY });
@@ -70,7 +79,7 @@ function subjectArgs(subjects: readonly CakeSubjectAsk[]) {
     const s = subjects[i];
     return {
       source: s?.source ?? SubjectSource.PythPrice,
-      field: 0,
+      field: s?.field ?? 0,
       group: s?.group ?? 0,
       direction: Direction.Above,
       feedIndex: s?.feedIndex ?? 0,
@@ -93,7 +102,7 @@ export async function buildCakeCreate(a: {
   if ((a.operators?.length ?? 0) > 2) throw new RangeError("a house demonstration names at most two operators");
   for (const s of ask.subjects) {
     if (subjectPassesAccount(s.source) !== (s.pool !== undefined))
-      throw new RangeError("a stake-pool subject names its pool, and only a stake-pool subject does");
+      throw new RangeError("a stake-pool or counter subject names its pool, and only such a subject does");
   }
   const operators = [...(a.operators ?? []), ZERO, ZERO].slice(0, 2);
   const ix = getCakeCreateInstruction({

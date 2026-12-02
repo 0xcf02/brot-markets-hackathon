@@ -79,6 +79,7 @@ export * from "./validate/kinds-questions";
 // demonstration's operator keys at a join (kinds 9 to 18).
 export * from "./chain/pool-counters";
 export * from "./chain/house-readers";
+export * from "./chain/counters";
 export * from "./chain/dbc-window";
 export * from "./validate/kinds-pools";
 export * from "./knowable-pools";
@@ -89,6 +90,14 @@ export * from "./cake-judge";
 export * from "./cake-key";
 export * from "./cake-names";
 export * from "./validate/cake-create";
+export {
+  cakeAsksCounters,
+  checkCounterFields,
+  checkCounterShape,
+  counterBaselineBits,
+  counterSubjectsAtBirth,
+} from "./validate/cake-counters";
+export { checkPotShapeCounters, potAsksCounters, potOnCounters } from "./validate/pot-shape-counters";
 export * from "./validate/cake-opening";
 export { storedContentHash } from "./validate/cake-open";
 // Sprint 49: the pot (its public state from chain time, its question key, the rules of its opening and its join).

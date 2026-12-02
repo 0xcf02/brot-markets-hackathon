@@ -42,7 +42,13 @@ const isCounter = (source: number) =>
  * `lapsed`: whether a missing record's window has passed at `now`, in `epoch`. A counter's baseline is read at birth and never
  * lapses; its measure's window closes `counterGraceSecs` after the deadline (Sprint 54: the train's delta red team, L1).
  */
-export function cakeLapsed(cake: Judged, source: number, what: "baseline" | "measure", now: bigint, epoch: bigint) {
+export function cakeLapsed(
+  cake: Pick<Cake, "content" | "priceGraceSecs" | "counterGraceSecs">,
+  source: number,
+  what: "baseline" | "measure",
+  now: bigint,
+  epoch: bigint,
+) {
   if (isCounter(source)) return what === "measure" && now >= cake.content.deadlineAt + BigInt(cake.counterGraceSecs);
   if (source === SubjectSource.PythPrice) {
     const at = what === "baseline" ? cake.content.opensAt : cake.content.deadlineAt;

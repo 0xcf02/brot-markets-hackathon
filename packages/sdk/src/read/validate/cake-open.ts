@@ -12,6 +12,7 @@ import { SubjectSource } from "../../idl/generated/types";
 import type { GlobalConfig } from "../accounts";
 import type { Cake } from "../../idl/generated/accounts";
 import { cakeContentHash } from "../cake-key";
+import { isCounterSource } from "../chain/counters";
 import type { Cluster } from "../clusters";
 import { campaignAddress } from "../pdas";
 import { cakeAddress } from "../pdas-questions";
@@ -39,6 +40,7 @@ export async function cakeOfOpening(input: OpenCampaignCheckInput, config: Globa
     cluster,
     pools: input.cake.pools,
     pace: input.cake.pace,
+    operators: input.cake.operators,
   });
   const campaign = await campaignAddress(input.args.id);
   const pool = created.source === SubjectSource.StakePoolYield || created.source === SubjectSource.StakePoolSize;
@@ -51,7 +53,8 @@ export async function cakeOfOpening(input: OpenCampaignCheckInput, config: Globa
     content: created.content,
     subjects: created.subjects,
     operators: input.cake.operators,
-    manipulable: pool,
+    // `flags_of`: a stake pool's or a counter's source carries the manipulable flag, by rule.
+    manipulable: pool || isCounterSource(created.source),
   });
   const counts = { format: q.format, subjectCount: q.subjects.length, answerCount: 2 };
   return {

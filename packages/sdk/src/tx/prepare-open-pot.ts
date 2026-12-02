@@ -32,13 +32,14 @@ import {
   type PotOpenCheckInput,
   type PotOpenPath,
 } from "../read/validate/pot-open";
+import { potOnCounters } from "../read/validate/pot-shape-counters";
 import { isStampsAsk } from "../read/validate/pot-shape-stamps";
 import { buildHousePotOpen, buildPotOpen } from "./builders/pot";
 import { levelAccountOf } from "./builders/pot-question";
 import { CAKE_LANDING_MARGIN_SECS } from "./cake-landing";
 import { messageFor } from "./message";
 import { PotPreparationError } from "./prepare-pot-error";
-import { keyAt, landingProblem, shape } from "./prepare-open-pot-parts";
+import { keyAt, landingProblem, shape, subjectAccounts } from "./prepare-open-pot-parts";
 import { readAt as read, readPace } from "./prepare-open-reads";
 import { openingBound, openingDebitOf, usdcFunds, type FundsShort, type UsdcDebit } from "./prepare-open-v1";
 import { simulate, type ReadyMessage, type Simulation } from "./simulate";
@@ -119,14 +120,11 @@ export async function preparePotOpening(a: {
     ask.format === Format.Ranges && ask.subjects[0]?.source === SubjectSource.Clock ? await readPace(rpc) : null;
   // F4 on DBC stamps (question 68): each subject's curve is read as it stands; one that is not there reads as an empty
   // account of the System Program's, which the program refuses as it refuses any account that is not a DBC pool.
-  const curves = isStampsAsk(ask)
-    ? await Promise.all(
-        ask.subjects.map(async (s) => {
-          if (!s.account) return null;
-          const got = (await read(rpc, s.account)).account;
-          return got ?? { address: s.account, owner: SYSTEM_PROGRAM_ID, data: new Uint8Array(0) };
-        }),
-      )
+  const curves = isStampsAsk(ask) ? await subjectAccounts(rpc, ask) : undefined;
+  // A question on counters (Sprint 54: F4, F11 and F7 on a pool's or a vault's fees): each subject's pool or vault, read the same way;
+  // the baselines are what they hold at the opening's slot, which the simulation then reads once more.
+  const pools = potOnCounters(ask, ask.subjects[0]?.source ?? SubjectSource.PythPrice)
+    ? await subjectAccounts(rpc, ask)
     : undefined;
   const input: PotOpenCheckInput = {
     signer: a.opener.address,
@@ -141,6 +139,7 @@ export async function preparePotOpening(a: {
     live,
     pace,
     curves,
+    pools,
     operators: a.operators,
     solUsd: solUsd.account,
     credits: credits.account && credits.account.owner === PROGRAM_ID ? decodeOpeningCredits(credits.account) : null,

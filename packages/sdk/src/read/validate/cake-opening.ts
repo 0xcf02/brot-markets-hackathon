@@ -69,7 +69,7 @@ export function wouldBeCake(a: {
   const subject = (i: number) => {
     const s = a.subjects[i];
     return s
-      ? { ...s, field: 0, direction: Direction.Above }
+      ? { ...s, field: s.field ?? 0, direction: Direction.Above }
       : { source: 0, field: 0, group: 0, direction: Direction.Above, account: ZERO, feedId: new Uint8Array(32) };
   };
   const record = { baseline: 0n, measure: 0n, eventAt: 0n, baselineSlot: 0n, measureSlot: 0n, exponent: 0 };

@@ -24,9 +24,9 @@ export type PotSubjectAsk = {
   /** A price subject's index in this cluster's compiled feed list (`feeds.rs`). */
   feedIndex?: number;
   /**
-   * The account a subject read at opening passes after the listed slots: none in this build, whose one pair (F4 on
-   * prices) reads nothing at an opening, and a builder refuses one (the program would: `TokenTailNotExpected`). A sprint
-   * that reads a counter or a pool at an opening reopens it with its words.
+   * The account a subject read at opening passes after the listed slots (in subject order, first of all, before a USDC tail): a DBC curve
+   * (question 68) or, since Sprint 54, a DAMM v2 or CLMM pool or a Kamino vault whose counter the subject names (F4, F11 and F7 on counters).
+   * A builder refuses one on any other question (the program would: `TokenTailNotExpected`).
    */
   account?: Address;
 };

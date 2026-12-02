@@ -10,13 +10,16 @@ import type { Address, AccountRole } from "@solana/kit";
 
 import { Format, SubjectSource } from "../idl/generated/types";
 import type { Cluster } from "../read/clusters";
+import { isCounterSource } from "../read/chain/counters";
 import { feedLabel, feedsOf } from "../read/feeds";
 import { formatBps, formatSol, formatUtc } from "../read/format";
 
 type Meta = { address: Address; role: AccountRole };
 
 export const POOLS: readonly number[] = [SubjectSource.StakePoolYield, SubjectSource.StakePoolSize];
-export type Subject = { source: number; group: number; feedIndex: number };
+/** Whether a subject of `source` passes its pool, vault or stake pool after the listed accounts (Sprint 54: a counter does too). */
+export const passesAccount = (source: number): boolean => POOLS.includes(source) || isCounterSource(source);
+export type Subject = { source: number; group: number; feedIndex: number; field?: number };
 /** The subjects a creation names (`subject_count` of the ten). */
 export const used = (d: Record<string, any>): Subject[] =>
   (d.subjects as Subject[]).slice(0, Math.min(d.subjectCount, 10));
@@ -36,11 +39,27 @@ const SOURCE_WORDS: Partial<Record<number, string>> = {
   [SubjectSource.StakePoolSize]: "stake pool size (SOL)",
 };
 
+/** A counter subject in words (Sprint 54: `counters::last_field`): the pool's or vault's own counter, by source and field. */
+const COUNTER_WORDS: Partial<Record<number, readonly string[]>> = {
+  [SubjectSource.DammV2Fees]: [
+    "LP fees on token A",
+    "LP fees on token B",
+    "protocol fees on token A",
+    "protocol fees on token B",
+  ],
+  [SubjectSource.ClmmFees]: ["total fees on token 0", "total fees on token 1"],
+  [SubjectSource.KaminoVaultFees]: ["performance fees", "management fees", "earned interest"],
+};
+export const counterWords = (source: number, field: number): string =>
+  COUNTER_WORDS[source]?.[field] ?? `counter ${field} of source ${source}`;
+
 export function subjectsText(d: Record<string, any>, extra: readonly Meta[], cluster: Cluster | undefined): string {
   let pool = 0;
   const one = (s: Subject) => {
-    const what = SOURCE_WORDS[s.source] ?? `source ${s.source}`;
-    const on = POOLS.includes(s.source) ? (extra[pool++]?.address ?? "a missing pool") : feedName(s.feedIndex, cluster);
+    const what = isCounterSource(s.source)
+      ? `${counterWords(s.source, s.field ?? 0)}, counted from the opening`
+      : (SOURCE_WORDS[s.source] ?? `source ${s.source}`);
+    const on = passesAccount(s.source) ? (extra[pool++]?.address ?? "a missing pool") : feedName(s.feedIndex, cluster);
     return d.format === Format.Duel ? `${what} of ${on} (side ${s.group === 0 ? "A" : "B"})` : `${what} of ${on}`;
   };
   return used(d).map(one).join(", ");
@@ -57,9 +76,11 @@ export function questionText(d: Record<string, any>): string {
   const c = d.content;
   const source = used(d)[0]?.source ?? SubjectSource.PythPrice;
   const pools = POOLS.includes(source);
+  const counted = isCounterSource(source);
   const period = pools ? `from epoch ${c.epochStart} to epoch ${c.epochEnd}` : "from the opening to the deadline";
-  const change =
-    source === SubjectSource.StakePoolSize
+  const change = counted
+    ? "growth of its fee counters in the question's own token"
+    : source === SubjectSource.StakePoolSize
       ? "growth in SOL"
       : pools
         ? "SOL per pool token's change in %"

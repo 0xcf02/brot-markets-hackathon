@@ -17,6 +17,7 @@ import type { Address } from "@solana/kit";
 import { getCakeContentEncoder, getCakeSubjectEncoder, type CakeContentArgs } from "../idl/generated/types";
 import { Direction, Format, ReaderKind, SubjectSource } from "../idl/generated/types";
 import { hexToBytes } from "./bytes";
+import { isCounterSource } from "./chain/counters";
 import type { Cluster } from "./clusters";
 import { feedsOf } from "./feeds";
 import { sha256 } from "./math/sha256";
@@ -43,7 +44,14 @@ export type StoredSubject = {
 /** What a two-answer question's opening names (the compact content's fields, and its subjects). */
 export type CakeQuestion = {
   format: Format;
-  subjects: readonly { source: SubjectSource; group?: number; feedIndex?: number; pool?: Address }[];
+  subjects: readonly {
+    source: SubjectSource;
+    group?: number;
+    feedIndex?: number;
+    pool?: Address;
+    /** A counter subject's field (Sprint 54, sources 6, 8 and 11): the counter its pool or vault is read at; zero for any other. */
+    field?: number;
+  }[];
   deadlineAt: bigint;
   epochStart?: bigint;
   epochEnd?: bigint;
@@ -69,6 +77,8 @@ export function storedSubjects(q: CakeQuestion, cluster: Cluster): StoredSubject
       group: s.group ?? 0,
       account: price ? ZERO_ADDRESS : (s.pool ?? ZERO_ADDRESS),
       feedId: price ? hexToBytes(entry![0]) : new Uint8Array(32),
+      // A counter subject stores its field (`counters_birth::at_birth`) and hashes it; every other Cake subject stores none.
+      ...(isCounterSource(s.source) && s.field ? { field: s.field } : {}),
     };
   });
 }
