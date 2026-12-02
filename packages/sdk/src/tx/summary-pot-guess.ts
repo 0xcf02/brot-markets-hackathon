@@ -29,7 +29,8 @@ export function joinGuessProblem(
   if (a.cake.address !== seat)
     return `this join's Cake is not the pot's own (${seat ?? "none derivable"}): the program refuses it (CakeMismatch)`;
   const guess = d.guess as bigint;
-  if (guess < 0n) return "a guess is zero or more: the program refuses a negative one (GuessOffGrid)";
+  if (guess < 0n)
+    return "a guess is zero or more: the program refuses a negative one (GuessOffGrid on a typed guess's pot, BadInstructionData on a pot with answers, AnswerOutOfRange first when the answer is not one the pot takes)";
   const read = ctx.pots?.get(a.pot.address);
   // The program checks the answer before the guess (`answer_in_range`, then `no_guess`): a guess pot takes answer 0 only.
   if (read === undefined) {

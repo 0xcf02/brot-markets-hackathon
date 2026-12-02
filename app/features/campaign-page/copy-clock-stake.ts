@@ -3,9 +3,9 @@
  *          3.2, 3.4 and 14), merged into ./copy.ts's tables: the kind's name, its rule in full and in one line, the
  *          proof's note on a stake share, and the two kinds' own lines on a `MissedWindow` void and on a NO met late.
  *          What a Clock question counts (slot or epoch) comes with the terms.
- * Version: 0.3.0 (Sprint 47: kind 19's name, rules and void lines merged from @/features/cake/copy.ts; 0.2.0, Sprint
+ * Version: 0.3.1 (Sprint 54: "below" for the barred "short"; 0.3.0, Sprint 47: kind 19's name, rules and void lines merged from @/features/cake/copy.ts; 0.2.0, Sprint
  *          46's fix round: the rules as the program resolves, red team M2, L2, L3, diff audit I-4; no cause named)
- * Sprint:  46 (lane qw); 47
+ * Sprint:  46 (lane qw); 47; 54
  *
  * [PROP] Every sentence here is this lane's proposal for the founders, written from the program's rules
  * (readers/clock_at_least.rs `try_resolve` and `epoch_crossing`, values/clock/crossing.rs `place` and `place_read`,
@@ -39,7 +39,7 @@ export const questionRules = (a: Terms) => ({
   clock:
     a.counts === "epoch"
       ? `YES if epoch ${plain(a.target)} starts at or before ${a.deadline}, by the time the network records for its first slot. NO if it starts after it. A reading made in a later epoch that cannot show on which side of the deadline epoch ${plain(a.target)} started voids the campaign, and every entry is refunded. ${PACE}`
-      : `YES if a reading at or before ${a.deadline} finds the network at slot ${a.target} or past it. NO if a reading after the deadline finds it short of that slot. A reading after the deadline that finds the slot already reached gives NO only if it shows the slot was reached after the deadline; otherwise the campaign is voided and every entry is refunded. ${PACE}`,
+      : `YES if a reading at or before ${a.deadline} finds the network at slot ${a.target} or past it. NO if a reading after the deadline finds it below that slot. A reading after the deadline that finds the slot already reached gives NO only if it shows the slot was reached after the deadline; otherwise the campaign is voided and every entry is refunded. ${PACE}`,
   "stake-share": `YES if the vote account ${a.name} holds at least ${a.target} of the network's active stake in epoch ${a.epoch}, its own stake against the total as the network records both for that epoch. NO if less. ${SHARE_EPOCH.replace("epoch E", `epoch ${a.epoch}`)}`,
   // Sprint 47 [PROP]: kind 19, by its two answers' names (@/features/cake/copy.ts).
   cake: cakeRule(a),

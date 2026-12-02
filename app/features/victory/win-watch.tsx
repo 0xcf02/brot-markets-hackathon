@@ -9,8 +9,8 @@
  *          founder's test of 2026-11-16 the relay refused reads while the page loaded, and no notification came.
  *          Since Sprint 51 a pot's win is announced the same way (./pot-wins.ts), only while a pot format is on and only for a
  *          pot that is no house demonstration.
- * Version: 0.3.0 (Sprint 51: a pot's win; 0.2.0, patient reads and a soon retry; 0.1.0, the first notification)
- * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100); 51
+ * Version: 0.3.1 (Sprint 54: the campaigns lookup stops with the look; 0.3.0, Sprint 51: a pot's win; 0.2.0, patient reads and a soon retry; 0.1.0, the first notification)
+ * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100); 51; 54
  */
 "use client";
 
@@ -25,6 +25,7 @@ import { closedQuestionOf } from "./closed-question";
 import { WIN } from "./copy";
 import { loadConfig } from "@/features/pot/load";
 import { potApi } from "@/lib/api-pots";
+import { stopped } from "@/features/my-entries/patient-rpc";
 import type { GlobalConfig } from "@brot/sdk/read";
 import { closedLookup, findWins, type FoundWin } from "./find-wins";
 import { potWinLook } from "./pot-look";
@@ -108,7 +109,12 @@ export function WinWatch() {
     const look = (): Promise<void> => {
       // The wallet's newest signatures are listed once for both looks.
       const listed = listedFor(wallet);
-      return findWins(reader, wallet, closedLookup(), listed)
+      return findWins(
+        reader,
+        wallet,
+        closedLookup(() => stopped(reader)),
+        listed,
+      )
         .then(async ({ wins, complete }) => {
           if (!live) return;
           wins.forEach(raise);

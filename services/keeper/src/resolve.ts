@@ -13,6 +13,8 @@ import { address } from "@solana/kit";
 import { buildResolveCampaign, simulate } from "@brot/sdk/tx";
 
 import type { OpenCampaign } from "./campaigns";
+import type { Lane } from "./call-day";
+import { onLane } from "./day-wire";
 import { sendPassing, type LandingContext } from "./landing";
 import { isPool, poolResolveIxs } from "./pool-window";
 import { simulationMessage } from "./send";
@@ -36,7 +38,8 @@ export function decide(
   return { next: "record", attempt: "failed", detail: `simulation failed before any send: ${err}` };
 }
 
-export async function tryResolve(ctx: LandingContext, open: OpenCampaign): Promise<AttemptResult> {
+/** Sprint 54: the simulation rides `ctx.rpc`; the send rides `lane`'s client (W: every resolution until stage 2 writes the table of N). */
+export async function tryResolve(ctx: LandingContext, open: OpenCampaign, lane: Lane = "W"): Promise<AttemptResult> {
   const campaign = address(open.address);
   // Sprint 43: a pool-price campaign is resolved from its window, tracked in the same transaction first.
   const ixs = isPool(open.campaign)
@@ -48,7 +51,7 @@ export async function tryResolve(ctx: LandingContext, open: OpenCampaign): Promi
     return { attempt: decision.attempt, campaign, detail: decision.detail, resolvable: sim.ok };
   }
   const items = ixs.map((ix, i) => ({ key: `resolve:${campaign}:${i}`, kind: "resolve" as const, ix }));
-  const landed = await sendPassing(ctx, items, sim);
+  const landed = await sendPassing(onLane(ctx, lane), items, sim);
   return landed.ok
     ? { attempt: "resolved", campaign, detail: landed.signature, resolvable: true }
     : { attempt: "failed", campaign, detail: landed.error, resolvable: true };

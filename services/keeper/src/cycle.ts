@@ -33,8 +33,10 @@ import type { ChainWatch } from "./chain-watch";
 import type { ClockDuties } from "./clock-duty";
 import type { ContestDeps, ContestReport } from "./contest";
 import { readChainView, type ChainView } from "./chain";
+import type { Day } from "./day-wire";
 import type { Directory } from "./directory";
 import type { LandingContext } from "./landing";
+import { guardDay } from "./day-guard";
 import { log } from "./log";
 import type { PoolMemory } from "./pool-window";
 import type { PotScan } from "./pot-chain";
@@ -70,6 +72,8 @@ export type CycleContext = {
   refusals?: RefusalHold | null;
   /** Round 3's review: the head batch is read at this slot or later (the pusher's signal, wake-slot.ts). */
   minContextSlot?: bigint | null;
+  /** Sprint 54, the keeper's day (stage 1: it only counts and tells): the head batch's witness and the view's reserves; absent: none. */
+  day?: Pick<Day, "observeHead" | "seen"> | null;
 };
 
 export type CycleReport = {
@@ -108,6 +112,8 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
   const started = Date.now();
   const landing: LandingContext = { ...ctx.landing, dryRun };
   const view = await readChainView(landing.rpc, landing.payer.address, ctx.directory ?? undefined, ctx.minContextSlot);
+  // The day's counting and telling never end a cycle (day-guard.ts): a throw is logged once and the cycle goes on.
+  guardDay("cycle", () => (ctx.day?.observeHead(view.chain.unixTimestamp), ctx.day?.seen(view, ctx.clock?.armed().length ?? 0)), undefined);
   if (ctx.clock) {
     // The duties plan first: a long resolve loop, or the pots' read after, never delays an armed moment (red team M1).
     const open = view.campaigns.filter((item) => item.campaign.status === Status.Open);

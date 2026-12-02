@@ -33,6 +33,8 @@ export type JoinInputs = {
   entry: Entry | null;
   metric: FetchedAccount;
   chain: ChainTime;
+  /** Sprint 54: the connected wallet, so a house demonstration's operator is told the program's refusal; none, none checked. */
+  baker?: string;
 };
 
 export type EntryEstimate =

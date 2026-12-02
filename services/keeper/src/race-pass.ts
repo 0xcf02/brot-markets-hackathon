@@ -7,22 +7,34 @@
  *          `watchRaces` (delta round, red team D2) alerts EVERY open race pot's marks every cycle, before the cycle's duties and
  *          apart from this pass: a race the pass never reaches (its budget spent by a catching-up race, the duties' time spent,
  *          another duty's throw) is still alerted before its book closes. It needs no scan and no network.
- * Version: 0.2.0 (the delta round; 0.1.0, the fix round)
- * Sprint:  51 (lane qs: the fix round, the delta round)
+ *          Since Sprint 54 the races in step go before the ones catching up (`catchingUp`): the nearest book close decides within each group.
+ * Version: 0.4.0 (Sprint 54: in step first, at most half the minute's requests while one catches up; 0.3.0, in step first; 0.2.0, the delta round; 0.1.0, the fix round)
+ * Sprint:  51 (lane qs: the fix round, the delta round); 54
  */
 import { CakeState } from "@brot/sdk/read";
 
 import type { CakeDutyDeps, CakeReport, CakeTask } from "./cake-duty";
 import { confirm, touchTasks } from "./race-duty";
-import { bookOpen, isRace, priceSubjects } from "./race-rules";
-import { pruneScans, scanOf } from "./race-state";
-import { raceClosed, raceWarn } from "./race-alerts";
+import { bookOpen, isRace, minutesBehind, priceSubjects } from "./race-rules";
+import { pruneScans, scanOf, type RaceScans } from "./race-state";
+import { raceClosed, raceWarn, RACE_SETTLE_SECS, SCAN_MINUTES_PER_RUN } from "./race-alerts";
 import { vetScan } from "./race-vet";
 
 /** The races' share of one run's time [PROP]: 15 s, beyond the run's 40 s. */
 export const RACE_BUDGET_MS = 15_000;
 
-/** Runs the scans of `tasks`, nearest book close first, within the races' own budget; returns the touches landed. */
+/**
+ * Sprint 54 (carried since Sprint 52, red team M6): a race IN STEP, whose unread minutes fit one run's scan (`SCAN_MINUTES_PER_RUN`), costs a
+ * request or two, so it is served before a race catching up, which can spend the whole budget and the request cap; a race whose scan is not
+ * started (no frontier yet) is behind by its whole length. A task that is no race has no scan to wait for.
+ */
+export function catchingUp(t: Pick<CakeTask, "cake" | "cakeAt" | "view">, scans: RaceScans): boolean {
+  if (!isRace(t.cake)) return false;
+  const done = scans.get(t.cakeAt)?.frontier ?? null;
+  return minutesBehind(t.cake, t.view.chain.unixTimestamp, RACE_SETTLE_SECS, done) > SCAN_MINUTES_PER_RUN;
+}
+
+/** Runs the scans of `tasks`, the races in step first, then nearest book close first, within the races' own budget; returns the touches landed. */
 export async function racePass(
   deps: CakeDutyDeps,
   tasks: CakeTask[],
@@ -32,9 +44,19 @@ export async function racePass(
   const clock = deps.nowMs ?? Date.now;
   const until = clock() + (deps.budgetMs ?? RACE_BUDGET_MS);
   let recorded = 0;
-  for (const task of [...tasks].sort((a, b) => Number(a.cake.bookClosesAt - b.cake.bookClosesAt))) {
-    if (clock() >= until) break;
-    recorded += await touchTasks(task, until);
+  const behind = new Map(tasks.map((t) => [t, catchingUp(t, deps.memory.race)] as const));
+  const order = (a: CakeTask, b: CakeTask) =>
+    Number(behind.get(a)!) - Number(behind.get(b)!) || Number(a.cake.bookClosesAt - b.cake.bookClosesAt);
+  // The red team's L7: with a race catching up, the races in step may use at most half of the minute's requests, so "in step first" cannot starve it.
+  const [cap, anyBehind] = [deps.memory.raceCap, [...behind.values()].some(Boolean)];
+  try {
+    for (const task of [...tasks].sort(order)) {
+      if (clock() >= until) break;
+      cap.stepLimit = anyBehind && !behind.get(task) ? Math.ceil(cap.perMin / 2) : null;
+      recorded += await touchTasks(task, until);
+    }
+  } finally {
+    cap.stepLimit = null;
   }
   report.recorded += recorded;
   if (open && pruneScans(deps.memory.race, open)) deps.memory.persistRace?.();

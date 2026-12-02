@@ -5,7 +5,7 @@
  *          counts them (victory/model.ts: strictly more back than in); and the page's figures: how many, the amount
  *          won per currency (never USDC units added to lamports) and the biggest win, the one "My entries" names.
  *          A win still waiting for its payout is not here yet: the Victory Screen opens on a paid win only.
- * Version: 0.3.0 (Sprint 49: a closed row's answers by name and its `house_demo` from the indexer's item; 0.2.0, Sprint 47: a house demonstration never appears, QUESTION-FORMATS-SPEC section 7.9 rule 3)
+ * Version: 0.3.1 (Sprint 54: a house opening of kinds 9 to 18 is hidden; 0.3.0, Sprint 49: a closed row's answers by name and its `house_demo` from the indexer's item; 0.2.0, Sprint 47: a house demonstration never appears, QUESTION-FORMATS-SPEC section 7.9 rule 3)
  * Sprint:  12 (site: my entries and campaign states), outside the roadmap, 2026-11-14; 47
  *
  * A demonstration is a kind 19 campaign whose Cake carries the house-demonstration flag; the page reads each kind 19
@@ -46,9 +46,11 @@ export type DemoFlags = ReadonlyMap<string, boolean>;
  * until the Cake route says otherwise (section 7.9, rule 3; red team M1: a null sentence does not escape).
  */
 export const hiddenDemo = (
-  row: Pick<Row, "sentence" | "campaign"> & Pick<Partial<Row>, "houseDemo">,
+  row: Pick<Row, "sentence" | "campaign"> & Pick<Partial<Row>, "houseDemo" | "houseKind">,
   demos?: DemoFlags,
 ): boolean => {
+  // Sprint 54 (red team M1): a house opening of kinds 9 to 18 is a demonstration by its origin and kind, whatever any flag says.
+  if (row.houseKind) return true;
   // Sprint 49: a closed row whose item says it (`house_demo` true or false, never null) needs no Cake route.
   if (row.sentence && typeof row.houseDemo === "boolean") return row.houseDemo;
   // Without the page's flags (`demos` absent), every kind 19 row is hidden and a row of no known kind shown.

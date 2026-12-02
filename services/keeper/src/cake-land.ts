@@ -13,6 +13,8 @@ import type { Instruction } from "@solana/kit";
 import { simulate } from "@brot/sdk/tx";
 
 import type { TaskKind } from "./budget";
+import type { Lane } from "./call-day";
+import { onLane } from "./day-wire";
 import { sendPassing, type LandingContext } from "./landing";
 import { buildMessage } from "./send";
 
@@ -22,13 +24,22 @@ export type StepsResult =
 
 const plain = (_: string, value: unknown) => (typeof value === "bigint" ? value.toString() : value);
 
-/** Lands `steps` in order (each one transaction); `wouldSend` in a dry run, after the first step's simulation. */
+/** Sprint 54: the lane a Cake send rides, by its kind (cakeResolve and poolUpdate are W until stage 2 writes the table of N). */
+const LANE_OF: Partial<Record<TaskKind, Lane>> = { cakeResolve: "W", poolUpdate: "W", cakeRecord: "D", pythPost: "D", priceReclaim: "D", cakeRelease: "Q" };
+
+/**
+ * Lands `steps` in order (each one transaction); `wouldSend` in a dry run, after the first step's simulation. `lane` WINS over the kind's: a caller with a
+ * lane of its own (the F9 crossing's record, W: its window is timed to a slot and never waits) says it; without one the kind decides (Sprint 54 fix round).
+ */
 export async function landSteps(
-  ctx: LandingContext,
+  landing: LandingContext,
   kind: TaskKind,
   key: string,
   steps: readonly Instruction[][],
+  lane?: Lane,
 ): Promise<StepsResult | { ok: "wouldSend"; refusal: null }> {
+  const to = lane ?? LANE_OF[kind];
+  const ctx = to ? onLane(landing, to) : landing;
   const signatures: string[] = [];
   for (const [at, ixs] of steps.entries()) {
     const sim = await simulate(ctx.rpc, await buildMessage(ctx.rpc, ctx.payer, [...ixs]));

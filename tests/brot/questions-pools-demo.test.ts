@@ -4,11 +4,11 @@
  *          `seeder_join_campaign`, `sponsor_join_campaign`) the house opener, the team keys, the admin and the two operator
  *          keys `house_open_campaign` copied into the campaign's reserve (`OperatorCannotJoin`); any other wallet joins; a
  *          campaign a wallet opened refuses none of them. The keys ride an optional 64-byte trailer of the instruction's data:
- *          what it stores (offsets 766 to 829, byte 765 untouched, written once) and what it refuses. Kinds 11, 13 and 14 run on
- *          the pools of ./questions-pools-kit.ts (kind 12 is not listed: it opens nowhere); what the rule changed for Sprint 46's
+ *          what it stores (offsets 766 to 829, byte 765 untouched, written once) and what it refuses. Kinds 11 to 14 run on
+ *          the pools of ./questions-pools-kit.ts (kind 12 returned in Sprint 54); what the rule changed for Sprint 46's
  *          kinds 9 and 10 is ./questions-pools-behaviour.test.ts's. Needs the SBF build (the devnet one). Filter:
  *          `bun test tests/ -t "house demonstration of kinds"`.
- * Version: 0.2.0 (Sprint 53's fix round: no kind 12, kind 14's deadline, "once" asserted, the joins in ./questions-pools-joins.ts)
+ * Version: 0.3.0 (Sprint 54: kind 12 listed again; 0.2.0, Sprint 53's fix round: no kind 12, kind 14's deadline, "once" asserted, the joins in ./questions-pools-joins.ts)
  * Sprint:  53 (kinds 11 to 14 and the house demonstrations)
  */
 import { describe, expect, test } from "bun:test";
@@ -18,22 +18,26 @@ import { join, readCampaign } from "./flows";
 import * as P from "./program";
 import { DAMM_POOL, OPEN_KINDS, poolsWorld, REAL, windowDeadline, type PoolsWorld } from "./questions-pools-kit";
 import { fourJoins } from "./questions-pools-joins";
-import { openedPool, openPool } from "./questions-pools-open";
-import { accountData, expectError, expectOk, fundedWallet, now } from "./setup";
+import { openedPool, openingOf, openPool } from "./questions-pools-open";
+import { accountData, expectError, expectOk, fundedWallet, now, send, type Sent } from "./setup";
 
 const WEEK = 7n * P.DAY;
 const K = P.ReaderKind;
 const targets: Record<number, bigint> = {
   [K.DammV2FeesAtLeast]: REAL.dammProtocolA + 17n * P.SOL,
+  [K.AmmLockedLpAtLeast]: REAL.ammLocked + 10n ** 16n,
   [K.ClmmFeesAtLeast]: REAL.clmmFees0 + 300n * P.SOL,
   [K.DbcGraduatedWithin]: 3n * P.DAY,
+  [K.PepperGraduated]: REAL.pepperSeed,
+  [K.KaminoVaultFeesAtLeast]: REAL.vaultFees + 17n * P.SOL,
+  [K.HubBurnedAtLeast]: REAL.hubBurned + 10n ** 13n,
 };
 const key = (a: Address) => getAddressEncoder().encode(a) as Uint8Array;
 /** A week out, and for kind 14 the window's end on the grid. */
 const deadlineOf = (w: PoolsWorld, kind: number) =>
   kind === K.DbcGraduatedWithin ? windowDeadline(w, targets[kind]!) : now(w.client) + WEEK;
 
-describe("house demonstration of kinds 11, 13 and 14", () => {
+describe("house demonstration of kinds 11 to 15, 17 and 18", () => {
   for (const kind of OPEN_KINDS) {
     test(`kind ${kind}: its operators, the house opener, a team key and the admin cannot join it, on any of the four paths`, async () => {
       const w = await poolsWorld();
@@ -136,30 +140,36 @@ describe("house demonstration of kinds 9 to 18, the trailer", () => {
     expectOk((await openPool(w, { ...ask, operators: [op.address, op.address] })).sent);
   });
 
-  test("a 143-byte house_open_campaign is accepted on kinds 9 to 18 and is BadInstructionData on every other kind", async () => {
+  test("a 143-byte house_open_campaign is accepted on kinds 9 to 18; kinds 1 to 5, 7 and 19 refuse the trailer (BadInstructionData), kinds 0 and 8 their zero feed first", async () => {
     const w = await poolsWorld();
     const ask = { target: targets[K.DammV2FeesAtLeast]!, deadlineAt: deadlineOf(w, K.DammV2FeesAtLeast) };
     const trailer = new Uint8Array(64);
-    // Kinds 1 to 4 (kinds 5, 7 and 19 need the curve's config, the pool's four accounts or a Cake, which the SDK builder asks for first): the trailer is refused before anything else is read (kind 6 is retired and refused earlier; kinds 0 and 8
-    // name a price feed, which the kit's zero feed fails first with FeedNotOnList, so their trailer is the host test's: every kind 0 to 19).
-    for (const kind of [1, 2, 3, 4]) {
-      const sent = (await openPool(w, { ...ask, kind, metric: DAMM_POOL, trailer })).sent;
+    // Kinds 1 to 4 are built by the SDK as they are; kinds 5, 7 and 19 need the curve's config, the pool's four accounts or a Cake,
+    // which the SDK builder asks for first, so each is the kind 1 instruction with its kind byte (offset 9, after the id) changed:
+    // the trailer is refused before any account but the instruction's own ten is read. Kinds 0 and 8 name a price feed, which
+    // the kit's zero feed fails first with FeedNotOnList (the trailer's refusal for them is the host test's); kind 6 is retired.
+    const asKind = async (kind: number) => {
+      const { ix } = await openingOf(w, { ...ask, kind: 1, metric: DAMM_POOL, trailer });
+      const data = Uint8Array.from(ix.data!);
+      data[9] = kind;
+      return (await send(w, [{ ...ix, data }])) as Sent;
+    };
+    for (const kind of [1, 2, 3, 4, 5, 7, 19]) {
       try {
-        expectError(sent, "BadInstructionData");
+        expectError(await asKind(kind), "BadInstructionData");
       } catch (error) {
         throw new Error(`kind ${kind}: ${(error as Error).message}`);
       }
     }
-    // Kinds 12 and 15 to 18 have no reader (12 is not listed, 15 to 18 are unbuilt): the trailer passes its own check and the
-    // opening stops where it stopped without one, at the kind's switch, never at the trailer.
+    // Kinds 12 and 15 to 18: the trailer passes its own check and the opening stops where it stopped without one, at the kind's
+    // reader: the DAMM pool is refused by its owner (kind 16 has no reader listed: by its number).
     for (const kind of [12, 15, 16, 17, 18]) {
       const sent = (await openPool(w, { ...ask, kind, metric: DAMM_POOL, trailer })).sent;
-      expect(!sent.ok && sent.error.includes("BadInstructionData")).toBe(false);
-      expect(sent.ok).toBe(false);
+      expectError(sent, kind === 16 ? "ReaderKindNotOpen" : "ReaderWrongOwner");
     }
     for (const kind of [0, 8])
       expectError((await openPool(w, { ...ask, kind, metric: DAMM_POOL, trailer })).sent, "FeedNotOnList");
-    // Kinds 11, 13 and 14 open with it (their worlds are the tests above); kinds 9 and 10 are ./questions-pools-behaviour's.
+    // Kinds 11 to 14 open with it (their worlds are the tests above); kinds 9 and 10 are ./questions-pools-behaviour's.
     for (const kind of OPEN_KINDS)
       expectOk(
         (await openPool(w, { ...ask, kind, target: targets[kind]!, deadlineAt: deadlineOf(w, kind), trailer })).sent,

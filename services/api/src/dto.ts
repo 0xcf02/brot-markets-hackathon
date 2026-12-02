@@ -11,15 +11,17 @@
  *          team L1, coordinator L3 and L4): the address keeps its id when it is reused, so `cake` is served only when
  *          its `deadline_at` is this campaign's own (the program forces the two equal, `CakeMismatch`), on top of the
  *          match by address, id and opening time; and `house_demo` (the indexer's flag for that opening: `true`,
- *          `false`, or `null` when it cannot tell or lags), `false` on every other kind and `null` whenever `cake` is.
- * Version: 0.4.0 (Sprint 49's fix round: the deadline match, `house_demo`; 0.3.0, Sprint 49: `cake`; 0.2.1, 2026-11-13: `settle_mode`; 0.2.0, Sprint 31: the v5 fields; the label from the indexer; 0.1.1, Sprint 23: the label against the team)
- * Sprint:  08 (indexer and API, hackathon MVP); 23; 31 (the API DTOs); 49 (lane qs)
+ *          `false`, or `null` when it cannot tell or lags), `false` on every other kind and `null` whenever `cake` is. Since Sprint 54
+ *          kinds 9 to 18 serve `house_demo` from the account's own `origin` (a house opening is a demonstration, spec section 7.9).
+ * Version: 0.5.0 (Sprint 54: kinds 9 to 18; 0.4.0, Sprint 49's fix round: the deadline match, `house_demo`; 0.3.0, Sprint 49: `cake`; 0.2.1, 2026-11-13: `settle_mode`; 0.2.0, Sprint 31: the v5 fields; the label from the indexer; 0.1.1, Sprint 23: the label against the team)
+ * Sprint:  08 (indexer and API, hackathon MVP); 23; 31 (the API DTOs); 49 (lane qs); 54
  *
  * Assumption: these field names are a first draft for Lucas's screens; the D6 names (TP §6) are not fixed yet.
  */
 import { Direction, houseOpening, Outcome, ReaderKind, SettleMode, Status, type PrizeSponsor } from "@brot/sdk/read";
 import type { PublicState } from "@brot/sdk/read";
 
+import { isDemoKindNumber } from "../../indexer/src/demo-kinds";
 import type { CakeNames } from "./cake-names";
 import { v5Fields } from "./dto-v5";
 import type { Row } from "./snapshot";
@@ -65,6 +67,8 @@ const big = (value: bigint | null | undefined): string | null =>
  * address keeps its id, so the key alone cannot tell two openings of it apart), else `null`; and the flag with them.
  */
 function cakeOf(c: Row["campaign"], extra: CampaignExtra) {
+  // Sprint 54: a house opening of kind 9 to 18 is a demonstration (the campaign's own `origin`: no event, no `cake`).
+  if (isDemoKindNumber(c.kind)) return { cake: null, house_demo: houseOpening(c) };
   if (c.kind !== ReaderKind.CakeAnswer) return { cake: null, house_demo: false };
   const cake = extra.cake?.deadline_at === big(c.deadlineAt) ? extra.cake : null;
   return { cake, house_demo: cake === null ? null : (extra.houseDemo ?? null) };

@@ -81,11 +81,13 @@ export const GUESS = {
   closed: (n: number): string => `The closest guesses won: ${n}.`,
   /**
    * [PROP, Sprint 53, fix round D19] A guess pot that settled one-sided and was paid: when NOTHING lay outside the radius, every guess
-   * was among the closest; "less any fee" because the first baker's entry (a one-wallet pot's only one) pays none.
+   * was among the closest; "less any fee" because the first baker's entry (a one-wallet pot's only one) pays none. [PROP, Sprint 54, the
+   * Sprint 53 delta red team's L2] "own money": an entry paid whole by a voucher returns nothing to the baker (the voucher's part goes to
+   * the fee vault, I20), so "each entry came back" was false of it; its own money, none, did come back.
    */
-  oneSided: "Every guess was among the closest, so each entry came back, less any fee.",
+  oneSided: "Every guess was among the closest, so each entry's own money came back, less any fee.",
   /** [PROP, Sprint 53, fix round D19] The same settlement when guesses lay OUTSIDE the radius (the money outside was too small to pay anyone). */
-  nobodyPaid: "Nobody was paid as a winner: each entry came back, less any fee.",
+  nobodyPaid: "Nobody was paid as a winner: each entry's own money came back, less any fee.",
   /** [PROP, Sprint 53, fix round] The confirmed radius BEFORE the snapshot says who shares: the closest guesses are known, nothing more. */
   known: (radius: string, from: string, to: string): Said => [
     "The closest guesses are known.",

@@ -30,12 +30,13 @@
  *          (`oncePerOpening`, the `cake_unreadable` alert); a list item decodes only its own `CakeCreated` (cakes.ts's
  *          `createdRowAt`), and the names of a creation event are kept per store (cake-cache.ts), so the hash is not
  *          rebuilt on every list call.
- * Version: 0.2.0 (Sprint 49's fix round: the unreadable event, the cache, `house_demo`; 0.1.0)
- * Sprint:  49 (lane qs: kind 19's names on list items)
+ * Version: 0.3.0 (Sprint 54: `house_demo` of kinds 9 to 18 by origin; 0.2.0, Sprint 49's fix round: the unreadable event, the cache, `house_demo`; 0.1.0)
+ * Sprint:  49 (lane qs: kind 19's names on list items); 54
  */
 import { getAddressDecoder, type ReadonlyUint8Array } from "@solana/kit";
 import { Format, ReaderKind, SubjectSource } from "@brot/sdk/read";
 
+import { demoByOrigin, isDemoKind } from "../demo-kinds";
 import { contentOf, storedCakeCreate, type CakeContentFacts } from "../cake-content";
 import { isHouseDemo, type CakeCreatedEvent } from "../cake-events";
 import { createdRowAt, openedPlace } from "../cakes";
@@ -113,7 +114,8 @@ const UNKNOWN: CakeItemFields = { house_demo: null, cake: null };
 
 /** What an unreadable opening reports: where it is and the error's name, never its message or its bytes. */
 export type Unreadable = { campaign: string; opening: number; cake: string; error: string };
-type ItemRow = { kind: string; metric_account: string; address: string; opening: number };
+/** `origin` is read by the lists that hold it (closed, openings, a wallet's): kinds 9 to 18 are a demonstration when the house opened them. */
+type ItemRow = { kind: string; metric_account: string; address: string; opening: number; origin?: string };
 
 /** `report`, once for each opening (a bounded set of the ones already told): the alert is not repeated per request. */
 export function oncePerOpening(report: (u: Unreadable) => void, max = 10_000): (u: Unreadable) => void {
@@ -155,6 +157,7 @@ function fieldsOf(store: Store, row: ItemRow): CakeItemFields {
  * `CakeCreated` is not found or does not decode (then `onUnreadable` hears of it, and the page still answers).
  */
 export function cakeItemFields(store: Store, row: ItemRow, onUnreadable?: (u: Unreadable) => void): CakeItemFields {
+  if (isDemoKind(row.kind)) return { house_demo: demoByOrigin(row.origin), cake: null }; // Sprint 54: kinds 9 to 18, by origin
   if (row.kind !== ReaderKind[ReaderKind.CakeAnswer]) return OTHER_KIND;
   try {
     return fieldsOf(store, row);

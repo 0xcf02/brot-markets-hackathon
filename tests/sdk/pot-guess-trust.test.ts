@@ -136,12 +136,16 @@ describe("the typed guess's trust", () => {
     expect(refused({ status: R.Status.Settled }).text).toContain("in review or in contest");
     // Fix round (red team L4, I3; differential L2): each refusal names the error the program gives, and the FIRST pass is refused (an entry
     // is counted there by the tally that reads its last join, so a call with no join finds it untallied or already counted).
-    expect(refused({ status: R.Status.Settled }).text).toContain("(TallyNotReady)");
+    // Sprint 54 (the Sprint 53 delta red team's L4): a pot already finalized as a refund is EntryAlreadyTallied, not TallyNotReady; both are named.
+    expect(refused({ status: R.Status.Settled }).text).toContain(
+      "(TallyNotReady, or EntryAlreadyTallied for a pot already finalized as a refund)",
+    );
     expect(refused({ voidReason: R.VoidReason.MissedWindow }).text).toContain("(EntryAlreadyTallied)");
     for (const guess of [{ pass: 1 }, { pass: 0 }, undefined]) {
       const first = refused({ guess });
       expect([guess, first.trusted]).toEqual([guess, false]);
       expect(first.text).toContain("second radius pass");
+      expect(first.text).toContain("(RecountNotAllowed or JoinAccountsMismatch)");
     }
     expect(one(ix, read({ ...running, guess: { pass: 3 } })).trusted).toBe(true);
     expect(one(ix, read(running)).text).toContain("nothing is paid");

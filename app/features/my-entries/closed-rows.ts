@@ -19,6 +19,7 @@ import { closedToCampaign } from "@/features/campaigns/closed";
 import { sentenceOf, type SentenceInput } from "@/features/campaigns/sentence";
 import { chipOf } from "@/features/campaigns/state-line";
 import { moneyOfApi } from "@/features/usdc/money";
+import { isHouseDemo } from "@/features/victory/house-demo";
 import { listClosedCampaigns } from "@/lib/closed-api";
 import type { Row } from "./model";
 
@@ -68,6 +69,7 @@ export function withClosed(row: Row, item: ClosedCampaign | null): Row {
     money: moneyOfApi(item.currency),
     ...(itemCakeOf(item)?.names ? { answers: itemCakeOf(item)?.names ?? undefined } : {}),
     ...(item.house_demo === undefined ? {} : { houseDemo: item.house_demo }),
+    houseKind: isHouseDemo(item),
     ended: {
       chip: chip === "refunded" || chip === "void" ? chip : "paid",
       outcome: item.outcome,

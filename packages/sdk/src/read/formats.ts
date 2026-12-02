@@ -5,9 +5,9 @@
  *          `source_of`, `formats_for_opening`): the section set (`FormatsSectionUnset`), and for a paid or credit opening
  *          the kind's bit in `public_kinds` and its source's in `public_sources` (`SourceNotPublic`); the house opens
  *          without them. tests/sdk/contract-clock-stake.test.ts holds each to the program's source.
- * Version: 0.1.0 (`storedFormats` moved here from tx/builders/formats.ts, which re-exports it, so `read` checks openings;
+ * Version: 0.1.1 (Sprint 54's fix round: the floors' comment names every expansion reader but the Clock; 0.1.0, `storedFormats` moved here from tx/builders/formats.ts, which re-exports it, so `read` checks openings;
  *          the fix round removed `pythFailureSwitchOn`, which the fee page no longer reads, FD 2026-11-24)
- * Sprint:  44 (lane qw: `storedFormats`); 46 (lane qw: the gate of kinds 9 and 10)
+ * Sprint:  44 (lane qw: `storedFormats`); 46 (lane qw: the gate of kinds 9 and 10); 54
  */
 import type { GlobalConfig } from "../idl/generated/accounts";
 import { getFormatsSectionDecoder, ReaderKind, SubjectSource, type FormatsSection } from "../idl/generated/types";
@@ -35,11 +35,17 @@ export function storedFormats(config: Pick<GlobalConfig, "reserved">): FormatsSe
 export const EXPANSION_READERS: Readonly<Partial<Record<ReaderKind, SubjectSource>>> = {
   [ReaderKind.ClockAtLeast]: SubjectSource.Clock,
   [ReaderKind.StakeShareAtLeast]: SubjectSource.VoteStake,
-  // Sprint 53: the pool and curve counters, each on its own source. Kind 12 (AmmLockedLpAtLeast, SubjectSource.AmmLockedLp) is
-  // not here: the program does not list it in `has_reader` until a captured pool proves its offset (fix round, red team M3).
+  // Sprint 53: the pool and curve counters, each on its own source. Kind 12 (AmmLockedLpAtLeast) left them in the fix round
+  // (red team M3: its offset was on no real byte) and returned in Sprint 54, its offset proven on three captured pools.
   [ReaderKind.DammV2FeesAtLeast]: SubjectSource.DammV2Fees,
+  [ReaderKind.AmmLockedLpAtLeast]: SubjectSource.AmmLockedLp,
   [ReaderKind.ClmmFeesAtLeast]: SubjectSource.ClmmFees,
   [ReaderKind.DbcGraduatedWithin]: SubjectSource.DbcGraduation,
+  // Sprint 54: the house-demonstration readers. Kind 16 (KaminoReserveFeesAtLeast, SubjectSource.KaminoReserveFees) is not here:
+  // its field falls when anyone redeems the reserve's fees, so the program keeps it out of `has_reader` (section 3.2).
+  [ReaderKind.PepperGraduated]: SubjectSource.PepperGraduation,
+  [ReaderKind.KaminoVaultFeesAtLeast]: SubjectSource.KaminoVaultFees,
+  [ReaderKind.HubBurnedAtLeast]: SubjectSource.HubBurns,
 };
 
 /** `has_reader`. */
@@ -55,7 +61,7 @@ export function requireFormatsForOpening(kind: number, config: Pick<GlobalConfig
   if (!expansionHasReader(kind)) return;
   const section = storedFormats(config);
   if (section === null) return refuse("FormatsSectionUnset");
-  // Sprint 53 (`readers/subject_floor.rs`): kinds 10 to 14 need their source's floor above zero, the house's opening too.
+  // Sprint 53 and 54 (`readers/subject_floor.rs`): every expansion reader but the Clock (kinds 10 to 15, 17 and 18) needs its source's floor above zero, the house's opening too.
   const floored = (EXPANSION_READERS as Partial<Record<number, SubjectSource>>)[kind];
   if (kind !== ReaderKind.ClockAtLeast && floored !== undefined && (section.subjectFloorsUsd[floored] ?? 0n) === 0n)
     refuse("SubjectBelowFloor");

@@ -6,9 +6,12 @@
  * Sprint:  06 (server and primary keeper); 47; 53 (the split)
  */
 import type { Address } from "@solana/kit";
+import type { RpcCalls } from "@brot/sdk/read";
 
 import type { KeeperConfig } from "./config";
 import type { OpsConfig } from "./config-ops";
+import type { Day } from "./day-wire";
+import { minuteLine } from "./day-wire";
 import { log } from "./log";
 
 export function logStart(o: {
@@ -37,4 +40,18 @@ export function logStart(o: {
     hermesOrigin: cake.hermesOrigin,
     cakePrices: cake.prices,
   });
+}
+
+/** RPC round 3: the calls by method, one line a minute (`rpc-minute`); RPC B's apart; since Sprint 54, with the day's status. */
+export function startMinuteLine(o: {
+  calls: RpcCalls;
+  callsB: RpcCalls;
+  used: () => number;
+  day: () => Day | null;
+  log: (event: string, fields: Record<string, unknown>) => void;
+}) {
+  setInterval(() => {
+    const [counts, countsB] = [o.calls.take(), o.callsB.take()];
+    if (counts || countsB) o.log("rpc-minute", minuteLine({ counts, countsB, used: o.used(), day: o.day() }));
+  }, 60_000).unref();
 }

@@ -6,8 +6,8 @@
  *          config is read on the server through the site's RPC, one read at a time, with a time limit, kept 60 seconds (5 when it failed);
  *          the API is not asked until the first three hold. Pure of Next, so a test injects the config and the read and fails when the
  *          gate goes. Server only.
- * Version: 0.3.0 (Sprint 53 fix round: one request a read, a failed read throws and is kept from its end; 0.2.0 the time limit, the shared read; 0.1.0)
- * Sprint:  52 (lane qw, fix round); 53
+ * Version: 0.3.1 (Sprint 54: one state for every copy of the module; 0.3.0, Sprint 53 fix round: one request a read, a failed read throws and is kept from its end; 0.2.0 the time limit, the shared read; 0.1.0)
+ * Sprint:  52 (lane qw, fix round); 53; 54
  */
 import { configAddress, decodeGlobalConfig, fetchRaw, type GlobalConfig } from "@brot/sdk/read";
 
@@ -21,15 +21,25 @@ type Cluster = typeof SITE_CLUSTER;
  * How long a config read is kept (a good one), how long a failed one is kept so a slow RPC is not asked again by every request, and how
  * long one read may take. A read sends ONE request (no waits for a 429: the failed read's keep is the pause), so a refusing RPC is asked
  * at most once per read, and a read starts at most once per `FAILED_KEEP_MS` after the last one ENDED: at most 17,280 requests a day (one
- * per 5 s), fewer in fact since a read takes time; a good read is one request a minute (1,440 a day), for anyone who asks.
+ * per 5 s) for the WHOLE site, fewer in fact since a read takes time; a good read is one request a minute (1,440 a day), for anyone who
+ * asks. That is one bound: the built site carries this module in two server chunks (the page's preview and the card's route), so the state
+ * lives on `globalThis` under one key and both copies share it (Sprint 54, the Sprint 53 delta red team's L3: two copies were 34,560 a day).
  */
 export const KEEP_MS = 60_000;
 export const FAILED_KEEP_MS = 5_000;
 export const CONFIG_LIMIT_MS = 3_000;
 /** The config could not be read (the RPC refused, failed or did not answer in time): the card is a 503, not a 404 (red team L8a). */
 export class ConfigUnreadable extends Error {}
-let kept: { at: number; config: GlobalConfig | null; failed: boolean } | null = null;
-let reading: Promise<GlobalConfig | null> | null = null;
+type Shared = {
+  kept: { at: number; config: GlobalConfig | null; failed: boolean } | null;
+  reading: Promise<GlobalConfig | null> | null;
+};
+const SHARED_KEY = Symbol.for("brot.pot-card-gate.config");
+/** The one state of every copy of this module in the process. */
+const shared = (): Shared => {
+  const slots = globalThis as unknown as Record<symbol, Shared | undefined>;
+  return (slots[SHARED_KEY] ??= { kept: null, reading: null });
+};
 
 /** The config through the site's RPC, one request, which stops when `signal` aborts; `null` is "read, no account"; a failure throws. */
 async function readConfig(signal: AbortSignal): Promise<GlobalConfig | null> {
@@ -66,31 +76,32 @@ export async function serverConfig(
   limitMs = CONFIG_LIMIT_MS,
   ended: () => number = Date.now,
 ): Promise<GlobalConfig | null> {
+  const state = shared();
+  const { kept } = state;
   if (kept && now - kept.at < (kept.config ? KEEP_MS : FAILED_KEEP_MS)) {
     if (kept.failed) throw new ConfigUnreadable("the config read failed a moment ago");
     return kept.config;
   }
-  reading ??= limited(read, limitMs)
+  state.reading ??= limited(read, limitMs)
     .then(
       (config) => {
-        kept = { at: ended(), config, failed: false };
+        state.kept = { at: ended(), config, failed: false };
         return config;
       },
       () => {
-        kept = { at: ended(), config: null, failed: true };
+        state.kept = { at: ended(), config: null, failed: true };
         throw new ConfigUnreadable("the config could not be read");
       },
     )
     .finally(() => {
-      reading = null;
+      state.reading = null;
     });
-  return reading;
+  return state.reading;
 }
 
 /** For a test: forget the kept config and the read under way. */
 export function forgetServerConfig(): void {
-  kept = null;
-  reading = null;
+  Object.assign(shared(), { kept: null, reading: null });
 }
 
 export type CardGateDeps = {

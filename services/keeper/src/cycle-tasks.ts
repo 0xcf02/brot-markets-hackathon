@@ -11,6 +11,7 @@ import { Status } from "@brot/sdk/read";
 import type { ChainView } from "./chain";
 import { contestTask } from "./contest";
 import type { CycleContext, CycleReport } from "./cycle";
+import { onLane } from "./day-wire";
 import type { LandingContext } from "./landing";
 import { log } from "./log";
 import { poolTask } from "./pool-window";
@@ -50,7 +51,7 @@ export async function resolveOpen(
     }
     let result: AttemptResult;
     try {
-      result = await tryResolve(landing, open);
+      result = await tryResolve(landing, open, "W");
     } catch (error) {
       result = { attempt: "failed", campaign: open.address, detail: errorText(error) };
     }
@@ -70,7 +71,7 @@ const POOL_TRACK_EVERY = 600n;
 export async function poolReport(ctx: CycleContext, landing: LandingContext, view: ChainView): Promise<CycleReport["pool"]> {
   if (!ctx.pool) return null;
   try {
-    const results = await poolTask(landing, view.campaigns, view.chain.unixTimestamp, ctx.pool, {
+    const results = await poolTask(onLane(landing, "W"), view.campaigns, view.chain.unixTimestamp, ctx.pool, {
       lead: POOL_LEAD,
       trackEverySecs: POOL_TRACK_EVERY,
     });
@@ -96,7 +97,7 @@ export async function pythReport(ctx: CycleContext, landing: LandingContext): Pr
 export async function contestReport(ctx: CycleContext, landing: LandingContext, view: ChainView) {
   if (!ctx.contest) return null;
   try {
-    return await contestTask(ctx.contest, landing, view, ctx.settle.enabled);
+    return await contestTask(ctx.contest, onLane(landing, "W"), view, ctx.settle.enabled);
   } catch (error) {
     return { error: errorText(error) };
   }

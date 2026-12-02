@@ -43,6 +43,7 @@ type Row = { campaign: string; opening: number; side: string; amount: string; sl
   ix_index: number;
   inner_index: number;
   metric_account: string;
+  origin: string;
 } & Pick<WalletEntry, "id" | "kind" | "status" | "outcome">;
 /** One row of the page: the SDK's schema's fields and, since Sprint 49, `house_demo` and `cake` (cake-names.ts). */
 export type WalletItem = WalletEntry & CakeItemFields;
@@ -58,7 +59,7 @@ export function walletEntriesPage(
   const rows = store.db
     .query(
       `SELECT e.campaign, e.opening, e.side, e.amount, e.slot, e.signature, e.ix_index, e.inner_index,
-         c.id, c.kind, c.status, c.outcome, c.metric_account
+         c.id, c.kind, c.status, c.outcome, c.metric_account, c.origin
        FROM entries e JOIN campaigns c ON c.address = e.campaign AND c.opening = e.opening WHERE e.baker = ?`,
     )
     .all(wallet) as Row[];

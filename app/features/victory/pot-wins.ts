@@ -10,8 +10,8 @@
  *          is never announced (§7.9). Nothing sent to Brot names the wallet, and nothing sent names a pot the wallet settled in: the
  *          pots are found in the shared lists everyone asks (./pot-win-lists.ts), each settled entry under its OWN opening (an
  *          address can be asked again), and a pot judged "no win" is remembered for the tab's life, never asked twice.
- * Version: 0.2.0 (fix round: the shared lists, the opening of the entry, no `win=1`; 0.1.0)
- * Sprint:  51 (lane qw)
+ * Version: 0.2.1 (Sprint 54: a look let go on its last entry is not judged; 0.2.0, fix round: the shared lists, the opening of the entry, no `win=1`; 0.1.0)
+ * Sprint:  51 (lane qw); 54
  */
 import { eventKeyString, type DecodedEvent, type SolanaRpc } from "@brot/sdk/read";
 import type { PotSummary } from "@brot/sdk/schemas";
@@ -22,7 +22,7 @@ import { answerNames } from "@/features/pot/list-model";
 import { moneyText } from "@/features/pot/model-parts";
 import { WIN } from "./copy";
 import { multipleOf } from "./model";
-import { wasSeen } from "./seen";
+import { pruneAtLookStart, wasSeen } from "./seen";
 import { listSignatures, type SignaturesOnce } from "./signatures";
 
 const AT_ONCE = 4;
@@ -149,6 +149,7 @@ export async function findPotWins(
   /** True once the look was let go of: no more lookups (Sprint 53, differential L6). */
   gone: () => boolean = () => false,
 ): Promise<PotLook> {
+  pruneAtLookStart(); // Sprint 54, privacy L1: flags past 90 days go at the start of a look, even when no entry asks `wasSeen`
   const { paid, missed } = read;
   const wins: PotWin[] = [];
   let complete = missed === 0;
@@ -166,6 +167,9 @@ export async function findPotWins(
     held.entries.push(entry);
     openings.set(key, held);
   }
+  // Let go while the LAST entry's lookup ran: that lookup answered null, so an opening would be judged on the entries placed before it
+  // and remembered as "no win" for the tab (Sprint 54, the Sprint 53 delta red team's L5: a hedge announced as a win at the next look).
+  if (gone()) return { wins, complete: false };
   for (const { summary, entries } of openings.values()) {
     if (wins.length >= POT_AT_MOST) break;
     const win =
