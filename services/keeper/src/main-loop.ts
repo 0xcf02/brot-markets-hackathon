@@ -11,6 +11,7 @@
 import type { Alerter } from "./alert";
 import type { KeeperConfig } from "./config";
 import { errorText, runCycle, type CycleContext } from "./cycle";
+import { guardDay } from "./day-guard";
 import type { Day } from "./day-wire";
 import type { KeeperState } from "./health";
 import { log } from "./log";
@@ -38,7 +39,7 @@ export async function mainLoop(o: {
   const wait = o.wait ?? ((floor: number, target: number) => pokes.wait(floor, target));
   while (!stop()) {
     const started = now();
-    const floorCalls = o.day?.day.fCalls() ?? 0; // a total the day's roll does not zero
+    const floorCalls = guardDay("loop-before", () => o.day?.day.fCalls() ?? 0, 0); // a total the day's roll does not zero
     const slot = pokes.takeSlot();
     cycle.minContextSlot = slot === null ? null : BigInt(slot);
     // Sprint 37: the indexer's owed USDC escrows, at start and every 10 cycles, hints the release reads again on chain.
@@ -61,6 +62,6 @@ export async function mainLoop(o: {
     const paced = config.pace && state.last && state.lastError === null && allowed();
     const target = paced ? waitMs(state.last!.pace, config.cycleMs, config.pace!.idleMs) : config.cycleMs;
     await wait(floor, Math.max(floor, target - (now() - started)));
-    o.day?.cycleDone({ f: o.day.day.fCalls() - floorCalls, askedMs: target, spanMs: now() - started });
+    guardDay("loop-after", () => o.day?.cycleDone({ f: o.day.day.fCalls() - floorCalls, askedMs: target, spanMs: now() - started }), undefined);
   }
 }
