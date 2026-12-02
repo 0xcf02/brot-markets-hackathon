@@ -139,13 +139,13 @@ describe("kinds 11, 13 and 14 in the readers", () => {
     // The swap bit (bit 4 of the status byte at 389): a disabled swap is a NO at birth, after the SOL side; the join still reads it.
     const swapOff = clmm();
     swapOff[389] = 1 << 4;
-    expect(refusal(() => R.clmmSolFeesAtBirth(DEVNET_RAYDIUM, swapOff))).toBe("AnswerImpossibleAtBirth");
+    expect(refusal(() => R.clmmSolFeesAtBirth(DEVNET_RAYDIUM, swapOff, 1n << 62n))).toBe("AnswerImpossibleAtBirth");
     expect(R.clmmSolFees(DEVNET_RAYDIUM, swapOff)).toBe(27_787_021_622_565n);
     swapOff[389] = 0b1110_1111;
-    expect(R.clmmSolFeesAtBirth(DEVNET_RAYDIUM, swapOff)).toBe(27_787_021_622_565n);
+    expect(R.clmmSolFeesAtBirth(DEVNET_RAYDIUM, swapOff, 1n << 62n)).toBe(27_787_021_622_565n);
     swapOff.fill(7, 73, 137);
     swapOff[389] = 1 << 4;
-    expect(refusal(() => R.clmmSolFeesAtBirth(DEVNET_RAYDIUM, swapOff))).toBe("PoolHasNoSolSide");
+    expect(refusal(() => R.clmmSolFeesAtBirth(DEVNET_RAYDIUM, swapOff, 1n << 62n))).toBe("PoolHasNoSolSide");
     expect(refusal(() => R.clmmSolFees(DEVNET_RAYDIUM, clmm().slice(8)))).toBe("ReaderBadLayout");
     const second = clmm();
     second.set(second.slice(73, 105), 105);

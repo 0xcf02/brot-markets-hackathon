@@ -45,9 +45,13 @@ export function validateDammFees(ctx: PoolKindContext): void {
   validateCounter(value, ctx.target, C.MIN_DISTANCE_BPS_DAMM_FEES);
 }
 
-/** Kind 13: a CLMM-shaped pool's fee total on its wrapped-SOL side, a pool whose swap is enabled. */
+/** Kind 13: a CLMM-shaped pool's fee total on its wrapped-SOL side, a pool whose swap is enabled and (Raydium's program) that opens by the deadline. */
 export function validateClmmFees(ctx: PoolKindContext): void {
-  validateCounter(clmmSolFeesAtBirth(ctx.metric.owner, ctx.metric.data), ctx.target, C.MIN_DISTANCE_BPS_CLMM_FEES);
+  validateCounter(
+    clmmSolFeesAtBirth(ctx.metric.owner, ctx.metric.data, ctx.deadlineAt),
+    ctx.target,
+    C.MIN_DISTANCE_BPS_CLMM_FEES,
+  );
 }
 
 /** Kind 12: a Meteora older-AMM pool's locked LP, in LP units. */

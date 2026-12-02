@@ -3,7 +3,7 @@
  *          pool's protocol-fee counters and fee mode (kind 11, `DammV2FeesAtLeast`) and a CLMM-shaped pool's fee totals
  *          (kind 13, `ClmmFeesAtLeast`), each on the pool's wrapped-SOL side. Mirrors
  *          programs/brot-markets/src/readers/values/{damm_v2_fees,clmm_fees,mod}.rs.
- * Version: 0.2.0 (Sprint 54: kind 11's live-pool rows, kind 13's three owners and its swap bit, kind 12's locked LP; 0.1.0)
+ * Version: 0.3.0 (Sprint 54's fix round: kind 13's `open_time` after the deadline, Raydium's program only; 0.2.0, kind 11's live-pool rows, kind 13's three owners and its swap bit, kind 12's locked LP; 0.1.0)
  * Sprint:  54 (lane qw; the readers were built in Sprint 53 and changed in Sprint 54 by lane qp-b)
  *
  * Each refuses with the reader's own errors, in the program's order: `ReaderWrongOwner` before a byte is read, then
@@ -53,7 +53,14 @@ const BY_TIMESTAMP = 1;
 const CLMM_DISCRIMINATOR = [0xf7, 0xed, 0xe3, 0xf5, 0xd7, 0xc3, 0xde, 0x46] as const;
 const CLMM_LEN = 1_544;
 /** The offsets `values/clmm_fees.rs` pins: the two mints and `total_fees_token_{0,1}`. */
-export const CLMM_FEES_AT = { mint0: 73, mint1: 105, fees0: 1_032, fees1: 1_048, status: 389 } as const;
+export const CLMM_FEES_AT = {
+  mint0: 73,
+  mint1: 105,
+  fees0: 1_032,
+  fees1: 1_048,
+  status: 389,
+  openTime: 1_080,
+} as const;
 /** `PoolState.status`: bit 4 set disables the swap, so no fee is ever charged (`SWAP_DISABLED`). */
 const SWAP_DISABLED = 1 << 4;
 
@@ -143,10 +150,18 @@ function clmmSide(owner: string, data: Uint8Array): { fees: bigint; status: numb
 /** Kind 13's value: `total_fees_token_{0,1}` on the pool's wrapped-SOL side (`sol_fees`), on any of the three programs. */
 export const clmmSolFees = (owner: string, data: Uint8Array): bigint => clmmSide(owner, data).fees;
 
-/** Kind 13's value at an opening (`sol_fees_at_birth`): the same, for a pool whose swap is enabled (`AnswerImpossibleAtBirth` otherwise). */
-export function clmmSolFeesAtBirth(owner: string, data: Uint8Array): bigint {
+/**
+ * Kind 13's value at an opening (`sol_fees_at_birth`): the same, for a pool whose swap is enabled and, on Raydium's program ONLY, whose
+ * `open_time` (a u64 Unix second at 1,080) is not after the deadline (`AnswerImpossibleAtBirth` otherwise: no fee is charged without a swap,
+ * nor before the pool opens; equal is not late). PancakeSwap's and Stabble's `open_time` is NOT read: every capture of theirs holds zero there,
+ * so no byte shows the offset under their programs. The order is the program's: owner, size, discriminator, the SOL side, the swap bit, the time.
+ */
+export function clmmSolFeesAtBirth(owner: string, data: Uint8Array, deadlineAt: bigint): bigint {
   const pool = clmmSide(owner, data);
   if ((pool.status & SWAP_DISABLED) !== 0) refuse("AnswerImpossibleAtBirth");
+  // A time past an i64 is past any deadline (`i64::try_from(open_time).map_or(true, |at| at > deadline_at)`).
+  if (owner === RAYDIUM_CLMM_DEVNET_PROGRAM_ID && at(data, CLMM_FEES_AT.openTime).u64() > deadlineAt)
+    refuse("AnswerImpossibleAtBirth");
   return pool.fees;
 }
 
