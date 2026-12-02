@@ -88,8 +88,7 @@ export function CampaignPage({
     return <MissingCampaign closed={state.closed} idParam={idParam} id={id} wallet={wallet} unlisted={unlisted} />;
   }
   // A failed load, or (Sprint 55) a kind the site does not draw: say so instead of throwing in `proofOf`.
-  const unavailable = unavailableOf(state);
-  if (unavailable) return unavailable;
+  if (state.status === "error" || unavailableOf(state) !== null) return unavailableOf(state);
 
   const data = unit ? withPoolUnit(state.data, unit, token?.ticker ?? null) : state.data;
   const proof = proofOf(data.campaign, data.metric, data.chain);
