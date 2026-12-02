@@ -20,6 +20,8 @@ import { landItems } from "./landing";
 import { log as journal } from "./log";
 import { buildStep, record, type SettleContext, type SettleReport } from "./settle";
 import { planSweep, stepKey } from "./settle-plan";
+import { onLane } from "./day-wire";
+import { tailOf } from "./settle-lane";
 import { reclaimItems } from "./settle-v5";
 import { releaseEscrows } from "./usdc-escrows";
 import { reclaimUsdc } from "./reclaim-usdc";
@@ -38,8 +40,8 @@ export async function reclaim(ctx: SettleContext, view: ChainView, report: Settl
     const ready = (key: string) => ctx.backoff.ready(key, wall);
     const vouchers = await vouchersDue(ctx.landing.rpc, ctx.vouchers, view, wall, ready);
     const items = (await reclaimItems(vouchers, ctx.v5, now)).filter((i) => ready(i.key));
-    if (items.length > 0) record(ctx, report, await landItems(ctx.landing, items));
-    record(ctx, report, await reclaimUsdc(ctx, vouchers, view.config, now));
+    if (items.length > 0) record(ctx, report, await landItems(onLane(ctx.landing, "P"), items)); // Sprint 54: the listing is the floor's, the send a payout's
+    record(ctx, report, await reclaimUsdc(tailOf(ctx, "P"), vouchers, view.config, now));
   } catch (error) {
     failed(ctx, "voucherReclaim", error);
   }
@@ -51,9 +53,10 @@ export async function sweep(ctx: SettleContext, view: ChainView, feeRecipient: A
     const vault = await feeVaultAddress();
     const { accounts } = await withRetry(() => readAgain(rpc, view, [vault]));
     const lamports = accounts.get(vault)?.lamports ?? 0n; // a fee vault that does not exist holds nothing
+    // Sprint 54: the sweep's reads are the floor's (lane F; the rent minimum is asked once per CLIENT, `rentOnce`, so it must be the F client's), its send a payout's.
     const step = planSweep(lamports, await rentOnce(rpc, 0), ctx.sweepMinLamports, feeRecipient);
     if (!step || !ctx.backoff.ready(stepKey(step), (ctx.now ?? Date.now)())) return;
-    record(ctx, report, await landItems(ctx.landing, [(await buildStep(step))!]));
+    record(ctx, report, await landItems(onLane(ctx.landing, "P"), [(await buildStep(step))!]));
   } catch (error) {
     failed(ctx, "sweep", error);
   }
@@ -61,7 +64,7 @@ export async function sweep(ctx: SettleContext, view: ChainView, feeRecipient: A
 
 /** After the campaigns: the reclaims, the SOL sweep, then, where USDC is in use, its sweep and the escrow releases. */
 export async function settleTail(ctx: SettleContext, view: ChainView, report: SettleReport): Promise<void> {
-  await reclaim(ctx, view, report);
+  await reclaim(ctx, view, report); // Sprint 54: reads on the floor's client (lane F), sends and the USDC tail on the payouts' (lane P)
   if (!view.config) return;
   await sweep(ctx, view, view.config.feeRecipient, report);
   try {
@@ -70,7 +73,7 @@ export async function settleTail(ctx: SettleContext, view: ChainView, report: Se
     failed(ctx, "sweepToken", error);
   }
   try {
-    if (ctx.usdc) record(ctx, report, await releaseEscrows(ctx, ctx.usdc, view));
+    if (ctx.usdc) record(ctx, report, await releaseEscrows(tailOf(ctx, "Q"), ctx.usdc, view)); // the releases are a queue item (lane Q)
   } catch (error) {
     failed(ctx, "escrowRelease", error);
   }

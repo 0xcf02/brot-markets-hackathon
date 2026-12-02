@@ -178,8 +178,8 @@ export function projectAddress(store: Store, address: string, netFrom: number | 
     for (const e of entries) entry(e);
     for (const { event } of events) for (const s of settlementRows(event, base(event))) settlement(s);
     for (const p of sponsorPrizeRows(address, opening, events)) prize(p);
-    // Sprint 47 (section 7.9): a house demonstration earns no Crumbs.
-    const demo = row !== null && houseDemoAt(store, row.kind, row.metric_account, opened?.place ?? null, address);
+    // Sprint 47 (section 7.9): a house demonstration earns no Crumbs (since Sprint 54 a house opening of kind 9 to 18 is one).
+    const demo = row !== null && houseDemoAt(store, row.kind, row.metric_account, opened?.place ?? null, address, row.origin);
     for (const c of demo ? [] : crumbsInputs(row, entries, events, netFrom)) crumbs(c);
   }
 }

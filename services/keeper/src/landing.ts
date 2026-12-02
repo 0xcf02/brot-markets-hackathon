@@ -8,7 +8,7 @@
  *          simulation. Each instruction gets one result. Since the RPC audit of 2026-11-18, a simulation fetches no
  *          blockhash (send.ts's `SIMULATION_LIFETIME`), and a landed item carries its events decoded, so a caller
  *          that logs an event's amount need not simulate the same instruction first.
- * Version: 0.2.0 (RPC audit: no blockhash to simulate, the decoded events; 0.1.2, Sprint 37: the events by name)
+ * Version: 0.3.0 (Sprint 54: `laneOf`, a call's lane by what the transaction holds then; 0.2.0, RPC audit: no blockhash to simulate, the decoded events; 0.1.2, Sprint 37: the events by name)
  * Sprint:  07 carry-over (Sprint 06 DoD: transaction landing, "drop the failing instruction"); 16 (lane L16P)
  *
  * The keeper chooses no destination: every instruction comes from the SDK's builders with the addresses stored on
@@ -28,6 +28,8 @@ import {
   type FeePolicy,
   type TaskKind,
 } from "./budget";
+import type { Lane } from "./call-day";
+import { onLane, type LaneClients } from "./day-wire";
 import { latestLifetime, messageWith, signAndSend, SIMULATION_LIFETIME, type Landed, type SendTiming } from "./send";
 
 export type LandingContext = {
@@ -38,7 +40,18 @@ export type LandingContext = {
   /** Instructions per transaction, at most. */
   batchMax: number;
   timing?: SendTiming;
+  /** Sprint 54, the keeper's day: one client a lane (day-wire.ts); absent: every call goes through `rpc`, as before. */
+  lanes?: LaneClients;
+  /**
+   * Sprint 54's fix round (the red team's L1): the lane of a transaction's SEND (its fees, blockhash, send and status calls) by what it holds when it
+   * is sent: a simulation drops a refused instruction, so a chunk planned with a finalization may be sent without one. The simulations ride `rpc`'s own
+   * lane. Absent: every call rides `rpc`, as before.
+   */
+  laneOf?: (live: readonly Item[]) => Lane;
 };
+/** `ctx` with the lane `laneOf` gives for `live`; unchanged without one or without lanes. */
+const holding = (ctx: LandingContext, live: readonly Item[]): LandingContext =>
+  ctx.laneOf ? onLane(ctx, ctx.laneOf(live)) : ctx;
 
 export type Item = { key: string; kind: TaskKind; ix: Instruction };
 export type Outcome = "landed" | "wouldSend" | "refused" | "failed";
@@ -162,7 +175,7 @@ export async function landItems(ctx: LandingContext, items: readonly Item[]): Pr
         results.push({ ...meta(item), outcome: "wouldSend", detail: null, ...eventsAt(sim, i) });
       continue;
     }
-    const landed = await sendPassing(ctx, live, sim);
+    const landed = await sendPassing(holding(ctx, live), live, sim);
     for (const [i, item] of live.entries()) {
       results.push(
         landed.ok

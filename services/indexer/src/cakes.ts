@@ -8,16 +8,18 @@
  *          campaign address, so an opening's Cake is the generation in force at its `CampaignOpened`, from the last
  *          `CakeCreated` at or before it up to the next one. A house demonstration (section 7.9) is read from that
  *          `CakeCreated`'s flags, for the Crumbs (project.ts) and a shared win (api/shared-win.ts).
- * Version: 0.4.0 (Sprint 49's fix round: `createdRowAt`, one event for a list item; 0.3.0, Sprint 48's fix round:
+ *          Sprint 54: a house campaign of kind 9 to 18 is a demonstration too, by its origin alone (demo-kinds.ts).
+ * Version: 0.5.0 (Sprint 54: kinds 9 to 18 by origin; 0.4.0, Sprint 49's fix round: `createdRowAt`, one event for a list item; 0.3.0, Sprint 48's fix round:
  *          `houseDemoOf`, `null` when the file cannot tell; 0.2.0, the fix round: a generation only in its opening's
  *          slot and for its owner, red team L4; 0.1.0)
- * Sprint:  47 (the Cake and kind 19, lane qs); 48; 49
+ * Sprint:  47 (the Cake and kind 19, lane qs); 48; 49; 54
  */
 import { ReaderKind } from "@brot/sdk/read";
 
 import { CAKE_EVENTS, isCakeEvent, isHouseDemo, type CakeCreatedEvent, type CakeEvent } from "./cake-events";
 import { revive, STORED_EVENT, type StoredEvent } from "./codec";
 import type { Store } from "./db/store";
+import { demoByOrigin, isDemoKind } from "./demo-kinds";
 import type { Place } from "./team-at";
 
 /** One generation of a Cake: its `CakeCreated`, then its other events in chain order, each with its place. */
@@ -83,26 +85,29 @@ export function openedPlace(store: Store, address: string, opening: number): Pla
 }
 
 /**
- * Whether an opening of `kind` reading `metric` from `place` is a house demonstration (section 7.9): `false` on any
- * other kind, and on kind 19 the flag of its Cake's `CakeCreated`, or `null` when the file holds no such generation
- * (Sprint 48's fix round, lane qw's red team M1: the indexer cannot tell, and says so).
+ * Whether an opening of `kind` reading `metric` from `place` is a house demonstration (section 7.9): on kinds 9 to 18 a house
+ * opening is (`origin`; `null` when the caller did not read it), `false` on any kind below 9, and on kind 19 the flag of its
+ * Cake's `CakeCreated`, or `null` when the file holds no such generation (Sprint 48's fix round, lane qw's red team M1: the
+ * indexer cannot tell, and says so).
  */
-export function houseDemoOf(store: Store, kind: string, metric: string, place: Place | null, owner: string) {
+export function houseDemoOf(store: Store, kind: string, metric: string, place: Place | null, owner: string, origin?: string | null) {
+  if (isDemoKind(kind)) return demoByOrigin(origin);
   if (kind !== ReaderKind[ReaderKind.CakeAnswer]) return false;
   const generation = place === null ? null : cakeAt(store, metric, place, owner);
   return generation === null ? null : isHouseDemo(generation.created.data.flags);
 }
 
 /** `houseDemoOf`, an opening the file cannot tell about read as none (the Crumbs, the points, the shared win). */
-export const houseDemoAt = (store: Store, kind: string, metric: string, place: Place | null, owner: string) =>
-  houseDemoOf(store, kind, metric, place, owner) === true;
+export const houseDemoAt = (store: Store, kind: string, metric: string, place: Place | null, owner: string, origin?: string | null) =>
+  houseDemoOf(store, kind, metric, place, owner, origin) === true;
 
 /** Whether the stored opening `(address, opening)` is a house demonstration. */
 export function isHouseDemoOpening(store: Store, address: string, opening: number): boolean {
   const row = store.db
-    .query("SELECT kind, metric_account FROM campaigns WHERE address = ? AND opening = ?")
-    .get(address, opening) as { kind: string; metric_account: string } | null;
+    .query("SELECT kind, metric_account, origin FROM campaigns WHERE address = ? AND opening = ?")
+    .get(address, opening) as { kind: string; metric_account: string; origin: string } | null;
   return (
-    row !== null && houseDemoAt(store, row.kind, row.metric_account, openedPlace(store, address, opening), address)
+    row !== null &&
+    houseDemoAt(store, row.kind, row.metric_account, openedPlace(store, address, opening), address, row.origin)
   );
 }

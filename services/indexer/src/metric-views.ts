@@ -2,15 +2,17 @@
  * Purpose: house demonstrations out of every beta and pitch metric (QUESTION-FORMATS-SPEC 1.0.3 section 7.9, rule 6;
  *          Sprint 47's fix round, coordinator M5) [ORCH 2026-11-24, decision 25]: before the KPIs, the partner report
  *          or the team's metrics are computed, a temporary table on the store's connection holds every opening that is
- *          a house demonstration (a kind 19 opening whose Cake carries the house flag, cakes.ts), and four temporary
+ *          a house demonstration (a kind 19 opening whose Cake carries the house flag, cakes.ts, or, since Sprint 54, a house opening of
+ *          kind 9 to 18, demo-kinds.ts), and four temporary
  *          views give `campaigns`, `entries`, `settlements` and `events` without them; the metrics read the views. The
  *          main tables are never touched (temporary objects live on the connection only), so the ingest and every
  *          other route see everything. Brot's books (the pending fees, the team panel) keep the demonstrations: they
  *          are money owed and facts, not metrics [PROP].
- * Version: 0.1.0
- * Sprint:  47 (lane qs: the fix round)
+ * Version: 0.2.0 (Sprint 54: kinds 9 to 18)
+ * Sprint:  47 (lane qs: the fix round); 54
  */
 import { isHouseDemoOpening } from "./cakes";
+import { DEMO_KIND_NAMES } from "./demo-kinds";
 import type { Store } from "./db/store";
 
 const VIEWS = [
@@ -28,7 +30,9 @@ const VIEWS = [
 /** Refreshes the demonstrations' table and makes sure the views exist; the number of demonstrations. */
 export function refreshMetricViews(store: Store): number {
   for (const sql of VIEWS) store.db.exec(sql);
-  const kind19 = store.db.query("SELECT address, opening FROM main.campaigns WHERE kind = 'CakeAnswer'").all() as {
+  // kind 19 (its Cake's flag) and kinds 9 to 18 (a house opening is one, Sprint 54)
+  const kinds = ["CakeAnswer", ...DEMO_KIND_NAMES].map((k) => `'${k}'`).join(", ");
+  const kind19 = store.db.query(`SELECT address, opening FROM main.campaigns WHERE kind IN (${kinds})`).all() as {
     address: string;
     opening: number;
   }[];

@@ -39,7 +39,9 @@ export function noteUnread(holder: object, key: string, nowMs: number) {
 /** The reads work again (or the pot is done): the resolution's counter and the recount's start again. */
 export function clearUnread(holder: object, key: string) {
   const book = bookOf(holder);
-  const had = book.map.delete(key) || book.map.delete(recountKey(key));
+  // Both counters, always: `||` stopped at the first one deleted and left the recount's hour running (Sprint 53's delta red team L1).
+  const [resolution, recount] = [book.map.delete(key), book.map.delete(recountKey(key))];
+  const had = resolution || recount;
   if (had) book.persist?.();
 }
 

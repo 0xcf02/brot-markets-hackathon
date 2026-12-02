@@ -6,8 +6,8 @@
  *          pot and an open pot have none); the winners are the guesses inside it; the guesses are VALUES ONLY (decision 9): ascending decimal
  *          strings, no wallet, amount, time, distance or flag, at most 2,000 with `guess_count` beside (the nearest the measured value once
  *          it is final); the grid's points. And the fold keeps a guess pot's joins and tallies, and no other format's.
- * Version: 0.2.0 (the fix round)
- * Sprint:  52 (lane qs)
+ * Version: 0.2.1 (Sprint 54: the fixtures' tallies carry a confirming pass's counts; 0.2.0, the fix round)
+ * Sprint:  52 (lane qs); 54
  */
 import { describe, expect, test } from "bun:test";
 import { CakeState, Format, PotSettleMode, VoidReason } from "@brot/sdk/read";
@@ -20,7 +20,9 @@ const ask = { values: [10_000n, 20_000n, 100n] } as never;
 const join = (baker: string, guess: bigint, amount: bigint, joinedAt = 100n) => ({ baker, guess, amount, joinedAt });
 /** A counting tally of a pot with `entries` entries (3 in JOINS): `seq` rises with every one, the pass's last tally completes its entries (`entriesTallied` adds up to them). */
 let seq = 0n;
-const tally = (pass: number, radius: bigint, entriesTallied = 3) => ({ pass, radius, seq: seq++, entriesTallied });
+// Sprint 54 (delta L2): the counts are the pass's last tally's own, those of a CONFIRMING pass (one wallet within of ten counting, none inside), which is what the
+// program leaves in the event of the pass that confirmed; the pot's last pass is the confirming one in every fixture below.
+const tally = (pass: number, radius: bigint, entriesTallied = 3) => ({ pass, radius, seq: seq++, entriesTallied, countTotal: 10, countWithin: 1, countInside: 0 });
 
 function facts(o: Partial<Pick<Facts, "resolved" | "finalized" | "voided">> & { joins?: unknown[]; tallies?: unknown[] } = {}): Facts {
   return {

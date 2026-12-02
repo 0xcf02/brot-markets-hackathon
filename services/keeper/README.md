@@ -459,7 +459,7 @@ QUESTION-FORMATS-SPEC 1.0.5 sections 3.4 and 6.8 to 6.11. Nothing here acts on a
 ## Sprint 53's fix round: the keeper's day in calls (lane qs; decision D27)
 
 - **One budget of RPC calls a UTC day for the whole keeper** (`call-budget.ts`; `KEEPER_DAILY_CALLS`, default 12,000 [PROP: the number is the founders'], a whole number from 1,000 to
-  1,000,000): counted at the transport, where `rpcFor` counts the methods (every read, simulation, send, status check and rebroadcast, answered or not). The free plan's 13,600 is for EVERY
+  1,000,000): counted at the transport (since Sprint 54 outside house mode the six lane clients of `day-wire.ts` each feed it, so it still equals the day's `used`; in house mode and with `KEEPER_DAY=off`, where `rpcFor` counts the methods) (every read, simulation, send, status check and rebroadcast, answered or not). The free plan's 13,600 is for EVERY
   service on the key, so the budget is 1,600 under it. Pot work that can wait is held once `used` plus the idle cost of the rest of the day (4,000 with `KEEPER_PACE=on`, 8,000 with it off:
   the highest counted idle days, rounded up) reaches the limit: a guess pot's counting passes, the first included (`guess-budget.ts` `heldByCalls`, `pot-round.ts`), until the next UTC
   midnight, with one `guess_pass` alert `calls_spent` a day; open pots stop holding the cycle at 15 s (`calm`, `pot-pace.ts`). **Never held:** a confirmed pot's `pot_finalize`, the last count
@@ -476,3 +476,17 @@ QUESTION-FORMATS-SPEC 1.0.5 sections 3.4 and 6.8 to 6.11. Nothing here acts on a
   carried is read again (`guess-recount-claim.ts`); a zero measure claims 0 unread only for a price.
 - **The scripts** (`scripts/`) print no RPC URL, host or key, whatever fails (`redact-errors.ts`): one line, the error's name and message with every URL cut. `guess-count.ts` takes `--radius`.
 
+## Sprint 54: the keeper's day, stage 1 (lane qs; its fix round)
+
+- **What it is.** One transport and six RPC clients, one per lane (F the floor, W a send with a window, N a send due now with none, D duties with a date, P campaign payouts, Q the
+  queue): `day-wire.ts` counts every call into its lane before it leaves, and into Sprint 53's budget too. The count, its lanes, the floor's rate `r` and the roll at UTC midnight
+  (`call-day.ts`, `day-roll.ts`) are kept in one small file across a restart (`day-file.ts`). In stage 1 **it counts and tells and shuts nothing**: no sender behaves differently
+  (every pinned walked day in `tests/day-walk*.test.ts` costs the calls it cost before), and `call-budget.ts` is still the only gate.
+- **Settings** (`day-config.ts`): `KEEPER_DAY_CALLS`, the allowance (a whole number from `300 + 1,500 + KEEPER_SETTLE_BATCH + 57`, which is 1,867 at the default batch of 10 and 1,869 at
+  12, to 1,000,000; unset or mistyped the keeper still starts, warns once and the day says `no_allowance`); `KEEPER_DAY_STATE`, the file (default `<KEEPER_RACE_STATE>.day`, so with the race
+  state set a file is written even with nothing else set); `KEEPER_DAY=off`, no day at all (one client, no file). Keep `KEEPER_DAILY_CALLS` until stage 2: it still gates.
+- **Where it tells**: `GET /healthz` (`day`: used, allowance, `T`, the six lanes, the floor, the reserves, the words) and the `rpc-minute` line (`dayStatus`; there `day` is still Sprint 53's count).
+  The words (`no_allowance`, `no_state`, `state_lost`, `state_stale`, `state_unwritable`, `no_roll`, `boots`) are only words.
+- **The day's calls inside the cycle and the loop are guarded** (`day-guard.ts`): a throw is logged once as `day-error` and the cycle goes on. The loop counts a cycle's F calls in a total no roll
+  zeroes (`fCalls`), and a day file with a negative or out-of-reason value is `state_lost`.
+- **Deploy**: `deploy/vps/runbooks/keeper-day.md` (the v5 keeper's file is `/etc/brot-markets/v5/keeper.env`). Stage 2 (senders, breakers, the pace, the grant) is not built.

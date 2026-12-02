@@ -36,11 +36,21 @@ export type SendTiming = {
   /** The most times the same bytes are sent: a transaction that does not land costs `3 x maxSends` calls (send, status, block height), not a blockhash's whole life. */
   maxSends?: number;
 };
-/** Sprint 53's fix round (D27): 12 sends, 36 calls: the 61 to 97 calls an unlanded transaction cost (red team L4) are bounded; the next cycle builds anew. */
+/**
+ * Sprint 53's fix round (D27): 12 sends, 36 calls: the 61 to 97 calls an unlanded transaction cost (red team L4) are bounded; the next cycle builds anew.
+ * Sprint 54 (Sprint 53's delta red team L7): THE one number of sends of every sender (a campaign's resolution, the Clock duties, the settlement, the
+ * pots' duties, the house opener), defined here and nowhere else: `sendsOf` is the only place that reads it, and a caller's `timing` without
+ * `maxSends` (the daemons' own, every test's) gets it. Twelve sends last about 24 s at the 2 s rebroadcast, where a blockhash lives about 35 s on devnet and
+ * 60 s on mainnet: so "not confirmed within 12 sends" is NOT "dead": the same bytes may still land, and what follows (the next cycle's read of the chain
+ * before it builds anew) is what makes that harmless, as the program's own checks refuse the second copy of every step.
+ */
 export const MAX_SENDS = 12;
 export const DEFAULT_TIMING: SendTiming = { rebroadcastMs: 2_000, maxWaitMs: 90_000, maxSends: MAX_SENDS };
 
 export type Lifetime = { blockhash: Blockhash; lastValidBlockHeight: bigint };
+
+/** The sends one transaction gets: the caller's own cap, else `MAX_SENDS`. */
+export const sendsOf = (timing: SendTiming): number => timing.maxSends ?? MAX_SENDS;
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const plain = (_: string, value: unknown) => (typeof value === "bigint" ? value.toString() : value);
@@ -128,8 +138,9 @@ export async function signAndSend(
   const wire = getBase64EncodedWireTransaction(tx);
   const lastValid = lastValidOf(message);
   const deadline = Date.now() + timing.maxWaitMs;
+  const cap = sendsOf(timing);
   let sendError: string | null = null;
-  for (let sends = 0; Date.now() < deadline && sends < (timing.maxSends ?? MAX_SENDS); sends++) {
+  for (let sends = 0; Date.now() < deadline && sends < cap; sends++) {
     try {
       await rpc.sendTransaction(wire, { encoding: "base64", skipPreflight: true, maxRetries: 0n }).send();
     } catch (error) {
@@ -146,5 +157,5 @@ export async function signAndSend(
     }
   }
   const why = sendError ? `; last send error: ${sendError}` : "";
-  return { ok: false, signature, error: `not confirmed within ${timing.maxWaitMs} ms or ${timing.maxSends ?? MAX_SENDS} sends${why}` };
+  return { ok: false, signature, error: `not confirmed within ${timing.maxWaitMs} ms or ${cap} sends (it may still land)${why}` };
 }

@@ -15,6 +15,7 @@ import { feeVaultTokenAddress, type GlobalConfig } from "@brot/sdk/read";
 import { ataAddress, buildSweepFees } from "@brot/sdk/tx";
 
 import { readAgain, type ChainView } from "./chain";
+import { onLane } from "./day-wire";
 import { landItems, type ItemResult } from "./landing";
 import { log as journal } from "./log";
 import type { SettleContext } from "./settle";
@@ -40,7 +41,7 @@ export async function sweepUsdc(ctx: SettleContext, config: GlobalConfig, view?:
   const key = `sweepToken:${mint}`;
   if (!ctx.backoff.ready(key, (ctx.now ?? Date.now)())) return [];
   const ix = await buildSweepFees({ feeRecipient: config.feeRecipient, usdc: { mint } });
-  const results = await landItems(ctx.landing, [{ key, kind: "sweep", ix }]);
+  const results = await landItems(onLane(ctx.landing, "P"), [{ key, kind: "sweep", ix }]); // Sprint 54: the read above is the floor's (lane F), the send a payout's (P)
   const swept = results[0]?.decoded?.find((event) => event.name === "TokenFeesSwept");
   if (swept?.name === "TokenFeesSwept") log("token-fees-swept", { mint, amount: swept.data.amount.toString() });
   return results;

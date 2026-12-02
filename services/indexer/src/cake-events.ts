@@ -7,14 +7,15 @@
  *          whose Cake's `CakeCreated` carries the house-demo flag scores no point and enters no ranking, so
  *          `withoutHouseDemos` keeps only that opening's `CampaignOpened` (a reused address's later openings keep their
  *          number) and drops every other event of it before the points rule reads them.
- * Version: 0.1.0
- * Sprint:  47 (the Cake and kind 19, lane qs)
+ * Version: 0.2.0 (Sprint 54: a house opening of kind 9 to 18 is a demonstration too)
+ * Sprint:  47 (the Cake and kind 19, lane qs); 54
  *
  * The read API's leaderboard imports `withoutHouseDemos` too (services/api/src/leaderboard.ts), so both compute the
  * same table from the same events, as the keeper's unknown-event reader is shared.
  */
-import { CAKE_FLAGS, eventCampaign, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
+import { CAKE_FLAGS, eventCampaign, Origin, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
 
+import { isDemoKindNumber } from "./demo-kinds";
 import { potOf } from "./pot-events";
 
 export const CAKE_EVENTS = ["CakeCreated", "CakeReleased", "CakeRecorded", "CakeResolved"] as const;
@@ -42,7 +43,8 @@ export const isHouseDemo = (flags: number): boolean => (flags & CAKE_FLAGS.house
 
 /**
  * The events, in chain order, with every event of a house demonstration's opening dropped but its `CampaignOpened`:
- * a kind 19 opening whose metric account is a Cake whose last `CakeCreated` before it carries the flag.
+ * a kind 19 opening whose metric account is a Cake whose last `CakeCreated` before it carries the flag, or (Sprint 54) a house opening of
+ * kind 9 to 18.
  */
 export function withoutHouseDemos(events: readonly DecodedEvent[]): DecodedEvent[] {
   const demoCake = new Map<string, boolean>();
@@ -52,7 +54,9 @@ export function withoutHouseDemos(events: readonly DecodedEvent[]): DecodedEvent
     if (event.name === "CakeCreated") demoCake.set(event.data.cake, isHouseDemo(event.data.flags));
     if (event.name === "CampaignOpened") {
       const d = event.data;
-      demoNow.set(d.campaign, d.kind === ReaderKind.CakeAnswer && demoCake.get(d.metricAccount) === true);
+      // kind 19: its Cake's flag; kinds 9 to 18 (Sprint 54, section 5.3): a house opening is a demonstration, whatever keys it names
+      const demo = d.kind === ReaderKind.CakeAnswer ? demoCake.get(d.metricAccount) === true : isDemoKindNumber(d.kind) && d.origin === Origin.House;
+      demoNow.set(d.campaign, demo);
     } else {
       const campaign = eventCampaign(event);
       if (campaign !== null && demoNow.get(campaign) === true) continue;

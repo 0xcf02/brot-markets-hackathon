@@ -38,6 +38,8 @@ export type KeeperState = {
   settle?: "on" | "off";
   /** Sprint 46's fix round: the armed Clock duties (clock-duty.ts), each with its next read and its reads so far. */
   duties?: unknown;
+  /** Sprint 54, the keeper's day (stage 1): the count by lane, the floor, the reserves and the words; null without one. */
+  day?: unknown;
 };
 
 export function startHealth(

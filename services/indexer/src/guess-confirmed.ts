@@ -14,8 +14,14 @@
  *          tally says the verdict: the one with the highest `seq` of the pot (never the store's arrival order), and only when its pass is COMPLETE,
  *          i.e. the `entriesTallied` of the pass's tallies add up to the pot's entries (a skipped event, an indexer older than the event that parked
  *          it, would otherwise be served as if it were whole): `confirmedOf`, which returns null (no radius, no winner, no point) when it is not.
- * Version: 0.2.0 (the fix round: the last tally by `seq`, the complete pass; 0.1.0)
- * Sprint:  53 (lane qs)
+ *          Sprint 54 (Sprint 53's delta red team L2): a whole pass is not yet a CONFIRMED one. With the confirming pass's tallies absent from the store
+ *          (an event skipped as unknown, an indexer behind) the pass before it is whole and FAILED, and its claim was served as the radius (the program
+ *          paid 150 and 155, the points said `[1,1,1,1,0]`). The program leaves the confirming sums in the pot's first slots (`conclude`: B's copied over A's
+ *          when B wins), and the event reads them there: `countWithin`, `countInside` and `countTotal` of the pass's last tally are the confirming radius's own
+ *          counts, so `radiusVerdict` of them is `Confirmed` exactly on the pass that confirmed; on a pass that failed they are the failed claim's, which
+ *          are not.
+ * Version: 0.3.0 (Sprint 54: the last pass must itself be a confirmed one; 0.2.0, the fix round: the last tally by `seq`, the complete pass; 0.1.0)
+ * Sprint:  53 (lane qs); 54
  */
 import { emptyGuessSums, radiusVerdict, type DecodedEvent } from "@brot/sdk/read";
 
@@ -34,11 +40,23 @@ export function confirmedRadius(last: Pick<Tallied, "radius"> & Partial<Pick<Tal
 }
 
 type Counted = Pick<Tallied, "seq" | "pass" | "radius" | "entriesTallied"> &
-  Partial<Pick<Tallied, "radiusB" | "countTotal" | "countWithinB" | "countInsideB">>;
+  Partial<Pick<Tallied, "radiusB" | "countTotal" | "countWithinB" | "countInsideB" | "countWithin" | "countInside">>;
+
+/** Whether the pass `last` ends is the one that confirmed: its own first-slot counts (the confirming radius's, after `conclude`) reach the band. */
+function confirms(last: Counted): boolean {
+  const total = last.countTotal ?? 0;
+  if (total === 0) return false; // a pass of a pot with entries always has a counting total; none is books that say nothing
+  try {
+    return radiusVerdict({ ...emptyGuessSums(), countWithin: last.countWithin ?? 0, countInside: last.countInside ?? 0 }, total) === "Confirmed";
+  } catch {
+    return false; // books that do not add up are the program's refusal, never a confirmation
+  }
+}
 
 /**
  * The radius the program confirmed, from a pot's counting tallies (`pass >= 1`, duplicates by `seq` changing nothing): the last tally by `seq`
- * judged by `confirmedRadius`, but only when its pass is whole, its tallies' `entriesTallied` adding up to `entries`; else null.
+ * judged by `confirmedRadius`, but only when its pass is whole, its tallies' `entriesTallied` adding up to `entries`, AND the pass is the one that
+ * confirmed (`confirms`); else null.
  */
 export function confirmedOf(tallies: readonly Counted[], entries: number): bigint | null {
   const bySeq = new Map<bigint, Counted>();
@@ -46,5 +64,5 @@ export function confirmedOf(tallies: readonly Counted[], entries: number): bigin
   const last = [...bySeq].reduce<[bigint, Counted] | null>((a, b) => (a === null || b[0] > a[0] ? b : a), null)?.[1];
   if (last === undefined) return null;
   const done = [...bySeq.values()].filter((t) => t.pass === last.pass).reduce((n, t) => n + t.entriesTallied, 0);
-  return done === entries ? confirmedRadius(last) : null;
+  return done === entries && confirms(last) ? confirmedRadius(last) : null;
 }

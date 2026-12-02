@@ -3,8 +3,11 @@
  *          whose clock is the chain's, main.ts's context over it, the guess pots the walks need (an open one, a hostile one that really sends), the
  *          day's call budget armed on the harness's own transport, and `walk`: a span of chain time through `runCycle` itself, the cycle's own pace
  *          deciding when the next cycle runs, every RPC method counted by name. Needs target/deploy/brot_markets.so.
- * Version: 0.1.0
- * Sprint:  53 (lane qs: the fix round)
+ *          Sprint 54 (the keeper's day, stage 1): `contextOf` arms the day over the harness transport (the six lane clients, a day file that exists,
+ *          Sprint 53's budget fed by the lanes), every walk reports its calls by lane and asserts that the lanes sum to the oracle's count (so every
+ *          call went through a lane client), and `walkLoop` drives `mainLoop` itself on the harness clock.
+ * Version: 0.2.0 (the day's lanes, `walkLoop`; 0.1.0)
+ * Sprint:  53 (lane qs: the fix round); 54
  */
 import { expect, setSystemTime } from "bun:test";
 import { Status } from "@brot/sdk/read";
@@ -15,37 +18,22 @@ import { joinPot } from "../../../../tests/brot/questions-pot-flow";
 import { ask, E8, openPot, PotFormat, potWorld, readPot } from "../../../../tests/brot/questions-pot-kit";
 import { gone } from "../../../../tests/brot/questions-pot-settle-kit";
 import { expectOk, fundedWallet, now, send, setTime } from "../../../../tests/brot/setup";
-import { Backoff, DailyClock } from "../../src/backoff";
 import { createCallBudget, IDLE_CALLS_PACE_ON, setCallBudget } from "../../src/call-budget";
-import { createCakeRunner } from "../../src/cake-runner";
+import type { Lanes } from "../../src/call-day";
 import { runCycle, type CycleContext } from "../../src/cycle";
-import { createDirectory } from "../../src/directory";
+import { standing, talliedBy, wire } from "./day-arm";
 import { waitMs } from "../../src/pace";
-import { createUsdcState } from "../../src/usdc-state";
 import { potKeeperOn } from "./pot-keeper";
 
-export const PLAN_PER_DAY = 13_600;
 export const DAY = 86_400n;
 export const FORMATS = 0b1_0000_1111 | (1 << PotFormat.Race);
 export const MEASURED = 150n * E8;
+export { contextOf, dayOfCtx, PLAN_PER_DAY, talliedBy, type DayArms } from "./day-arm";
 export type K = Awaited<ReturnType<typeof potKeeperOn>>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Any = any;
 
 export const methods = (calls: string[]) => calls.reduce<Record<string, number>>((m, c) => ({ ...m, [c]: (m[c] ?? 0) + 1 }), {});
-
-/** main.ts's context over the harness: the cycle, the Cake runner (with the pots' duties) and the pots' scan. */
-export function contextOf(k: K): CycleContext {
-  return {
-    landing: (({ dryRun: _dry, ...rest }) => rest)(k.landing),
-    settle: { enabled: true, backoff: new Backoff(0, 0), claims: new DailyClock(), sweepMinLamports: 10n ** 12n, log: () => {}, usdc: createUsdcState() },
-    watch: null,
-    pyth: null,
-    directory: createDirectory(),
-    pots: k.scan,
-    cake: createCakeRunner(k.deps),
-  };
-}
 
 /** A world with the keeper's harness, its machine clock the chain's; `unreadable` names the pots whose claim read the node fails. */
 export async function world(o: { unreadable?: Set<string>; key?: boolean; formats?: number } = {}) {
@@ -63,15 +51,22 @@ export async function world(o: { unreadable?: Set<string>; key?: boolean; format
   });
   // LiteSVM drops bytes it has seen; a cluster's blockhash moves on, so does this.
   k.chain.answer("getLatestBlockhash", () => (w.client.svm.expireBlockhash(), undefined));
+  // The keeper's day, wired at once: the harness's own calls (a setup's cycle) go through the day's F client too, as every floor read of the real keeper
+  // does, so the rent a setup cached (the SDK's `rentOnce` is kept per client) is the walk's to use, as a running keeper's is.
+  const day = wire(k, {});
+  standing.set(k, day);
+  [(k.chain as { rpc: unknown }).rpc, (k.landing as { rpc: unknown }).rpc] = [day.rpc, day.rpc];
   return { w, k, unreadable };
 }
 
-/** Arms the day's call budget on the harness's transport (as main.ts's counter is the transport's): the calls of a walk are counted from here. */
+/**
+ * Arms Sprint 53's call budget (it still GATES until stage 2): `contextOf` builds the context's lane clients over the harness transport and feeds this
+ * budget from them, as main.ts's six clients feed it, so the budget counts exactly what the lanes count. Arm BEFORE `contextOf`.
+ */
 export function arm(k: K, limit: number, idle = IDLE_CALLS_PACE_ON) {
   const clock = (k.deps as { nowMs: () => number }).nowMs;
   const budget = createCallBudget({ limit, nowMs: clock, idle });
   setCallBudget(k.deps.memory, budget);
-  k.chain.onCall = (method) => budget.count(method);
   return budget;
 }
 
@@ -107,11 +102,16 @@ export function cleanDayAfter(w: Any, pots: { pot: string }[]): bigint {
   return (last / DAY + 1n) * DAY + 6n;
 }
 
-export type Walk = { cycles: number; hot: number; why: Record<string, number>; total: number; by: Record<string, number>; sends: number };
+export type Walk = { cycles: number; hot: number; why: Record<string, number>; total: number; by: Record<string, number>; sends: number; lanes: Lanes };
+/** A walk's lanes as the six-lane record, those not named being 0 (to pin a day's figures with `toEqual`). */
+export const inLanes = (o: Partial<Lanes>): Lanes => ({ F: 0, W: 0, N: 0, D: 0, P: 0, Q: 0, ...o });
+export const sum = (lanes: Lanes) => Object.values(lanes).reduce((a, b) => a + b, 0);
+export const minus = (a: Lanes, b: Lanes) => Object.fromEntries(Object.entries(a).map(([l, n]) => [l, n - b[l as keyof Lanes]])) as Lanes;
 
 /** `seconds` of chain time from `from` through `runCycle`, the cycle's own pace (`idleMs` 40 s: the pace on; 15 s: off, or a pusher that wakes the keeper every 15 s). */
 export async function walk(w: Any, k: K, ctx: CycleContext, from: bigint, o: { seconds?: number; idleMs?: number; after?: (cycle: number) => void } = {}): Promise<Walk> {
   const before = k.chain.calls.length;
+  const lanesBefore = talliedBy(ctx);
   let [ms, cycles, hot] = [Number(from) * 1_000, 0, 0];
   const why: Record<string, number> = {};
   const end = ms + (o.seconds ?? 86_400) * 1_000;
@@ -127,11 +127,14 @@ export async function walk(w: Any, k: K, ctx: CycleContext, from: bigint, o: { s
   }
   setSystemTime();
   const by = methods(k.chain.calls.slice(before));
-  return { cycles, hot, why, by, total: Object.values(by).reduce((a, b) => a + b, 0), sends: by.sendTransaction ?? 0 };
+  const total = Object.values(by).reduce((a, b) => a + b, 0);
+  const lanes = minus(talliedBy(ctx), lanesBefore);
+  expect(sum(lanes)).toBe(total); // every call of the walk went through one of the six lane clients, once
+  return { cycles, hot, why, by, total, sends: by.sendTransaction ?? 0, lanes };
 }
 
 export const say = (name: string, r: Walk) =>
-  console.log(`${name}: ${r.total} calls a day (${r.cycles} cycles, ${r.hot} hot ${JSON.stringify(r.why)}), ${JSON.stringify(r.by)}`);
+  console.log(`${name}: ${r.total} calls a day (${r.cycles} cycles, ${r.hot} hot ${JSON.stringify(r.why)}), ${JSON.stringify(r.by)}, lanes ${JSON.stringify(r.lanes)}`);
 
 /** The pot's status and pass, for the end of a day's assertions. */
 export const stateOf = (w: Any, pot: string) => {

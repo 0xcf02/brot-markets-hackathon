@@ -21,7 +21,7 @@ const ev = (name: string, data: Record<string, unknown>) =>
   ({ name, data, key: { signature: `s${n++}`, ixIndex: 0, innerIndex: -1 }, slot: BigInt(n), blockTime: null }) as unknown as DecodedEvent;
 
 /** A counting tally of the pot's five entries: `seq` rises with each, the pass's one tally completes its entries (`entriesTallied` 5). */
-const tally = (pass: number, radius: bigint) => ev("PotTallied", { pot: POT, pass, radius, seq: BigInt(n), entriesTallied: 5 });
+const tally = (pass: number, radius: bigint) => ev("PotTallied", { pot: POT, pass, radius, seq: BigInt(n), entriesTallied: 5, countTotal: 10, countWithin: 1, countInside: 0 }); // Sprint 54 (delta L2): a confirming pass's own counts
 function life(o: { radius?: bigint | null; mode?: PotSettleMode; measured?: bigint; extra?: DecodedEvent[]; format?: Format } = {}) {
   const events = [ev("PotOpened", { pot: POT, opener: OPENER, origin: Origin.Paid, format: o.format ?? Format.Guess })];
   for (const [i, wallet] of wallets.entries())
@@ -57,6 +57,19 @@ describe("a guess pot's ranking point goes to the guesses inside the confirmed r
     const short = life();
     short.splice(short.findIndex((e) => e.name === "PotTallied" && (e.data as { pass: number }).pass === 2), 1, ev("PotTallied", { pot: POT, pass: 2, radius: 5n * E8, seq: BigInt(n), entriesTallied: 4 }));
     expect(points(short).map((r) => r?.points)).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  test("L2 (Sprint 54): the confirming pass absent from the store and the pass before it whole and FAILED: its claim scores nobody (the program paid 150 and 155)", () => {
+    const events = life();
+    const failed = ev("PotTallied", { pot: POT, pass: 1, radius: 40n * E8, seq: BigInt(n), entriesTallied: 5, countTotal: 10, countWithin: 0, countInside: 0 });
+    const pass = (e: DecodedEvent) => e.name === "PotTallied" && (e.data as { pass: number }).pass;
+    const without = events.filter((e) => pass(e) !== 1 && pass(e) !== 2);
+    without.splice(without.findIndex((e) => e.name === "PotFinalized"), 0, failed);
+    expect(points(without).map((r) => [r?.points, r?.decided])).toEqual(Array(5).fill([0, 1])); // before the fix: [1, 1, 1, 1, 0]-shaped points for the failed claim's 40
+    // and with the confirming pass present the same pot scores the two guesses inside its radius
+    const whole = [...without];
+    whole.splice(whole.findIndex((e) => e.name === "PotFinalized"), 0, tally(2, 5n * E8));
+    expect(points(whole).map((r) => r?.points)).toEqual([0, 1, 1, 0, 0]);
   });
 
   test("a pot that is not a guess keeps the answers' rule: the winners' mask decides", () => {
