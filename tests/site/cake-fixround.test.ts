@@ -12,6 +12,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import {
   CakeState,
   Format,
+  Origin,
   QUESTION_CONSTANTS,
   ReaderKind,
   SubjectSource,
@@ -109,6 +110,26 @@ describe("kind 19's fix round on the site", () => {
     expect(CAKE_VOID[VoidReason.MissedWindow]).toBe(
       "A value this question needed was not recorded, or the question was not resolved, in time.",
     );
+  });
+
+  test("D54-13: the cancel line is for a campaign that holds an opening fee; a house campaign holds none", () => {
+    const reserved = Uint8Array.from([1, ...new Array(258).fill(0)]);
+    const fell = {
+      ...pools(SubjectSource.StakePoolYield),
+      state: CakeState.Void,
+      voidReason: VoidReason.UnreadableAccount,
+    };
+    const silent = { ...fell, voidReason: VoidReason.MissedWindow };
+    const house = { kind: ReaderKind.CakeAnswer, reserved, origin: Origin.House, openingFeeLamports: 0n };
+    const wallet = { kind: ReaderKind.CakeAnswer, reserved, origin: Origin.Paid, openingFeeLamports: 500_000_000n };
+    // The house's fallen counter is a house failure now, but there is no fee to return: no line (it was one).
+    expect(cancelKeepsReturnedFee(house, fell as Cake)).toBe(false);
+    expect(cancelKeepsReturnedFee(house, silent as Cake)).toBe(false);
+    // A wallet's campaign keeps its line on a house failure, and has none on an outside cause.
+    expect(cancelKeepsReturnedFee(wallet, silent as Cake)).toBe(true);
+    expect(cancelKeepsReturnedFee(wallet, fell as Cake)).toBe(false);
+    // Without the fee known, the class alone decides, as before.
+    expect(cancelKeepsReturnedFee({ ...house, openingFeeLamports: undefined }, fell as Cake)).toBe(true);
   });
 
   test("the records panel: Final only once the campaign is final, a void in words, a missing record by the route", () => {

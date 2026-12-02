@@ -9,8 +9,9 @@
  * Version: 0.3.1 (the Sprint 54 train's fix round: `cakeLapsed` has the counter arm; 0.3.0, Sprint 53: the guess's measure after the marks and the records, a level format's baseline not waited for; 0.2.0, Sprint 52: the race's liveness rows and the guess's non-positive measure; 0.1.0)
  * Sprint:  47 (lane qw, the fix round; tests/sdk/rust-bodies-pinned-47.ts pins `judge` and `lapsed`); 52; 53
  *
- * `judge`'s last arm (every record made, a ratio no value: `UnreadableAccount`) is not mirrored: it is an outside cause,
- * which keeps the fee either way, so the cancel line never depends on it.
+ * `judge`'s last arm (every record made, a ratio no value: `UnreadableAccount`) is not mirrored: it is an outside cause on a
+ * wallet's campaign, which keeps the fee either way, so the cancel line never depends on it; on a house campaign it is a house
+ * failure (D54-13) but that campaign holds no opening fee, so the line is never shown there (`cancelKeepsReturnedFee`).
  */
 import type { Cake } from "../idl/generated/accounts";
 import { CakeState, Format, SubjectSource, VoidReason } from "../idl/generated/types";
