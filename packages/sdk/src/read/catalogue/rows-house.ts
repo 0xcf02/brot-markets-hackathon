@@ -3,8 +3,9 @@
  *          DAMM v2 pool's protocol fees (kind 11), and the eight questions of Sprint 54 (QUESTION-EXPANSION-INVENTORY.md section 5): 34, a
  *          pepper_curve token's graduation (kind 15), 40, a Kamino reserve's protocol fees (kind 16, which stays CLOSED [FD 2026-12-01]),
  *          41, a Kamino vault's performance fees (kind 17), 49, the hub's burned tokens (kind 18), and 61, 65, 70 and 78, the Kamino
- *          questions that wait for the Cake's and the pots' subjects on those sources. None opens from the site: every row says why.
- * Version: 0.1.0
+ *          questions that wait for the Cake's and the pots' subjects on those sources (61 and 70 are built in the program, house only; the
+ *          client's builders and summary are not). None opens from the site: every row says why.
+ * Version: 0.1.1 (the train's fix round: 61 and 70 say what is true after the merge; 0.1.0)
  * Sprint:  54 (lane qw)
  *
  * Each English example is the inventory's own question as written, or a proposal [PROP] for the founders in the same words, except
@@ -19,7 +20,7 @@ import type { CatalogueRow } from "./types";
 
 const K = ReaderKind;
 const DRAFT = "a house demonstration: its accounts are made by Brot first";
-const KAMINO_VAULT_CAKE = `${DRAFT}; the Cake's and the pots' subjects on a Kamino vault's counters (source 11) are not built, so it waits`;
+const KAMINO_VAULT_CAKE = `${DRAFT}; the Cake's and the pots' subjects on a Kamino vault's counters (source 11) are built in the program, house only with an operator key named; the client's builders and summary are not built yet, so it waits`;
 const RESERVE_CLOSED =
   "kind 16 (a Kamino reserve's fees) stays closed [FD 2026-12-01, D54-10]: its field falls when anyone redeems the fees, so a NO side could keep any target out of reach; drafted, not opened";
 
