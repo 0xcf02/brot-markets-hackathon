@@ -1,11 +1,11 @@
 /**
- * Purpose: the opening of kinds 11 to 14 for the LiteSVM tests (Sprint 53): the SDK's house or paid builder, then what it does
- *          not do by itself (the question marker's slot, a refused config or trailer made by hand). `openingOf` builds the
- *          instruction, `openPool` sends it, `openedPool` sends it and must succeed. The world and the captured pools are ./questions-pools-kit.ts's.
- * Version: 0.2.0 (Sprint 54: the SDK's builders pass kind 14's config and the operators' trailer; 0.1.0, split out of the kit in Sprint 53's fix round)
+ * Purpose: the opening of kinds 11 to 15, 17 and 18 for the LiteSVM tests (Sprint 53), its failed bump tries counted (Sprint 54): the SDK's house or paid builder, then what it does
+ *          not do by itself (the question marker's slot, a refused config or trailer made by hand). `openingOf` builds the instruction and returns the
+ *          id and the failed bump tries, `openPool` sends it, `openedPool` sends it and must succeed. The world and the captured pools are ./questions-pools-kit.ts's.
+ * Version: 0.3.0 (Sprint 54's fix rounds: the builders pass kind 14's config and the operators' trailer; `openingOf` returns the id and the tries; 0.1.0, split out of the kit in Sprint 53's fix round)
  * Sprint:  53 (kinds 11 to 14 and the house demonstrations); 54
  */
-import { getAddressEncoder, type Address, type Instruction } from "@solana/kit";
+import { getAddressEncoder, getProgramDerivedAddress, type Address, type Instruction } from "@solana/kit";
 
 import { Currency } from "@brot/sdk/read";
 import { buildHouseOpenCampaign, buildOpenCampaign } from "@brot/sdk/tx";
@@ -14,7 +14,7 @@ import { newId } from "./flows";
 import * as I from "./instructions";
 import { version } from "./p1-support";
 import * as P from "./program";
-import { questionMarkerOf } from "./question";
+import { questionKeyOf, questionMarkerOf } from "./question";
 import { DBC_CONFIG, METRIC, type PoolsWorld } from "./questions-pools-kit";
 import { expectOk, send } from "./setup";
 import { USD } from "./usdc-support";
@@ -35,7 +35,15 @@ export type Ask = {
   config?: Address | false;
 };
 
-/** The opening of `a` as one instruction (the SDK's builder, then what it does not know: kind 14's config at the tenth slot and
+const text = (s: string) => new TextEncoder().encode(s);
+
+/** The failed bump tries a search for the PDA of `seeds` makes: the program tries 255 downwards, so the bump found is 255 less them. */
+async function failedTries(seeds: Uint8Array[]) {
+  const [, bump] = await getProgramDerivedAddress({ programAddress: P.PROGRAM_ID, seeds });
+  return 255 - bump;
+}
+
+/** The opening of `a` as one instruction (the SDK's builder, then what it does not know: kind 14's config at index 10 and
  * the operators' trailer, then the question marker's slot), unsent. */
 export async function openingOf(w: PoolsWorld, a: Ask) {
   const id = newId();
@@ -88,7 +96,16 @@ export async function openingOf(w: PoolsWorld, a: Ask) {
   ix = { ...ix, accounts, data: trailer ? concat(ix.data!, trailer) : ix.data };
   const asked = { kind: a.kind, direction: P.Direction.Above, metric, target: a.target };
   const marker = await questionMarkerOf({ ...asked, deadlineAt: a.deadlineAt, epoch: 0n, currency });
-  return { ix: I.withSlot(ix, 4, { address: marker }), campaign: await P.campaignPda(id), marker };
+  const campaign = await P.campaignPda(id);
+  // The PDAs the opening searches for: the campaign's, its vault's, the question marker's and, in USDC, the vault's token account.
+  const searched = [
+    [text("campaign"), P.u64le(id)],
+    [text("vault"), getAddressEncoder().encode(campaign) as Uint8Array],
+    [text("question"), questionKeyOf({ ...asked, deadlineAt: a.deadlineAt, epoch: 0n, currency })],
+    ...(a.usdc ? [[text("vault_token"), getAddressEncoder().encode(campaign) as Uint8Array]] : []),
+  ];
+  const tries = (await Promise.all(searched.map(failedTries))).reduce((sum, n) => sum + n, 0);
+  return { ix: I.withSlot(ix, 4, { address: marker }), id, campaign, marker, tries };
 }
 
 /** An opening of `a`, sent. */
