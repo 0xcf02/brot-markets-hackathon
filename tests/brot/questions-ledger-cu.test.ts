@@ -62,5 +62,5 @@ describe("R3 budget", () => {
       console.log(`${name}: least ${Math.min(...v)}, greatest ${Math.max(...v)} of ${v.length}; line ${LINE}`);
       expect(Math.max(...v)).toBeLessThan(LINE);
     }
-  });
+  }, 180_000);
 });

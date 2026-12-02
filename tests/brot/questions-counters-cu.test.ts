@@ -61,9 +61,9 @@ describe("ten counters", () => {
     console.log(show("cake_create, ten counters", creates));
     console.log(show("cake_resolve, ten counters", resolves));
     expect(Math.max(...records) <= LINE).toBe(true);
-    // Pinned at the figures of this build (the fix round: the first log's 6,258 predated source 11 and the counter duel's operator key; Sprint 55: +13 CU for R3's route in `cake_record`), so a change is seen.
+    // Pinned at the figures of this build (the fix round: the first log's 6,258 predated source 11 and the counter duel's operator key; Sprint 55: +13 CU for R3's route in `cake_record`, +29 CU in `cake_resolve`), so a change is seen.
     expect([Math.min(...records), Math.max(...records)]).toEqual([6470, 6470]);
-    expect([Math.min(...resolves), Math.max(...resolves)]).toEqual([3490, 3490]);
+    expect([Math.min(...resolves), Math.max(...resolves)]).toEqual([3519, 3519]);
     expect(Math.max(...creates) <= 220_000).toBe(true); // the creation's own bump tries move it: 14,319 to 18,819 on this build
   }, 600_000);
 });

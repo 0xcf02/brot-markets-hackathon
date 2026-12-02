@@ -1839,7 +1839,7 @@ export const SLOT_MATRIX: readonly SlotCase[] = [
   { ix: "AdminSetLedger", i: 0, name: "admin", cat: "unsigned", expect: "MissingSignature" },
   { ix: "AdminSetLedger", i: 0, name: "admin", cat: "readonly", expect: "NotWritable" },
   { ix: "AdminSetLedger", i: 2, name: "ledgerRules", cat: "readonly", expect: "NotWritable" },
-  { ix: "AdminSetLedger", i: 0, name: "admin", cat: "stranger", expect: "WrongOwner" },
+  { ix: "AdminSetLedger", i: 0, name: "admin", cat: "stranger", expect: "NotAdmin" },
   { ix: "AdminSetLedger", i: 0, name: "admin", cat: "type", src: "Token", expect: "MissingSignature" },
   { ix: "AdminSetLedger", i: 0, name: "admin", cat: "type", src: "Config", expect: "MissingSignature" },
   { ix: "AdminSetLedger", i: 0, name: "admin", cat: "type", src: "Campaign", expect: "MissingSignature" },
@@ -1851,7 +1851,7 @@ export const SLOT_MATRIX: readonly SlotCase[] = [
   { ix: "AdminSetLedger", i: 2, name: "ledgerRules", cat: "type", src: "Campaign", expect: "PdaMismatch" },
   { ix: "AdminSetLedger", i: 2, name: "ledgerRules", cat: "type", src: "Entry", expect: "PdaMismatch" },
   { ix: "AdminSetLedger", i: 2, name: "ledgerRules", cat: "type", src: "Join", expect: "PdaMismatch" },
-  { ix: "AdminSetLedger", i: 2, name: "ledgerRules", cat: "alias", with: 0, expect: "DuplicateAccount" },
+  { ix: "AdminSetLedger", i: 2, name: "ledgerRules", cat: "alias", with: 0, expect: "PdaMismatch" },
 ];
 
 /** Refusals with no named error yet: listed, not run. Each one is a question for the integrator. */

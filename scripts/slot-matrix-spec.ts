@@ -1000,6 +1000,14 @@ export const OVERRIDES: Record<string, { expect: string; why: string }> = {
     expect: "NoCredit",
     why: "the aliased account is not a record the program owns yet",
   },
+  "AdminSetLedger|stranger|admin": {
+    expect: "NotAdmin",
+    why: "the admin pays LedgerRules' rent, so its slot is writable; a stranger signing is not the admin (Sprint 55)",
+  },
+  "AdminSetLedger|alias|ledgerRules|with0": {
+    expect: "PdaMismatch",
+    why: "the admin's address in the rules slot is not the ledger_rules PDA, which is checked before the pair (Sprint 55)",
+  },
   "AdminSetUsdc|stranger|admin": {
     expect: "NotAdmin",
     why: "the admin pays the token account rent, so its slot is writable; a stranger signing is not the admin (Sprint 29)",
