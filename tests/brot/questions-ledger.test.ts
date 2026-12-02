@@ -8,19 +8,30 @@
  * Sprint:  55 (R3, Brot's count of the ledger)
  */
 import { describe, expect, test } from "bun:test";
-import { generateKeyPairSigner, type Address } from "@solana/kit";
+import { generateKeyPairSigner, type Address, type Instruction } from "@solana/kit";
 
-import { buildResolveCampaign } from "@brot/sdk/tx";
+import { buildAcceptAdmin, buildResolveCampaign, buildSetRoles, buildSetTeam, buildTransferAdmin } from "@brot/sdk/tx";
 
 import { readCampaign } from "./flows";
+import { ro } from "./instructions";
 import * as P from "./program";
-import { cakeRecordIx, cakeResolveIx, later } from "./questions-cake-flow";
-import { CakeState } from "./questions-cake-kit";
+import { cakeRecordIx, cakeResolveIx, later, openCake } from "./questions-cake-flow";
+import { CakeState, cakeWorld, Format, onGrid } from "./questions-cake-kit";
 import { readCake } from "./questions-cake-read";
 import { addresses } from "./questions-counters-kit";
 import { bake } from "./questions-clock-settle";
 import {
-  adminSetLedgerIx, ask, DATA_HASH, HASHES, ledgerPostIx, ledgerWorld, openLedger, postOf, rangeOf, recordClock,
+  adminSetLedgerIx,
+  ask,
+  DATA_HASH,
+  WEEK,
+  HASHES,
+  ledgerPostIx,
+  ledgerWorld,
+  openLedger,
+  postOf,
+  rangeOf,
+  recordClock,
 } from "./questions-ledger-kit";
 import { expectError, expectOk, now, send } from "./setup";
 
@@ -71,7 +82,11 @@ describe("R3 (questions 107, 108, 112 and 121)", () => {
   });
 
   test("107: a lead one short of the gap, or a tie, is NO", async () => {
-    for (const totals of [[999n, 990n], [500n, 500n], [10n, 900n]] as [bigint, bigint][]) {
+    for (const totals of [
+      [999n, 990n],
+      [500n, 500n],
+      [10n, 900n],
+    ] as [bigint, bigint][]) {
       const t = await started(107);
       expectOk(await post(t, totals));
       expect((await resolved(t)).winners).toBe(2);
@@ -120,7 +135,8 @@ describe("R3 refusals", () => {
     const t = await started(112);
     const stranger = await generateKeyPairSigner();
     const ok = postOf(t.w, t.o.cake, [5n, 0n]);
-    const send1 = async (a: typeof ok, who = t.poster) => send(t.w, [await ledgerPostIx(who, t.o.cake, t.o.campaign, a)]);
+    const send1 = async (a: typeof ok, who = t.poster) =>
+      send(t.w, [await ledgerPostIx(who, t.o.cake, t.o.campaign, a)]);
     expectError(await send1(ok, stranger), "NotLedgerPoster");
     expectError(await send1({ ...ok, rule_hash: HASHES[3] }), "LedgerRuleNotAllowed");
     expectError(await send1({ ...ok, from_slot: ok.from_slot + 1n }), "LedgerRangeMismatch");
@@ -128,7 +144,10 @@ describe("R3 refusals", () => {
     expectError(await send1({ ...ok, data_hash: new Uint8Array(32) }), "BadInstructionData");
     expectError(await send1({ ...ok, totals: [-1n, 0n] }), "LedgerTotalInvalid");
     expectError(await send1({ ...ok, totals: [5n, 1n] }), "LedgerTotalInvalid");
-    expectError(await send1({ ...ok, crossed: true, crossing_slot: ok.from_slot, crossing_time: 1n }), "LedgerCrossingInvalid");
+    expectError(
+      await send1({ ...ok, crossed: true, crossing_slot: ok.from_slot, crossing_time: 1n }),
+      "LedgerCrossingInvalid",
+    );
     expectError(await send1({ ...ok, totals: [t.a.line!, 0n] }), "LedgerCrossingInvalid"); // at the line and not crossed
     expectOk(await send1(ok));
     expectError(await send1(ok), "LedgerAlreadyPosted");
@@ -140,11 +159,23 @@ describe("R3 refusals", () => {
     const o = await openLedger(w, a);
     expectOk(o.sent);
     later(w, a.deadlineAt + 10n - now(w.client));
-    const early = { rule_hash: HASHES[0], from_slot: 1n, to_slot: 2n, totals: [1n, 0n] as [bigint, bigint], crossed: false, crossing_slot: 0n, crossing_time: 0n, data_hash: DATA_HASH };
+    const early = {
+      rule_hash: HASHES[0],
+      from_slot: 1n,
+      to_slot: 2n,
+      totals: [1n, 0n] as [bigint, bigint],
+      crossed: false,
+      crossing_slot: 0n,
+      crossing_time: 0n,
+      data_hash: DATA_HASH,
+    };
     expectError(await send(w, [await ledgerPostIx(poster, o.cake, o.campaign, early)]), "LedgerPostOutOfTime");
     expectOk(await send(w, [cakeRecordIx(o.cake, o.campaign, 1, 1, [])]));
     later(w, 86_401n);
-    expectError(await send(w, [await ledgerPostIx(poster, o.cake, o.campaign, postOf(w, o.cake, [1n, 0n]))]), "LedgerPostOutOfTime");
+    expectError(
+      await send(w, [await ledgerPostIx(poster, o.cake, o.campaign, postOf(w, o.cake, [1n, 0n]))]),
+      "LedgerPostOutOfTime",
+    );
     // The unposted Cake is a house failure once the post's window has passed.
     expectOk(await send(w, [cakeResolveIx(o.cake, o.campaign)]));
     expect(readCake(w, o.cake).state).toBe(CakeState.Void);
@@ -177,7 +208,8 @@ describe("R3 refusals", () => {
   test("the opening: the rule on the allowlist in its slot, a credited program, the shape", async () => {
     const { w } = await ledgerWorld();
     const progs = await programs();
-    const open = async (q: 107 | 108 | 112 | 121, over = {}, ps = progs) => (await openLedger(w, ask(q, w, ps, over))).sent;
+    const open = async (q: 107 | 108 | 112 | 121, over = {}, ps = progs) =>
+      (await openLedger(w, ask(q, w, ps, over))).sent;
     expectError(await open(112, { ruleHash: HASHES[3] }), "LedgerRuleNotAllowed");
     expectError(await open(112, { ruleHash: new Uint8Array(32) }), "CakeContentInvalid");
     expectError(await open(108, {}, [P.SYSTEM_PROGRAM_ID as Address]), "AnswerImpossibleAtBirth");
@@ -189,7 +221,59 @@ describe("R3 refusals", () => {
     expectOk(await open(112));
   });
 
-  test("the opening is refused with no LedgerRules created, and the poster can be removed", async () => {
+  test("the opening's shape: a ledger Cake takes only the four questions", async () => {
+    const { w } = await ledgerWorld();
+    const progs = await programs();
+    const open = async (q: 107 | 108 | 112 | 121, over: Record<string, unknown> = {}) =>
+      (await openLedger(w, { ...ask(q, w, progs), ...over })).sent;
+    const base = ask(107, w, progs);
+    // A subject of another source is another unit; two rules on one Cake; a duel on a rule that names no program; F2 on the by-program rule.
+    expectError(await open(107, { subjects: [base.subjects[0]!, { source: 4, group: 1 }] }), "SubjectsNotComparable");
+    expectError(
+      await open(107, { subjects: [base.subjects[0]!, { ...base.subjects[1]!, field: 2 }] }),
+      "CakeContentInvalid",
+    );
+    expectError(
+      await open(107, { subjects: base.subjects.map((s) => ({ ...s, field: 0 })), ruleHash: HASHES[0] }),
+      "CakeContentInvalid",
+    );
+    expectError(await open(112, { format: Format.Duel }), "CakeContentInvalid");
+    expectError(
+      await open(112, { subjects: [{ source: 13, field: 1, pool: progs[0] }], ruleHash: HASHES[1] }),
+      "CakeContentInvalid",
+    );
+    // Both baskets in one group; a direction; a source byte past the count; the unused answer count.
+    expectError(await open(107, { subjects: base.subjects.map((s) => ({ ...s, group: 0 })) }), "CakeContentInvalid");
+    expectError(await open(112, { subjects: [{ source: 13, field: 0, direction: 1 }] }), "CakeContentInvalid");
+    expectError(await open(112, { unusedSource: 6 }), "CakeContentInvalid");
+    expectError(await open(112, { answerCount: 3 }), "CakeContentInvalid");
+  });
+
+  test("the opening is refused when LedgerRules was never created", async () => {
+    const w = await cakeWorld({ public: false });
+    expectError((await openLedger(w, ask(112, w, []))).sent, "LedgerRuleNotAllowed");
+  });
+
+  test("a post on a Cake that is no R3 Cake is refused", async () => {
+    const { w, poster } = await ledgerWorld();
+    const o = await openCake(
+      w,
+      {
+        format: Format.Duel,
+        subjects: [
+          { source: 0, group: 0, feed: "SOL" },
+          { source: 0, group: 1, feed: "ETH" },
+        ],
+        deadlineAt: onGrid(now(w.client) + WEEK),
+      },
+      "house",
+    );
+    expectOk(o.sent);
+    const args = postOf(w, o.cake, [1n, 0n], { rule_hash: HASHES[0], from_slot: 1n, to_slot: 2n });
+    expectError(await send(w, [await ledgerPostIx(poster, o.cake, o.campaign, args)]), "LedgerRuleNotAllowed");
+  });
+
+  test("the opening is refused with no poster set, and the poster can be removed", async () => {
     const { w, poster } = await ledgerWorld();
     expectOk(await send(w, [await adminSetLedgerIx(w.admin, "11111111111111111111111111111111" as Address)]));
     const o = await openLedger(w, ask(112, w, []));
@@ -206,7 +290,34 @@ describe("admin_set_ledger and the poster as a role", () => {
     for (const key of [w.admin.address, w.opener.address, w.authority.address]) {
       expectError(await send(w, [await adminSetLedgerIx(w.admin, key)]), "RoleOverlap");
     }
-    expectError(await send(w, [await adminSetLedgerIx(w.admin, fresh.address, [HASHES[0], HASHES[0]])]), "BadInstructionData");
+    expectError(
+      await send(w, [await adminSetLedgerIx(w.admin, fresh.address, [HASHES[0], HASHES[0]])]),
+      "BadInstructionData",
+    );
     expectOk(await send(w, [await adminSetLedgerIx(w.admin, fresh.address)]));
+  });
+});
+
+describe("the poster as a role", () => {
+  test("refused as a role, a team key or the next admin when LedgerRules is passed; optional by design [PROP 4]", async () => {
+    const { w, poster } = await ledgerWorld();
+    const none = P.SYSTEM_PROGRAM_ID;
+    const rules = ro(await P.ledgerRulesPda());
+    const withRules = (i: Instruction): Instruction => ({ ...i, accounts: [...(i.accounts ?? []), rules] });
+    const roles = await buildSetRoles({
+      admin: w.admin,
+      roles: { creditsAuthority: poster.address, houseOpener: none, voucherAuthority: none },
+    });
+    expectError(await send(w, [withRules(roles)]), "RoleOverlap");
+    const team = await buildSetTeam({ admin: w.admin, team: [poster.address] });
+    expectError(await send(w, [withRules(team)]), "RoleOverlap");
+    const transfer = await buildTransferAdmin({ admin: w.admin, newAdmin: poster.address });
+    expectError(await send(w, [withRules(transfer)]), "RoleOverlap");
+    // The account omitted, the admin's own act goes through (a transfer to the poster), and the accept then refuses it with the account.
+    expectOk(await send(w, [transfer]));
+    expectError(await send(w, [withRules(await buildAcceptAdmin({ newAdmin: poster }))]), "RoleOverlap");
+    // A passed account that is not the rules PDA is refused.
+    const wrong = { ...withRules(roles), accounts: [...(roles.accounts ?? []), ro(w.admin.address)] };
+    expectError(await send(w, [wrong]), "PdaMismatch");
   });
 });

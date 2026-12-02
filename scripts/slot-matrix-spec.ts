@@ -345,6 +345,14 @@ export const SPEC: Record<string, Record<string, Slot>> = {
   PotFinalize: { pot: { kind: "scaffold" }, config: C },
   // Sprint 52: the guess pot's recount; its one writable slot is the pot.
   PotGuessRecount: { pot: { kind: "scaffold" } },
+  // Sprint 55: R3. The poster signs and must be LedgerRules' (`NotLedgerPoster`); the post writes the Cake, whose PDA names its owner;
+  // the admin creates LedgerRules at its PDA.
+  LedgerPost: {
+    poster: { kind: "stored", stored: "NotLedgerPoster" },
+    cake: { kind: "scaffold" },
+    owner: { kind: "stored", stored: "PdaMismatch" },
+  },
+  AdminSetLedger: { admin: { kind: "admin" }, ledgerRules: { kind: "scaffold", create: true } },
   PotSettleEntry: {
     potEntry: { kind: "scaffold" },
     pot: { kind: "scaffold" },
@@ -526,6 +534,8 @@ export const DISTINCT: Record<string, [string, string][]> = {
   ],
   PotFinalize: [["pot", "config"]],
   PotGuessRecount: [],
+  LedgerPost: [["cake", "owner"]],
+  AdminSetLedger: [["admin", "ledgerRules"]],
   PotSettleEntry: [
     ["baker", "potVault"],
     ["potEntry", "pot"],

@@ -31,7 +31,11 @@ export const DATA_HASH = hex("11".repeat(32));
 export const WEEK = 7n * 86_400n;
 
 /** `admin_set_ledger` (79): the admin pays the first call's rent. */
-export async function adminSetLedgerIx(admin: TransactionSigner, poster: Address, hashes: readonly Uint8Array[] = HASHES) {
+export async function adminSetLedgerIx(
+  admin: TransactionSigner,
+  poster: Address,
+  hashes: readonly Uint8Array[] = HASHES,
+) {
   const rules = hashes.map((hash) => ({ hash }));
   while (rules.length < 4) rules.push({ hash: new Uint8Array(32) });
   const args = encode(LEDGER_RULES_ARGS, { ledger_poster: poster, rule_allowlist: rules });
@@ -94,7 +98,12 @@ export async function ledgerWorld(o: { sources?: number } = {}) {
 }
 
 /** The four questions as asks. `programs` are the addresses the subjects name, in the Cake's own order. */
-export function ask(question: 107 | 108 | 112 | 121, w: UsdcWorld, programs: Address[], over: Partial<CakeAsk> = {}): CakeAsk {
+export function ask(
+  question: 107 | 108 | 112 | 121,
+  w: UsdcWorld,
+  programs: Address[],
+  over: Partial<CakeAsk> = {},
+): CakeAsk {
   const deadlineAt = onGrid(now(w.client) + WEEK);
   const by = (rule: number, source = Source.Ledger) => ({ source, field: rule });
   switch (question) {
@@ -111,11 +120,32 @@ export function ask(question: 107 | 108 | 112 | 121, w: UsdcWorld, programs: Add
         ...over,
       };
     case 108:
-      return { format: Format.OverUnder, subjects: [{ ...by(RULE.lead), pool: programs[0] }], minGap: 1n, deadlineAt, ruleHash: HASHES[RULE.lead], ...over };
+      return {
+        format: Format.OverUnder,
+        subjects: [{ ...by(RULE.lead), pool: programs[0] }],
+        minGap: 1n,
+        deadlineAt,
+        ruleHash: HASHES[RULE.lead],
+        ...over,
+      };
     case 112:
-      return { format: Format.OverUnder, subjects: [by(RULE.burnedFees)], line: 1_000_000n, deadlineAt, ruleHash: HASHES[RULE.burnedFees], ...over };
+      return {
+        format: Format.OverUnder,
+        subjects: [by(RULE.burnedFees)],
+        line: 1_000_000n,
+        deadlineAt,
+        ruleHash: HASHES[RULE.burnedFees],
+        ...over,
+      };
     default:
-      return { format: Format.OverUnder, subjects: [by(RULE.transactions)], line: 5_000n, deadlineAt, ruleHash: HASHES[RULE.transactions], ...over };
+      return {
+        format: Format.OverUnder,
+        subjects: [by(RULE.transactions)],
+        line: 5_000n,
+        deadlineAt,
+        ruleHash: HASHES[RULE.transactions],
+        ...over,
+      };
   }
 }
 
