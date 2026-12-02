@@ -32,7 +32,7 @@ describe("kind 16 is closed on the binary", () => {
   test("with every gate on, on the real mainnet reserve, the house (SOL and USDC), the paid and the credit openings are all ReaderKindNotOpen and create nothing", async () => {
     const w = await poolsWorld();
     const bit = 1 << KIND_16;
-    const kindBits = (KINDS as number[]).reduce((bits, kind) => bits | (1 << kind), 0) | bit;
+    const kindBits = [...KINDS].reduce((bits, kind) => bits | (1 << kind), 0) | bit;
     expectOk(
       await send(w, [
         await I.setSwitchesIx(w.admin, {

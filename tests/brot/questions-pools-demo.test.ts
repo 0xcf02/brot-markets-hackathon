@@ -19,7 +19,7 @@ import * as P from "./program";
 import { DAMM_POOL, OPEN_KINDS, poolsWorld, REAL, windowDeadline, type PoolsWorld } from "./questions-pools-kit";
 import { fourJoins } from "./questions-pools-joins";
 import { openedPool, openingOf, openPool } from "./questions-pools-open";
-import { accountData, expectError, expectOk, fundedWallet, now, send } from "./setup";
+import { accountData, expectError, expectOk, fundedWallet, now, send, type Sent } from "./setup";
 
 const WEEK = 7n * P.DAY;
 const K = P.ReaderKind;
