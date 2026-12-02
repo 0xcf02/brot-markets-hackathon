@@ -48,7 +48,9 @@ describe("the site's kinds since Sprint 44", () => {
     // Sprint 47: kind 19 has its reader and its page (`cake`); the creation box does not offer it.
     expect(kindOf(ReaderKind.CakeAnswer)).toBe("cake");
     expect(() => openKindOf(ReaderKind.CakeAnswer)).toThrow("the creation box opens no");
-    for (const kind of kinds.filter((k) => k >= 11 && k <= 18)) expect(() => kindOf(kind)).toThrow("does not render");
+    // Sprint 55: kinds 11 to 15, 17 and 18 have pages; kind 16 (a closed reader) alone is refused.
+    for (const kind of kinds.filter((k) => k >= 11 && k <= 18 && k !== 16)) expect(() => kindOf(kind)).not.toThrow();
+    expect(() => kindOf(16)).toThrow("does not render");
     expect(Object.keys(QUESTION_KIND_OF)).toHaveLength(8);
   });
 

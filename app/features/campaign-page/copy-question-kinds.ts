@@ -8,7 +8,7 @@
  * Sprint:  55 (lane qw)
  *
  * [PROP] Every sentence here is this lane's proposal for Ronaldo. A page shows one only for a campaign of its kind, which the program opens only while the
- * kind's bit of `kinds_enabled` is on (the bits stay off on devnet), and only the house opens one. Never "market", "bet", "devnet" or "race".
+ * kind's bit of `kinds_enabled` is on (the bits stay off on devnet), and only the house opens one. The site's barred words are kept out (tests/site/copy-vocabulary.test.ts).
  */
 export const QUESTION_COUNTER_NAMES = {
   "damm-fees": "Pool fees",

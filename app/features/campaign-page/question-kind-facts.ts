@@ -9,8 +9,8 @@
  * Sprint:  55 (lane qw)
  *
  * [PROP] Every sentence here is this lane's proposal for Ronaldo; a page shows one only for a campaign of its kind, which the program opens only while
- * the kind's bit of `kinds_enabled` is on (the bits stay off on devnet), and the creation box offers none of these kinds. Words: never "market",
- * "bet", "devnet" or "race"; a house demonstration is said to be one ("Demo: Brot controls this account", the catalogue's own words).
+ * the kind's bit of `kinds_enabled` is on (the bits stay off on devnet), and the creation box offers none of these kinds. Words: the site's barred
+ * words are kept out; a house demonstration is said to be one ("Demo: Brot controls this account", the catalogue's own words).
  */
 import {
   AMM_LOCKED_LP_AT,
