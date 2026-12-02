@@ -61,18 +61,23 @@ async function opened(r: Rig, kind: number, target: bigint, deadlineAt: bigint) 
 }
 
 describe("the keeper resolves and settles kinds 11, 13 and 14 as it does the others", () => {
-  test("kind 11 (question 27): a waiting cycle costs one simulated resolution, the counter reaching its target is a YES, settled to the close", async () => {
+  test("kind 11 (question 27): a waiting cycle is skipped by the prefilter with no simulated resolution, the counter reaching its target is a YES, settled to the close", async () => {
     const r = await rig();
     const target = REAL.dammProtocolA + 17n * P.SOL;
     const { campaign, bakers, stake, spent } = await opened(r, K.DammV2FeesAtLeast, target, now(r.w.client) + WEEK);
-    // until the client's mirror knows the kind the prefilter cannot skip it: ONE simulated resolution a cycle, and the program says "not yet"
+    // the client's mirror knows the kind since Sprint 54's train (lane `qw`): the prefilter skips a waiting campaign, and no resolution is simulated
     const waiting = await runCycle(r.ctx, false);
-    expect(waiting.counts).toMatchObject({ resolved: 0, notYet: 1, refused: 0, failed: 0 });
-    expect(waiting.skipped).toBe(0);
+    expect(waiting.counts).toMatchObject({ resolved: 0, notYet: 0, refused: 0, failed: 0 });
+    expect(waiting.skipped).toBe(1);
     setPools(r.w, { damm: target });
     expect((await runCycle(r.ctx, false)).counts).toMatchObject({ resolved: 1, failed: 0 });
     const k = readCampaign(r.w, campaign);
-    expect([k.kind, k.outcome, k.status, k.met_late]).toEqual([K.DammV2FeesAtLeast, Outcome.Yes, Status.InReview, false]);
+    expect([k.kind, k.outcome, k.status, k.met_late]).toEqual([
+      K.DammV2FeesAtLeast,
+      Outcome.Yes,
+      Status.InReview,
+      false,
+    ]);
     const [yesBefore, noBefore] = bakers.map((b) => r.w.client.svm.getBalance(b.address)!);
     expect(await toClose(r, campaign)).toBe(true);
     const [yesAfter, noAfter] = bakers.map((b) => r.w.client.svm.getBalance(b.address)!);
@@ -106,24 +111,52 @@ describe("the keeper resolves and settles kinds 11, 13 and 14 as it does the oth
   });
 });
 
-describe("the second read of kinds 11 to 18 (second-check-pools.ts)", () => {
-  test("exactly kinds 11 to 18 have this arm, through `checkCampaign`, with no RPC call; the Clock, the stake share and kind 19 keep their own", async () => {
-    expect(POOL_KINDS.slice().sort((a, b) => a - b)).toEqual([11, 12, 13, 14, 15, 16, 17, 18]);
+describe("the second read of kinds 11 to 18: kind 16 the keeper's own (second-check-pools.ts), the others the SDK's `recheck`", () => {
+  const AT = "11111111111111111111111111111111" as never;
+  const SDK_KINDS = [11, 12, 13, 14, 15, 17, 18];
+
+  test("kind 16, closed, is answered by the keeper with no RPC call and no `recheck`; no other kind has this arm", async () => {
+    expect(POOL_KINDS.slice()).toEqual([16]);
     const calls: string[] = [];
     const rpcB = new Proxy({}, { get: (_t, name) => () => (calls.push(String(name)), { send: async () => null }) });
-    const deps = { rpcB, recheck: async () => (calls.push("recheck"), Promise.reject(new Error("no read here"))) } as never;
-    for (const kind of POOL_KINDS) {
-      expect(isPoolKind(kind)).toBe(true);
-      expect(await checkCampaign(kind, "11111111111111111111111111111111" as never, deps, { outcome: Outcome.No } as never)).toMatchObject({ match: null, final: false });
-      expect(await checkCampaign(kind, "11111111111111111111111111111111" as never, deps, { outcome: Outcome.Void } as never)).toMatchObject({ match: null, final: true });
-    }
+    const deps = {
+      rpcB,
+      recheck: async () => (calls.push("recheck"), Promise.reject(new Error("no read here"))),
+    } as never;
+    expect(await checkCampaign(16, AT, deps, { outcome: Outcome.No } as never)).toMatchObject({
+      match: null,
+      final: false,
+    });
+    expect(await checkCampaign(16, AT, deps, { outcome: Outcome.Void } as never)).toMatchObject({
+      match: null,
+      final: true,
+    });
     expect(calls).toEqual([]);
-    for (const kind of [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 19]) expect(isPoolKind(kind)).toBe(false);
+    for (const kind of [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, ...SDK_KINDS, 19]) expect(isPoolKind(kind)).toBe(false);
   });
 
-  test("a void read nothing: final; a YES or a NO is not checked and not final, so it is queued in the review's last hour; no read is made", () => {
+  test("kinds 11 to 15, 17 and 18 reach the SDK's `recheck`, once each, and its answer decides: nothing shadows it", async () => {
+    for (const kind of SDK_KINDS) {
+      const calls: string[] = [];
+      const answer = {
+        kind,
+        consistent: false,
+        field: "value",
+        recorded: 1n,
+        reread: 2n,
+        account: AT,
+        note: "differs",
+      };
+      const deps = { rpcB: {}, recheck: async () => (calls.push("recheck"), answer) } as never;
+      expect(await checkCampaign(kind, AT, deps, { outcome: Outcome.Yes } as never)).toMatchObject({ match: false });
+      expect(calls).toEqual(["recheck"]);
+    }
+  });
+
+  test("the keeper's own arm: a void read nothing and is final; a YES or a NO is not checked and not final; no read is made", () => {
     expect(checkPoolKind({ outcome: Outcome.Void })).toMatchObject({ match: null, final: true });
-    for (const outcome of [Outcome.Yes, Outcome.No]) expect(checkPoolKind({ outcome })).toMatchObject({ match: null, final: false });
+    for (const outcome of [Outcome.Yes, Outcome.No])
+      expect(checkPoolKind({ outcome })).toMatchObject({ match: null, final: false });
     expect(checkPoolKind()).toMatchObject({ match: null, final: false });
     expect(ReaderKind.DbcGraduatedWithin).toBe(K.DbcGraduatedWithin);
   });

@@ -12,7 +12,8 @@
  *          nothing compared, kind 9 from its `CampaignResolved` by the program's rule; never left unchecked. Kind 19
  *          (since Sprint 48) through the SDK's `recheck` arm (read/recheck-cake.ts), weighed by `checkCakeAnswer`
  *          below, with RPC A's listing (Sprint 48's fix round).
- *          Since Sprint 54 kinds 11 to 18 are the keeper's own too (second-check-pools.ts): nothing compared, a void final.
+ *          Since Sprint 54 kinds 11 to 15, 17 and 18 go through the SDK's `recheck` (read/recheck-pools.ts) like the other kinds;
+ *          kind 16, closed, keeps the keeper's own arm (second-check-pools.ts): nothing compared, a void final.
  * Version: 0.6.0 (Sprint 54: kinds 11 to 18; 0.5.0, Sprint 48's fix round: kind 19's void in review and unread Cake; 0.4.0, Sprint 48: kind 19 through
  *          the SDK's arm; 0.3.0, Sprint 47: kind 19; 0.2.0, Sprint 46: kinds 9 and 10; 0.1.1, an incomplete search)
  * Sprint:  07 carry-over (the second read: the proof transaction and the other kinds); 46 (lane qs); 47 (lane qs); 48; 54
@@ -119,8 +120,7 @@ export function checkCampaign(kind: ReaderKind, at: Address, deps: Deps, listed?
   if (kind === ReaderKind.StakeShareAtLeast) return checkStakeShare();
   if (kind === ReaderKind.ClockAtLeast) return checkClock(deps.rpcB, at);
   if (kind === ReaderKind.CakeAnswer) return checkCakeAnswer(deps, at, listed);
-  // Sprint 54: kinds 11 to 18, no read of its own (second-check-pools.ts). THIS ARM MUST GO when lane `qw`'s `recheckPools` is merged (the train does it): it answers
-  // first, "not checked, not final", and would SHADOW the real recheck below (`checkOther`), so nothing would ever be compared.
+  // Sprint 54: kind 16 is closed and the SDK's `recheck` throws for it, so the keeper answers first (second-check-pools.ts); kinds 11 to 15, 17, 18 fall to `checkOther`.
   if (isPoolKind(kind)) return Promise.resolve(checkPoolKind(listed));
   return kind === ReaderKind.PriceTouch ? checkPrice(deps.rpcB, at) : checkOther(deps.recheck, at);
 }
