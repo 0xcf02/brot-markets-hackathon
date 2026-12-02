@@ -7,8 +7,8 @@
  *          service through the checked path (cake-price.ts: the update must be the first at or after the moment, the
  *          VAA is capped and always closed), and only when the caller may send. `null` when one cannot be had: the
  *          contest then re-reads with none, which the program sends to stage 2 (contest.ts).
- * Version: 0.1.0
- * Sprint:  47 (lane qs: the fix round)
+ * Version: 0.2.0 (Sprint 55: `proofsFor`, shared with a pot's page, pot-reread-page.ts; 0.1.0)
+ * Sprint:  47 (lane qs: the fix round); 55
  */
 import { getBase58Encoder, type Address } from "@solana/kit";
 import {
@@ -22,7 +22,7 @@ import {
 
 import { postProofs, proofKey, type PriceDeps } from "./cake-price";
 import { fetchMany } from "./chain";
-import { listPosted, needsOf, parsePosted, proves, type Posted } from "./price-accounts";
+import { listPosted, needsOf, parsePosted, proves, type Need, type Posted } from "./price-accounts";
 
 /** How many of the Cake's own transactions are read for proofs others posted [PROP]. */
 export const RECORD_TXS_READ = 20;
@@ -58,15 +58,15 @@ export async function proofsFromRecords(rpc: SolanaRpc, cakeAt: Address): Promis
   });
 }
 
-export async function rereadProofs(
+/** The proofs of `needs`, in order: the keeper's own posted accounts, then those the Cake's `cake_record` transactions named, then posted again. */
+export async function proofsFor(
   deps: PriceDeps | null,
   rpc: SolanaRpc,
   writer: Address,
   cakeAt: Address,
-  cake: Cake,
+  needs: readonly Need[],
   mayPost: boolean,
 ): Promise<Address[] | null> {
-  const needs = needsOf(cake, true);
   if (needs.length === 0) return [];
   const known = await listPosted(rpc, writer);
   const found = needs.map((n) => known.find((p) => proves(p, n))?.address ?? null);
@@ -85,3 +85,13 @@ export async function rereadProofs(
   }
   return found as Address[];
 }
+
+/** A kind 19 Cake's recorded price records' proofs, in subject order (`needsOf`). */
+export const rereadProofs = (
+  deps: PriceDeps | null,
+  rpc: SolanaRpc,
+  writer: Address,
+  cakeAt: Address,
+  cake: Cake,
+  mayPost: boolean,
+): Promise<Address[] | null> => proofsFor(deps, rpc, writer, cakeAt, needsOf(cake, true), mayPost);

@@ -141,7 +141,7 @@ const cycle: CycleContext = {
   directory: createDirectory(),
   refusals: new RefusalHold(),
   // Sprint 14: the stage-1 re-read, simulated through RPC B first; a keeper without RPC B re-reads nothing.
-  contest: rpcB ? { rpcB, alerter, waits: new Map(), failures: new Map(), cakeProofs: cake.cakeProofs } : null,
+  contest: rpcB ? { rpcB, alerter, waits: new Map(), failures: new Map(), cakeProofs: cake.cakeProofs, potPage: cake.potPage } : null,
   // Sprint 43: the pool-price windows; it acts only on campaigns of that kind, so it stays on unless said off.
   pool: process.env.KEEPER_POOL === "off" ? null : newPoolMemory(),
   cake: cake.runner,
