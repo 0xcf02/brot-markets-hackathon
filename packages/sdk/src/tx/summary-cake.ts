@@ -15,7 +15,7 @@ import { AccountRole, getAddressEncoder, type Address } from "@solana/kit";
 
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import type { Cake } from "../idl/generated/accounts";
-import { Format, ReaderKind } from "../idl/generated/types";
+import { Format, ReaderKind, SubjectSource } from "../idl/generated/types";
 import type { Campaign } from "../read/accounts";
 import type { Cluster } from "../read/clusters";
 import { ACCOUNT_LEN_QUESTIONS, SEEDS_QUESTIONS } from "../read/constants-questions";
@@ -152,7 +152,15 @@ export function describeCake(type: B, a: Slots, d: Record<string, any>, extra: r
     }
     case B.CakeRecord: {
       const whose = cakeOwnerKind(a) === "pot" ? "pot" : "campaign";
-      const text = recordText(d as { what: number; subjects: number; at: bigint }, cake, whose, a.owner.address, extra);
+      const ledger = ctx.cakes?.get(cake)?.subjects[0]?.source === SubjectSource.Ledger;
+      const text = recordText(
+        d as { what: number; subjects: number; at: bigint },
+        cake,
+        whose,
+        a.owner.address,
+        extra,
+        ledger,
+      );
       return { text, lamports: 0n };
     }
     case B.CakeResolve:

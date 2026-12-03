@@ -11,7 +11,7 @@ import { Format, SubjectSource } from "../idl/generated/types";
 import { formatSol, formatUtc } from "../read/format";
 import { bytesToHex } from "../read/bytes";
 import { SEEDS_QUESTIONS } from "../read/constants-questions";
-import { LEDGER_RULE, LEDGER_RULE_NAMES, ledgerNamesProgram } from "../read/ledger";
+import { LEDGER_RULE, LEDGER_RULE_HASHES, LEDGER_RULE_NAMES, ledgerNamesProgram } from "../read/ledger";
 import { findPdaSync } from "./summary-vault";
 
 type Meta = { address: Address };
@@ -33,6 +33,13 @@ export function ledgerPostFormProblem(data: ArrayLike<number> | undefined): stri
     return "the program refuses these arguments: the crossed flag is 0 or 1 and the rows' hash is not zero (BadInstructionData)";
   return null;
 }
+
+/** A rule hash in words: the rule this SDK knows it as, or that it does not. */
+export const ruleHashText = (hash: Uint8Array | readonly number[]): string => {
+  const hex = bytesToHex(Uint8Array.from(hash));
+  const at = LEDGER_RULE_HASHES.indexOf(hex);
+  return at < 0 ? `${hex} (a rule this SDK does not know)` : `${hex} (${LEDGER_RULE_NAMES[at]})`;
+};
 
 /** Whether a creation's first subject is the ledger. */
 export const isLedgerCreation = (subjects: readonly Subject[]): boolean => subjects[0]?.source === SubjectSource.Ledger;
@@ -67,6 +74,12 @@ export function ledgerSubjectsText(
 export function ledgerQuestionText(d: Record<string, any>, slot: number): string {
   const c = d.content;
   const hash = bytesToHex(Uint8Array.from(c.ruleHash));
+  // The rule is named by its HASH, never by the slot the subjects name: a hash this SDK does not know is told as unknown, not as a known rule's name.
+  const at = LEDGER_RULE_HASHES.indexOf(hash);
+  const counted =
+    at < 0
+      ? `counted by Brot by ${ruleHashText(c.ruleHash)}`
+      : `counted by Brot by the published rule ${LEDGER_RULE_NAMES[at]} (hash ${hash}), which anyone can run again`;
   const shape =
     d.format === Format.Duel
       ? `YES when side ${c.orderDesc ? "B" : "A"} is ahead of side ${c.orderDesc ? "A" : "B"} by at least ${c.minGap} lamports (a tie or a short lead is NO)`
@@ -75,5 +88,5 @@ export function ledgerQuestionText(d: Record<string, any>, slot: number): string
         : slot === LEDGER_RULE.transactions
           ? `Above or Below ${c.line} transactions (Above at or over it)`
           : `Above or Below ${formatSol(c.line)} SOL of burned fees (Above at or over it)`;
-  return `${shape}, counted by Brot by the published rule ${LEDGER_RULE_NAMES[slot] ?? "of slot " + slot} (hash ${hash}), which anyone can run again, over the slots from this Cake's creation to the deadline's own record, posted by the key the ledger rules name; deadline ${formatUtc(c.deadlineAt)}, in ${c.currency === 1 ? "USDC" : "SOL"}; the review lasts at least 24 hours`;
+  return `${shape}, ${counted}, over the slots from this Cake's creation to the deadline's own record, posted by the key the ledger rules name; deadline ${formatUtc(c.deadlineAt)}, in ${c.currency === 1 ? "USDC" : "SOL"}; the review window is at least 24 hours (a team key may end it earlier by confirming the result)`;
 }

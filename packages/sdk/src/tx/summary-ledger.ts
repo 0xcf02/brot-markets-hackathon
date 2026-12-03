@@ -12,17 +12,20 @@
  */
 import { AccountRole, type Address } from "@solana/kit";
 
+import type { Cake } from "../idl/generated/accounts";
+
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { ACCOUNT_LEN_QUESTIONS } from "../read/constants-questions";
 import { bytesToHex } from "../read/bytes";
 import { formatSol, formatUtc } from "../read/format";
-import { LEDGER_RULE_HASHES, LEDGER_RULE_NAMES } from "../read/ledger";
-import { ledgerRulesPdaSync } from "./summary-cake-ledger";
+import { LEDGER_RULE_NAMES, ledgerNamesProgram } from "../read/ledger";
+import { ledgerRulesPdaSync, ruleHashText } from "./summary-cake-ledger";
 import { cakeOwnerKind } from "./summary-cake";
 
 type Meta = { address: Address; role: AccountRole };
 type Slots = Record<string, { address: string }>;
 
+export { ruleHashText };
 export const LEDGER_INSTRUCTIONS: readonly B[] = [B.LedgerPost, B.AdminSetLedger];
 /** The four role instructions, which take `LedgerRules` as an optional trailing read-only account in a build that has R3 [PROP 4]. */
 export const ROLE_INSTRUCTIONS: readonly B[] = [
@@ -66,16 +69,19 @@ export function ledgerExtras(
   return null;
 }
 
-/** A rule hash in words: the rule this SDK knows it as, or that it does not. */
-export const ruleHashText = (hash: Uint8Array | readonly number[]): string => {
-  const hex = bytesToHex(Uint8Array.from(hash));
-  const at = LEDGER_RULE_HASHES.indexOf(hex);
-  return at < 0 ? `${hex} (a rule this SDK does not know)` : `${hex} (${LEDGER_RULE_NAMES[at]})`;
-};
-
 /** The words of `ledger_post`. */
-export function describeLedgerPost(a: Slots, d: Record<string, any>) {
-  const totals = (d.totals as bigint[]).map((t, i) => `subject ${i}: ${t}`).join(", ");
+export function describeLedgerPost(
+  a: Slots,
+  d: Record<string, any>,
+  ctx: { cakes?: ReadonlyMap<string, Pick<Cake, "subjects" | "subjectCount">> } = {},
+) {
+  // A by-program rule's total belongs to a program: said by program for a Cake the screen read, so a swapped pair shows (a sum's has no program).
+  const cake = ctx.cakes?.get(a.cake.address);
+  const named = (i: number) => {
+    const s = cake?.subjects[i];
+    return s !== undefined && i < cake!.subjectCount && ledgerNamesProgram(s.field) ? ` (${s.account})` : "";
+  };
+  const totals = (d.totals as bigint[]).map((t, i) => `subject ${i}${named(i)}: ${t}`).join(", ");
   const crossing = d.crossed
     ? `the running total reached the line at slot ${d.crossingSlot}, block time ${formatUtc(d.crossingTime)} (a join from that time on is returned whole if the answer is YES)`
     : "no crossing";

@@ -47,6 +47,9 @@ export function recordExtras(
   if (d.what <= 1 && owner === "pot" && cake && plainRecordRefused(cake, d.what === 0 ? "baseline" : "measure"))
     return "the program refuses a plain baseline or measure on a question that records touches or a Clock crossing (BadInstructionData)";
   const named = bitsOf(d.subjects).length;
+  // `record.rs::mask_in_use`: a record names at least one subject, whatever its `what` (a mask of zero is BadInstructionData, 6021).
+  if (named === 0)
+    return "a record names at least one subject: the program refuses a mask of zero (BadInstructionData)";
   // Sprint 54 (`record_counters::together`): a Cake that reads counters takes every subject in ONE record, and its baseline was read at
   // birth. Told only for a Cake the screen read; the bytes alone cannot say which Cake they are for.
   if (d.what <= 1 && cake !== undefined && isCounterSource(cake.subjects[0]?.source ?? -1)) {
@@ -106,12 +109,14 @@ export function recordText(
   whose: string,
   owner: string,
   extra: readonly Meta[],
+  ledger = false,
 ): string {
   const named = bitsOf(d.subjects).join(", ");
   const from = extra.map((m) => m.address).join(", ");
   const of = `of the Cake ${cake} (${whose} ${owner})`;
-  // Sprint 55: a measure with no account is an R3 question's deadline record (`recordExtras` trusts it only on such a Cake).
-  if (d.what === 1 && extra.length === 0)
+  // Sprint 55: a measure with no account is an R3 question's deadline record, said so only for a Cake the screen read as one (`recordExtras`
+  // trusts it only on such a Cake; for any other the line is not trusted and says what the bytes ask).
+  if (d.what === 1 && extra.length === 0 && ledger)
     return `Record the deadline's own slot and time ${of}, read from the cluster's clock (no account is passed): it fixes the last slot Brot counts for the question, so the program accepts it only from the deadline until a counter grace after it, once, for every subject at once; it writes no total, the poster's post does`;
   if (d.what === 3)
     return `Record that subject ${named} ${of} reached its target at ${formatUtc(d.at)}, proved by the price account ${from}: the program accepts it only as the first price update at or after that minute, fresh within a minute, in the subject's own scale and at or past its target, no earlier than the first whole minute at or after the Cake's creation, while the question's book is open, and refuses a later minute than one already recorded`;

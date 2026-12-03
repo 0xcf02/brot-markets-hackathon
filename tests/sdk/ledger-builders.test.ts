@@ -266,7 +266,10 @@ describe("R3's signed-bytes summaries", () => {
       `counted by Brot by the published rule burned_fees_by_program (hash ${R.LEDGER_RULE_HASHES[1]})`,
     );
     expect(text).toContain("which anyone can run again");
-    expect(text).toContain("the review lasts at least 24 hours");
+    expect(text).toContain(
+      "the review window is at least 24 hours (a team key may end it earlier by confirming the result)",
+    );
+    expect(text).not.toContain("the review lasts");
     // LedgerRules missing, in the wrong place or writable: untrusted.
     const [rules, ...programs] = create.accounts!.slice(7);
     const swapped = { ...create, accounts: [...create.accounts!.slice(0, 7), ...programs, rules!] };
@@ -279,6 +282,62 @@ describe("R3's signed-bytes summaries", () => {
     // The program's two refusals the bytes carry: a forbidden word is none of the text's.
     for (const word of ["market", "bet", "devnet", "odds", "race"])
       expect(text.toLowerCase()).not.toMatch(new RegExp(`\\b${word}\\b`));
+  });
+
+  test("a rule hash the SDK does not know is told as unknown, never under a known rule's name", async () => {
+    const s = await setUp();
+    const ask: T.CakeAsk = {
+      format: Format.OverUnder,
+      subjects: [{ source: R.SubjectSource.Ledger, field: RULE.burnedFees }],
+      deadlineAt: DEADLINE,
+      line: 1_000_000n,
+      ruleHash: new Uint8Array(32).fill(7),
+    };
+    const text = devnet([await T.buildCakeCreate({ payer: s.who, campaign: s.campaign, ask })]).items[0]!.text;
+    expect(text).toContain(`counted by Brot by ${"07".repeat(32)} (a rule this SDK does not know)`);
+    expect(text).not.toContain("published rule");
+    expect(text).not.toContain("burned_fees");
+  });
+
+  test("a post's totals are named by program on a Cake the screen read, so a swapped pair shows", async () => {
+    const s = await setUp();
+    const cake = {
+      format: Format.Duel,
+      subjectCount: 2,
+      subjects: [
+        { source: R.SubjectSource.Ledger, field: RULE.byProgram, group: 0, account: PROGRAM_A },
+        { source: R.SubjectSource.Ledger, field: RULE.byProgram, group: 1, account: PROGRAM_B },
+      ],
+    } as never;
+    const swapped = await T.buildLedgerPost({ poster: s.poster, owner: s.campaign, args: post({ totals: [4n, 9n] }) });
+    const said = T.summarizeInstructions([swapped], {
+      context: { cluster: "devnet", cakes: new Map([[swapped.accounts![2]!.address, cake]]) },
+    });
+    expect(said.items[0]!.text).toContain(`(subject 0 (${PROGRAM_A}): 4, subject 1 (${PROGRAM_B}): 9)`);
+    // a sum's total belongs to no program; a screen that has not read the Cake says the subject alone
+    expect(devnet([swapped]).items[0]!.text).toContain("(subject 0: 4, subject 1: 9)");
+  });
+
+  test("a Clock record that names no subject is refused (the program's 6021), and says so with or without the Cake", async () => {
+    const s = await setUp();
+    const clock = await T.buildLedgerClockRecord({ owner: s.campaign, subjectCount: 1 });
+    const data = Uint8Array.from(clock.data ?? []);
+    data[2] = 0;
+    data[3] = 0;
+    const zero = { ...clock, data };
+    const cake = { format: Format.OverUnder, subjectCount: 1, subjects: [{ source: R.SubjectSource.Ledger }] } as never;
+    for (const context of [
+      { cluster: "devnet" as const },
+      { cluster: "devnet" as const, cakes: new Map([[s.cake, cake]]) },
+    ]) {
+      const said = T.summarizeInstructions([zero], { context });
+      expect(said.trusted).toBe(false);
+      expect(said.lines.join()).toContain("a mask of zero");
+    }
+    // the same record with its subject named is trusted on the Cake the screen read, and its sentence is the R3 one only there
+    const ok = T.summarizeInstructions([clock], { context: { cluster: "devnet", cakes: new Map([[s.cake, cake]]) } });
+    expect(ok.trusted).toBe(true);
+    expect(ok.items[0]!.text).toContain("Record the deadline's own slot and time");
   });
 
   test("a Clock record is trusted on an R3 Cake the screen read, with no account", async () => {

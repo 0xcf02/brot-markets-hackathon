@@ -161,7 +161,7 @@ export function describeRest(
   if (FORNADA.includes(type)) return describeFornada(type, a, d, extra);
   if (CAKE_INSTRUCTIONS.includes(type)) return describeCake(type, a, d, extra, ctx);
   if (LEDGER_INSTRUCTIONS.includes(type))
-    return type === B.LedgerPost ? describeLedgerPost(a, d) : describeSetLedger(a, d);
+    return type === B.LedgerPost ? describeLedgerPost(a, d, ctx) : describeSetLedger(a, d);
   const proofs = type === B.RereadCampaign ? rereadProofsText(extra) : "";
   const rules = ROLE_INSTRUCTIONS.includes(type) ? rolesTailText(extra) : "";
   return { text: describeOther(type, a, d, ctx) + proofs + rules, lamports: otherLamports(type, ctx) };
