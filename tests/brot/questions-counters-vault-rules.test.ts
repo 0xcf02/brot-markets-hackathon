@@ -37,15 +37,17 @@ const duelOf = (
 
 describe("vault rules: the mint at byte 80, on the captures as mainnet wrote them", () => {
   test("the SOL vault counts in wrapped SOL and the USDC vault in USDC: both open on UNEDITED bytes, the wrong mint is refused", async () => {
-    for (const [fixture, mint, wrong] of [
-      ["house-kamino-vault-mainnet-a", WSOL, USDC_MAINNET],
-      ["house-kamino-vault-mainnet-b", USDC_MAINNET, WSOL],
+    // Vault b charges no management fee (management_fee_bps 0, a zero total), so its management counter is refused at birth since
+    // Sprint 55 (AnswerImpossibleAtBirth) and its earned-interest counter, held to neither fee, is the one that opens.
+    for (const [fixture, mint, wrong, field] of [
+      ["house-kamino-vault-mainnet-a", WSOL, USDC_MAINNET, 1],
+      ["house-kamino-vault-mainnet-b", USDC_MAINNET, WSOL, 2],
     ] as const) {
       const w = await counterWorld();
       const [a, b] = await addresses(2);
       for (const at of [a!, b!]) setFixture(w.client, fixture, { at }); // no byte edited
-      // Field 1, the management counter: a vault that charges no performance fee still counts it.
-      const subjects = [a!, b!].map((pool, g) => ({ source: Source.KaminoVaultFees, field: 1, group: g, pool }));
+      // A vault that charges no performance fee still counts these two.
+      const subjects = [a!, b!].map((pool, g) => ({ source: Source.KaminoVaultFees, field, group: g, pool }));
       expectError((await openCake(w, duelOf(w, subjects, { mint: wrong }), "house")).sent, "SubjectsNotComparable");
       expectOk((await openCake(w, duelOf(w, subjects, { mint }), "house")).sent);
     }

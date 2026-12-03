@@ -345,6 +345,14 @@ export const SPEC: Record<string, Record<string, Slot>> = {
   PotFinalize: { pot: { kind: "scaffold" }, config: C },
   // Sprint 52: the guess pot's recount; its one writable slot is the pot.
   PotGuessRecount: { pot: { kind: "scaffold" } },
+  // Sprint 55: R3. The poster signs and must be LedgerRules' (`NotLedgerPoster`); the post writes the Cake, whose PDA names its owner;
+  // the admin creates LedgerRules at its PDA.
+  LedgerPost: {
+    poster: { kind: "stored", stored: "NotLedgerPoster" },
+    cake: { kind: "scaffold" },
+    owner: { kind: "stored", stored: "PdaMismatch" },
+  },
+  AdminSetLedger: { admin: { kind: "admin" }, ledgerRules: { kind: "scaffold", create: true } },
   PotSettleEntry: {
     potEntry: { kind: "scaffold" },
     pot: { kind: "scaffold" },
@@ -526,6 +534,8 @@ export const DISTINCT: Record<string, [string, string][]> = {
   ],
   PotFinalize: [["pot", "config"]],
   PotGuessRecount: [],
+  LedgerPost: [["cake", "owner"]],
+  AdminSetLedger: [["admin", "ledgerRules"]],
   PotSettleEntry: [
     ["baker", "potVault"],
     ["potEntry", "pot"],
@@ -989,6 +999,14 @@ export const OVERRIDES: Record<string, { expect: string; why: string }> = {
   "PotOpen|alias|credits|with5": {
     expect: "NoCredit",
     why: "the aliased account is not a record the program owns yet",
+  },
+  "AdminSetLedger|stranger|admin": {
+    expect: "NotAdmin",
+    why: "the admin pays LedgerRules' rent, so its slot is writable; a stranger signing is not the admin (Sprint 55)",
+  },
+  "AdminSetLedger|alias|ledgerRules|with0": {
+    expect: "PdaMismatch",
+    why: "the admin's address in the rules slot is not the ledger_rules PDA, which is checked before the pair (Sprint 55)",
   },
   "AdminSetUsdc|stranger|admin": {
     expect: "NotAdmin",

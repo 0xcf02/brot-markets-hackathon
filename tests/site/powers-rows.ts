@@ -117,6 +117,11 @@ export const ROW: Record<string, string | null> = {
     ...helpers("pots", ["shape_values", "shape_new", "opening_new", "join_race", "reread_race", "opening_clock"]),
     // Sprint 52: the guess's modules, helpers of `pot_join`, `pot_open`, `cake_resolve`, `pot_tally`, `pot_guess_recount`, `pot_finalize`.
     ...helpers("cakes", ["pot_guess"]),
+    // Sprint 55: R3's helpers (`ledger_post`, `admin_set_ledger` and the Cake's creation, record and resolution; the two instructions stay PENDING
+    // below until the site names them).
+    ...helpers("admin", ["ledger_poster"]),
+    ...helpers("cakes", ["ledger_birth", "ledger_excluded", "ledger_outcome", "ledger_post_rules", "ledger_route"]),
+    ...helpers("cakes", ["ledger_shape", "record_ledger"]),
     ...helpers("pots", ["guess_pass", "guess_count", "guess_settle", "join_guess", "shape_guess", "tally_gate"]),
     // Sprint 53, part B: the operator keys a house demonstration's opening carries, a helper of `house_open_campaign`.
     ...helpers("campaigns", ["house_operators"]),

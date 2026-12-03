@@ -68,6 +68,7 @@ export function cakeRecorded(
     data: {
       ...{ cake, owner, seq, what, subjects, recorded: 0, values, slots, times, exponents },
       ...{ infoAt: after.infoAt ?? 0n, bookClosesAt: after.bookClosesAt ?? DEADLINE + 3_600n },
+      ...{ dataHash: new Uint8Array(32), crossingSlot: 0n },
     },
   };
 }

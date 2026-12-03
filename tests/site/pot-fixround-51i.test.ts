@@ -36,6 +36,8 @@ const recorded = (): Uint8Array =>
       exponents: Array.from({ length: 10 }, () => -8),
       infoAt: 0n,
       bookClosesAt: 0n,
+      dataHash: new Uint8Array(32),
+      crossingSlot: 0n,
     }),
   );
 
