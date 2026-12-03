@@ -24,6 +24,7 @@ import { POT_GUESS_ROWS } from "./rows-pot-guess";
 import { CLOCK_STAKE_ROWS } from "./rows-clock-stake";
 import { MORE_BLOCKED_ROWS } from "./rows-blocked-more";
 import { LEDGER_ROWS } from "./rows-ledger";
+import { LEDGER_DEVNET_ROWS } from "./rows-ledger-devnet";
 import { MAINNET_ROWS } from "./rows-mainnet";
 import { HOUSE_ROWS } from "./rows-house";
 import { HOUSE_POOL_ROWS } from "./rows-house-pools";
@@ -35,6 +36,7 @@ export type { CatalogueRow, FormatCode, CatalogueStatus } from "./types";
 export type { Template, WordList } from "./templates";
 export { FORMAT_TEMPLATES, KIND_TEMPLATES, WORDS as CATALOGUE_WORDS } from "./templates";
 export { MANIPULABLE, SITE_WORDS, type Mover, type Words } from "./words";
+export { LEDGER_SENTENCES, ledgerSentence, ledgerSentenceOfRule, type LedgerSentence } from "./ledger-words";
 export { kindIsManipulable, manipulableSentence, MANIPULABLE_KINDS, type ManipulableKind } from "./manipulable";
 
 /** Every row, by the census's number. */
@@ -50,6 +52,7 @@ export const CATALOGUE: readonly CatalogueRow[] = [
   ...HOUSE_POOL_ROWS,
   ...MAINNET_ROWS,
   ...LEDGER_ROWS,
+  ...LEDGER_DEVNET_ROWS,
   ...BLOCKED_ROWS,
   ...MORE_BLOCKED_ROWS,
 ].sort((a, b) => a.n - b.n);

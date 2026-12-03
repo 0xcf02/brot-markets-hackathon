@@ -9,11 +9,17 @@
  * Sprint:  47 (lane qw: the Cake and kind 19)
  */
 import { Clock, Info, TriangleAlert } from "lucide-react";
-import { MANIPULABLE, type Cake } from "@brot/sdk/read";
+import { ledgerSentenceOfRule, MANIPULABLE, usedSubjects, type Cake } from "@brot/sdk/read";
 
 import { utc } from "@/features/campaign-page/format";
 import { CAKE_COPY } from "./copy";
 import { cakeEpochs, cakeFlags, elapsedLine, elapsedPercent } from "./view";
+
+/** What Brot counts, by the rule the Cake's first subject names (the SDK's `ledgerSentenceOfRule`; proposals, hidden while R3 is off). */
+const ledgerLine = (cake: Cake) => {
+  const sentence = ledgerSentenceOfRule(usedSubjects(cake)[0]?.field ?? -1);
+  return sentence === null ? null : { line: sentence.line.en, tip: sentence.tip.en };
+};
 
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
@@ -49,6 +55,16 @@ export function CakeNotes(props: {
           <Info className="size-4" aria-hidden="true" />
           <p>
             <b>{CAKE_COPY.demo}</b>
+          </p>
+        </div>
+      ) : null}
+      {flags.ledger ? (
+        <div role="note" className="cp-creator mt-3" data-testid="cake-ledger-count">
+          <Info className="size-4" aria-hidden="true" />
+          <p>
+            <b>{ledgerLine(cake)?.line}</b>
+            <br />
+            {ledgerLine(cake)?.tip}
           </p>
         </div>
       ) : null}

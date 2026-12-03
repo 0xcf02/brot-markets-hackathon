@@ -12,6 +12,7 @@
  * [PROP]. Every word here shows only on a kind 19 campaign, which the program opens only while bit 19 is on.
  */
 import {
+  CAKE_FLAGS,
   cakeAnswerNames,
   cakeIsDemo,
   cakeIsManipulable,
@@ -163,4 +164,6 @@ export const cakeTermsOf = (campaign: { kind: number }, cake: Cake | null): Cake
 export const cakeFlags = (cake: Cake | null) => ({
   demo: cake !== null && cakeIsDemo(cake),
   manipulable: cake !== null && cakeIsManipulable(cake),
+  /** Sprint 55: an R3 question, counted by Brot from the ledger by a published rule (`CAKE_FLAG_LEDGER`). */
+  ledger: cake !== null && (cake.flags & CAKE_FLAGS.ledger) !== 0,
 });

@@ -2,7 +2,7 @@
  * Purpose: the question catalogue as data (`CATALOGUE`, packages/sdk/src/read/catalogue) held to its sources: every row's
  *          class, format and number against docs/technical/QUESTION-EXPANSION-INVENTORY.md's own table, the 22 that open
  *          today on a kind the devnet build opens, the three of kinds 9 and 10 (Sprint 46) and the three of kind 19
- *          (Sprints 47 and 48), the counts (D 35, H 26, M 20, X 24: seventeen of the H are the house readers' and the counters' sprints, hidden), every record whole (template, words and three
+ *          (Sprints 47 and 48), the counts (D 39, H 26, M 20, X 24: seventeen of the H are the house readers' and the counters' sprints, hidden), every record whole (template, words and three
  *          examples in both languages), and the words of QUESTION-FORMATS-SPEC section 14 (the manipulable sentences
  *          and the rest) verbatim. The manipulable rule: the kinds the spec names (3, 4 and 10) and the four the founder
  *          chose for (1, 2, 5 and 7, FD 2026-11-24), all "Anyone with money". Needs no binary.
@@ -43,7 +43,7 @@ describe("the question catalogue as data", () => {
     }
   });
 
-  test("the 22 that open today, the 3 a new reader and the 3 a new format opens, then M and X: D 35, H 26, M 20, X 24 (seventeen of the H hidden, the house readers' and the counters' sprints)", () => {
+  test("the 22 that open today, the 3 a new reader and the 3 a new format opens, then M and X: D 39, H 26, M 20, X 24 (the four R3 questions of the D hidden too; seventeen of the H hidden, the house readers' and the counters' sprints)", () => {
     const inventory = inventoryRows();
     const opens = [...inventory].filter(
       ([, r]) => (r.status === "D" || r.status === "H") && r.build.startsWith("none"),
@@ -98,10 +98,21 @@ describe("the question catalogue as data", () => {
     // Sprint 54: 27 and the eight of the house readers' sprint are in the catalogue, hidden (./rows-house.ts).
     // Sprint 55: 26, 28, 31, 35 (kinds 11 to 14) and the counters' 56, 62, 67 and 100 (./rows-house-pools.ts), hidden too.
     const houseHidden = [26, 27, 28, 31, 34, 35, 40, 41, 49, 56, 61, 62, 65, 67, 70, 78, 100];
-    expect(notOffered).toEqual([...later, 54, ...demos, ...houseHidden].sort((a, b) => a - b));
+    // Sprint 55, Part B: R3's four (107, 108, 112, 121) are class D in the inventory and hidden: the program builds them and nothing switches R3 on.
+    const ledgerHidden = [107, 108, 112, 121];
+    expect(notOffered).toEqual([...later, 54, ...demos, ...houseHidden, ...ledgerHidden].sort((a, b) => a - b));
     for (const n of houseHidden) expect(R.catalogueRow(n)).toMatchObject({ status: "H", devnetBuildOpens: false });
+    for (const n of ledgerHidden)
+      expect(R.catalogueRow(n)).toMatchObject({
+        status: "D",
+        devnetBuildOpens: false,
+        kind: R.ReaderKind.CakeAnswer,
+        reads: ["R3"],
+        manipulable: true,
+        mover: "anyone-with-money",
+      });
     expect(R.catalogueRow(54)?.why).toContain("[FD 2026-11-24]");
-    expect(R.catalogueCounts()).toEqual({ D: 35, H: 26, M: 20, X: 24 });
+    expect(R.catalogueCounts()).toEqual({ D: 39, H: 26, M: 20, X: 24 });
     expect(new Set(R.CATALOGUE.map((row) => row.n)).size).toBe(R.CATALOGUE.length);
   });
 
