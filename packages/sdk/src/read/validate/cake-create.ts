@@ -26,6 +26,7 @@ import { bytesToHex } from "../bytes";
 import { entriesCloseAt } from "../math/schedule";
 import { CAKE_LIMITS, epochsAtBirth, marketOpen, type EpochPace } from "./cake-epochs";
 import { cakeAsksCounters, checkCounterFields, checkCounterShape, counterSubjectsAtBirth } from "./cake-counters";
+import { cakeAsksLedger, checkLedgerFields, checkLedgerShape, ledgerSubjectsAtBirth } from "./cake-ledger";
 import type { ChainTime } from "../rpc";
 
 /** `feeds/index.rs` `RECORDABLE`: the devnet feeds Brot records (the others' prices are not posted there). */
@@ -108,6 +109,8 @@ export type CakeCreateCheckInput = {
   pace?: EpochPace;
   /** A house demonstration's operator keys (section 7.9): a counter duel must name one (`counters::operated`). */
   operators?: readonly string[];
+  /** Sprint 55, an R3 question: the `LedgerRules` account read at its PDA, `null` where it does not exist (`ledger_birth::rule_allowed`). */
+  ledgerRules?: RawAccount | null;
 };
 
 /** `cake_create`'s checks, in its order; the content and subjects the Cake would store, or the program's refusal. */
@@ -117,12 +120,18 @@ export function checkCakeCreate(input: CakeCreateCheckInput) {
   if (config.operatingLevel === OperatingLevel.EntriesHalted) refuse("OpenWhilePaused");
   if (q.format >= 32 || ((formats.formatsEnabled >>> q.format) & 1) === 0) refuse("FormatNotOpen");
   // Sprint 54: a counter source (a pool's or a vault's fees) is `counters.rs`'s own shape, fields and birth.
-  const counted = cakeAsksCounters(q);
-  const source = counted
-    ? checkCounterShape(q, formats.maxSubjects, input.operators)
-    : checkShape(q, formats.maxSubjects);
+  // Sprint 55: an R3 Cake's shape, content and birth are `ledger_shape.rs`'s and `ledger_birth.rs`'s (`ledger_route.rs`).
+  const ledger = cakeAsksLedger(q);
+  const counted = !ledger && cakeAsksCounters(q);
+  const slot = ledger ? checkLedgerShape(q, formats.maxSubjects) : 0;
+  const source = ledger
+    ? SubjectSource.Ledger
+    : counted
+      ? checkCounterShape(q, formats.maxSubjects, input.operators)
+      : checkShape(q, formats.maxSubjects);
   const content = expandedContent(q, chain.unixTimestamp);
-  if (counted) checkCounterFields(q);
+  if (ledger) checkLedgerFields(q, slot);
+  else if (counted) checkCounterFields(q);
   else checkFields(q, source);
   // `Currency::from_arg` (red team L4): 0 SOL or 1 USDC.
   if (q.currency !== undefined && q.currency !== 0 && q.currency !== 1) refuse("CurrencyUnknown");
@@ -137,6 +146,12 @@ export function checkCakeCreate(input: CakeCreateCheckInput) {
     if (cluster === "devnet" && !RECORDABLE_FEEDS_DEVNET.includes(index)) refuse("FeedNotOnList");
   }
   const subjects = storedSubjects(q, cluster);
+  if (ledger) {
+    // Every subject's baseline is zero at the creating slot, which is the post's `from_slot`; the tail is `LedgerRules`, then the programs.
+    const born = ledgerSubjectsAtBirth(q, slot, input.ledgerRules ?? null, subjects);
+    checkOrder(born, (s) => bytesToHex(addressBytes(s.account)));
+    return { content, subjects: born, source, baselines: born.map(() => 0n) };
+  }
   if (counted) {
     // The baselines are read at the creating slot, every subject's at one slot (`counters_birth::at_birth`).
     const born = counterSubjectsAtBirth(q, formats, input.pools, subjects);

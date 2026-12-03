@@ -24,6 +24,7 @@ export * from "./builders/review";
 export * from "./builders/sections";
 export * from "./builders/formats";
 export * from "./builders/cake";
+export * from "./builders/ledger";
 // Sprint 49: the pot (its openings, joins, prize, cancel, review and contest).
 export * from "./builders/pot";
 export * from "./builders/pot-question";

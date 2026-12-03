@@ -12,13 +12,18 @@ import { Format, SubjectSource } from "../idl/generated/types";
 import type { Cluster } from "../read/clusters";
 import { isCounterSource } from "../read/chain/counters";
 import { feedLabel, feedsOf } from "../read/feeds";
+import { ledgerNamesProgram } from "../read/ledger";
 import { formatBps, formatSol, formatUtc } from "../read/format";
 
 type Meta = { address: Address; role: AccountRole };
 
 export const POOLS: readonly number[] = [SubjectSource.StakePoolYield, SubjectSource.StakePoolSize];
-/** Whether a subject of `source` passes its pool, vault or stake pool after the listed accounts (Sprint 54: a counter does too). */
-export const passesAccount = (source: number): boolean => POOLS.includes(source) || isCounterSource(source);
+/**
+ * Whether a subject of `source` passes its pool, vault or stake pool after the listed accounts (Sprint 54: a counter does too; Sprint 55: a ledger
+ * subject passes the program a by-program rule names, `field` 1 or 2, and `LedgerRules` once before them all: ./summary-cake-ledger.ts).
+ */
+export const passesAccount = (source: number, field = 0): boolean =>
+  source === SubjectSource.Ledger ? ledgerNamesProgram(field) : POOLS.includes(source) || isCounterSource(source);
 export type Subject = { source: number; group: number; feedIndex: number; field?: number };
 /** The subjects a creation names (`subject_count` of the ten). */
 export const used = (d: Record<string, any>): Subject[] =>

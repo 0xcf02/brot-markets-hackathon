@@ -30,8 +30,10 @@ import type {
   SwitchesArgs,
   TierTableArgs,
 } from "../../idl/generated/types";
+import type { Cluster } from "../../read/clusters";
 import { SPL_TOKEN_PROGRAM_ID } from "../../read/constants";
 import { configAddress, feeVaultAddress, feeVaultTokenAddress, programDataAddress } from "../../read/pdas";
+import { withLedgerRules } from "./ledger";
 
 export type { CreationParamsArgs } from "../../idl/generated/types";
 
@@ -72,10 +74,21 @@ export async function buildInitializeConfig(a: {
 }
 
 /** `admin_set_team`: up to five keys, the rest of the slots zero. */
-export async function buildSetTeam(a: { admin: TransactionSigner; team: readonly Address[] }): Promise<Instruction> {
+export async function buildSetTeam(a: {
+  admin: TransactionSigner;
+  team: readonly Address[];
+  /** Sprint 55 [PROP 4]: "devnet" appends `LedgerRules`, read-only, so a poster cannot be named a team key (`RoleOverlap`); none, today's bytes. */
+  cluster?: Cluster;
+}): Promise<Instruction> {
   if (a.team.length > MAX_TEAM) throw new RangeError(`at most ${MAX_TEAM} team keys`);
   const team = [...a.team, ...Array<Address>(MAX_TEAM - a.team.length).fill(ZERO_ADDRESS)];
-  return getAdminSetTeamInstruction({ admin: a.admin, config: await configAddress(), teamLen: a.team.length, team });
+  const ix = getAdminSetTeamInstruction({
+    admin: a.admin,
+    config: await configAddress(),
+    teamLen: a.team.length,
+    team,
+  });
+  return withLedgerRules(ix, a.cluster);
 }
 
 /**
@@ -105,13 +118,28 @@ export async function buildSetFeeRecipient(a: { admin: TransactionSigner; feeRec
 }
 
 /** `admin_transfer_admin`: names the pending admin; the zero address cancels. */
-export async function buildTransferAdmin(a: { admin: TransactionSigner; newAdmin: Address }): Promise<Instruction> {
-  return getAdminTransferAdminInstruction({ admin: a.admin, config: await configAddress(), newAdmin: a.newAdmin });
+export async function buildTransferAdmin(a: {
+  admin: TransactionSigner;
+  newAdmin: Address;
+  /** Sprint 55 [PROP 4]: as `buildSetTeam`'s. */
+  cluster?: Cluster;
+}): Promise<Instruction> {
+  const ix = getAdminTransferAdminInstruction({
+    admin: a.admin,
+    config: await configAddress(),
+    newAdmin: a.newAdmin,
+  });
+  return withLedgerRules(ix, a.cluster);
 }
 
 /** `admin_accept_admin`: the pending admin accepts. */
-export async function buildAcceptAdmin(a: { newAdmin: TransactionSigner }): Promise<Instruction> {
-  return getAdminAcceptAdminInstruction({ newAdmin: a.newAdmin, config: await configAddress() });
+export async function buildAcceptAdmin(a: {
+  newAdmin: TransactionSigner;
+  /** Sprint 55 [PROP 4]: as `buildSetTeam`'s. */
+  cluster?: Cluster;
+}): Promise<Instruction> {
+  const ix = getAdminAcceptAdminInstruction({ newAdmin: a.newAdmin, config: await configAddress() });
+  return withLedgerRules(ix, a.cluster);
 }
 
 /** `team_pause_entries`: a team key stops joins and openings, never payouts. */

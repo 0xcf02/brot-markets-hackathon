@@ -99,6 +99,13 @@ export {
 } from "./validate/cake-counters";
 export { checkPotShapeCounters, potAsksCounters, potOnCounters } from "./validate/pot-shape-counters";
 export * from "./validate/cake-opening";
+// Sprint 55: R3, Brot's count of the ledger (its rules and constants, its Cake's shape and birth, its result, its post's checks and arguments).
+export * from "./ledger";
+export * from "./ledger-outcome";
+export * from "./ledger-post";
+export * from "./validate/ledger-post";
+export { cakeAsksLedger, checkLedgerFields, checkLedgerShape, ledgerSubjectsAtBirth } from "./validate/cake-ledger";
+export { ledgerCakeVerdict } from "./math/ledger-verdict";
 export { storedContentHash } from "./validate/cake-open";
 // Sprint 49: the pot (its public state from chain time, its question key, the rules of its opening and its join).
 export * from "./pot-view";

@@ -72,7 +72,7 @@ export function counterRank(growths: readonly bigint[], lowestFirst: boolean): n
  * The part of `judge` (a pot's, `pot_counters::judge`; a duel's, `outcome::judge`) before the winners: the backstop (`MissedWindow`), then each
  * missing measure (a counter's baseline is read at birth): once the grace has passed `MissedWindow`, inside it not yet.
  */
-function beforeWinners(cake: Judged, now: bigint, epoch: bigint): PotJudged | null {
+export function beforeWinners(cake: Judged, now: bigint, epoch: bigint): PotJudged | null {
   if (now > cake.content.deadlineAt + BigInt(CAKE_RESOLVE_LIMIT_SECS)) return voided(VoidReason.MissedWindow);
   const subjects = usedSubjects(cake);
   const missing = subjects.some((_, i) => !hasBit(cake.recorded, recordBit(i, "measure")));

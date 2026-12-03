@@ -18,7 +18,8 @@ import { AccountRole, type Address, type Instruction, type TransactionSigner } f
 import { getCakeCreateInstruction } from "../../idl/generated/instructions";
 import { Currency, Direction, Format, SubjectSource } from "../../idl/generated/types";
 import { configAddress } from "../../read/pdas";
-import { cakeAddress } from "../../read/pdas-questions";
+import { ledgerNamesProgram } from "../../read/ledger";
+import { cakeAddress, ledgerRulesAddress } from "../../read/pdas-questions";
 import { CAKE_MAX_SUBJECTS } from "./cake-record";
 import { withAccounts } from "./token-tail";
 
@@ -34,9 +35,15 @@ export type CakeSubjectAsk = {
   group?: number;
   /** A price subject's index in this cluster's compiled feed list (`feeds.rs`). */
   feedIndex?: number;
-  /** A stake-pool or counter subject's pool (or vault), passed after the listed slots, in subject order. */
+  /**
+   * A stake-pool or counter subject's pool (or vault), passed after the listed slots, in subject order; a ledger subject's program on a by-program
+   * rule (`field` 1 or 2), whose address is all the program reads.
+   */
   pool?: Address;
-  /** A counter subject's field (Sprint 54): a DAMM v2 pool's counter 0 to 3, a CLMM pool's total 0 or 1, a vault's 0 to 2; zero otherwise. */
+  /**
+   * A counter subject's field (Sprint 54): a DAMM v2 pool's counter 0 to 3, a CLMM pool's total 0 or 1, a vault's 0 to 2; a ledger subject's
+   * rule slot (Sprint 55, `LEDGER_RULE`); zero otherwise.
+   */
   field?: number;
 };
 
@@ -68,8 +75,12 @@ const POOL_SOURCES: readonly SubjectSource[] = [
   SubjectSource.ClmmFees,
   SubjectSource.KaminoVaultFees,
 ];
-/** Whether a subject of `source` passes its account at the Cake's creation (a stake pool or a counter does; a price does not). */
-export const subjectPassesAccount = (source: SubjectSource): boolean => POOL_SOURCES.includes(source);
+/**
+ * Whether a subject of `source` passes its account at the Cake's creation (a stake pool or a counter does; a price does not; a ledger subject
+ * only when its rule names a program, `field` 1 or 2: the program's address, from which nothing is read).
+ */
+export const subjectPassesAccount = (source: SubjectSource, field = 0): boolean =>
+  source === SubjectSource.Ledger ? ledgerNamesProgram(field) : POOL_SOURCES.includes(source);
 
 const readonly = (address: Address) => ({ address, role: AccountRole.READONLY });
 
@@ -101,8 +112,10 @@ export async function buildCakeCreate(a: {
     throw new RangeError(`a Cake reads 1 to ${CAKE_MAX_SUBJECTS} subjects`);
   if ((a.operators?.length ?? 0) > 2) throw new RangeError("a house demonstration names at most two operators");
   for (const s of ask.subjects) {
-    if (subjectPassesAccount(s.source) !== (s.pool !== undefined))
-      throw new RangeError("a stake-pool or counter subject names its pool, and only such a subject does");
+    if (subjectPassesAccount(s.source, s.field) !== (s.pool !== undefined))
+      throw new RangeError(
+        "a stake-pool or counter subject names its pool, a ledger subject on a by-program rule its program, and no other subject names any",
+      );
   }
   const operators = [...(a.operators ?? []), ZERO, ZERO].slice(0, 2);
   const ix = getCakeCreateInstruction({
@@ -128,5 +141,9 @@ export async function buildCakeCreate(a: {
     operators,
   });
   const pools = ask.subjects.flatMap((s) => (s.pool ? [readonly(s.pool)] : []));
-  return withAccounts(ix, pools);
+  // Sprint 55: an R3 Cake's tail is `LedgerRules` first (read-only, `["ledger_rules"]`), then each by-program subject's program in subject order.
+  const rules = ask.subjects.some((s) => s.source === SubjectSource.Ledger)
+    ? [readonly(await ledgerRulesAddress())]
+    : [];
+  return withAccounts(ix, [...rules, ...pools]);
 }

@@ -29,6 +29,7 @@ import {
   WSOL,
 } from "../brot/questions-counters-kit";
 import { newId } from "../brot/flows";
+import { setRawAccount } from "../brot/readers";
 import { expectOk, now, send } from "../brot/setup";
 import type { UsdcWorld } from "../brot/usdc-support";
 import { raw } from "./pot-open-both";
@@ -211,9 +212,44 @@ describe("kind 19 counter duels in the SDK's mirror: each subject at birth", () 
       await agree(t.w, t.ask, error);
     });
 
-  test("a LP counter of a disabled pool opens (the reader carries no such row: the program's own limit)", async () => {
-    const t = await damm({ status: 1 })();
-    await agree(t.w, t.ask, "accepted");
+  test("a LP counter of a disabled pool, or of one that activates after the deadline, is AnswerImpossibleAtBirth (Sprint 55); one with no protocol share opens", async () => {
+    const disabled = await damm({ status: 1 })();
+    await agree(disabled.w, disabled.ask, "AnswerImpossibleAtBirth");
+    const late = await damm({ activationType: 1, activationPoint: 9_000_000_000n })();
+    await agree(late.w, late.ask, "AnswerImpossibleAtBirth");
+    // A protocol counter needs the share; a LP counter does not ask for it.
+    const noShare = await damm({ protocolPercent: 0 })();
+    await agree(noShare.w, noShare.ask, "accepted");
+  });
+
+  test("a CLMM pool whose swap bit is set is AnswerImpossibleAtBirth, one whose bit is clear opens (Sprint 55)", async () => {
+    const w = await counterWorld();
+    const [a, b] = await addresses(2);
+    for (const p of [a!, b!]) setClmm(w, p, { fees0: 500n, fees1: 700n });
+    const duel: CakeAsk = {
+      format: Format.Duel,
+      subjects: [
+        { source: Source.ClmmFees, field: 0, group: 0, pool: a },
+        { source: Source.ClmmFees, field: 0, group: 1, pool: b },
+      ],
+      deadlineAt: onGrid(now(w.client) + WEEK),
+      mint: WSOL,
+      operators: OPERATORS,
+    };
+    const fixed = await both(w, duel);
+    expect(fixed.sdk).toBe(fixed.program);
+    const swap = (at: Address, bit: number) => {
+      const account = w.client.svm.getAccount(at);
+      if (!account.exists) throw new Error("no pool");
+      const data = new Uint8Array(account.data);
+      data[389] = bit;
+      setRawAccount(w.client, at, data, account.programAddress);
+    };
+    swap(a!, 1 << 4);
+    await agree(w, duel, "AnswerImpossibleAtBirth");
+    swap(a!, 0);
+    const opened = await both(w, duel);
+    expect(opened.sdk).toBe(opened.program);
   });
 
   test("a pool that does not exist is ReaderWrongOwner; a pool the wrong program owns too; a zero floor is SubjectBelowFloor", async () => {
@@ -276,7 +312,20 @@ describe("kind 19 counter duels in the SDK's mirror: each subject at birth", () 
       operators: OPERATORS,
     });
     await agree(w, duel(0), "AnswerImpossibleAtBirth");
+    // Sprint 55: a management counter needs a management fee (bytes 264 to 271); the captured vault holds one, so it opens, and with none it is refused.
+    const manage = async (at: Address, bps: bigint) => {
+      const account = w.client.svm.getAccount(at);
+      if (!account.exists) throw new Error("no vault");
+      const data = new Uint8Array(account.data);
+      new DataView(data.buffer).setBigUint64(264, bps, true);
+      setRawAccount(w.client, at, data, account.programAddress);
+    };
+    await manage(a!, 100n);
+    await manage(b!, 100n);
     await agree(w, duel(1), "accepted");
+    await manage(b!, 0n);
+    await agree(w, duel(1), "AnswerImpossibleAtBirth");
+    await manage(b!, 100n);
     setVault(w, a!, { perfBps: 1_000n });
     setVault(w, b!, { perfBps: 1_000n });
     await agree(w, duel(0), "accepted");

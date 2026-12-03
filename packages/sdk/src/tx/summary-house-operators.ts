@@ -13,6 +13,7 @@ import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { SYSTEM_PROGRAM_ID } from "../read/constants";
 import { OPERATOR_ROLE_FALLBACK, operatorRole } from "../read/demo-operators";
 import { OPERATORS_TRAILER_LEN, kindMayNameOperators } from "./builders/house-operators";
+import { ledgerPostFormProblem } from "./summary-cake-ledger";
 import { DATA_SIZE } from "./summary-sizes";
 
 /**
@@ -26,7 +27,7 @@ export function dataSizeProblem(
   data: ArrayLike<number> | undefined,
 ): string | null {
   const length = data?.length;
-  if (length === size) return null;
+  if (length === size) return type === B.LedgerPost ? ledgerPostFormProblem(data) : null;
   if (type === B.HouseOpenCampaign && length === size + OPERATORS_TRAILER_LEN) {
     const may = kindMayNameOperators(Number(d.kind));
     return may ? null : "an operator trailer rides only a house opening of kinds 9 to 18 (BadInstructionData)";

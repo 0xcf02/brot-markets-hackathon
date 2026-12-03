@@ -103,4 +103,7 @@ export const DATA_SIZE: Partial<Record<B, number>> = {
   [B.PotSettlePrize]: G.getPotSettlePrizeInstructionDataDecoder().fixedSize,
   [B.PotSettleSponsorPrize]: G.getPotSettleSponsorPrizeInstructionDataDecoder().fixedSize,
   [B.PotClose]: G.getPotCloseInstructionDataDecoder().fixedSize,
+  // Sprint 55: R3's two (said by ./summary-ledger.ts; the devnet build's only).
+  [B.AdminSetLedger]: G.getAdminSetLedgerInstructionDataDecoder().fixedSize,
+  [B.LedgerPost]: G.getLedgerPostInstructionDataDecoder().fixedSize,
 };

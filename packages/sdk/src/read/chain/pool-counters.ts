@@ -62,7 +62,7 @@ export const CLMM_FEES_AT = {
   openTime: 1_080,
 } as const;
 /** `PoolState.status`: bit 4 set disables the swap, so no fee is ever charged (`SWAP_DISABLED`). */
-const SWAP_DISABLED = 1 << 4;
+export const SWAP_DISABLED = 1 << 4;
 
 /** Meteora's older AMM `Pool`: 952 bytes, the same `Pool` discriminator as DAMM v2's; `total_locked_lp` (u64) at 395. */
 const AMM_LEN = 952;

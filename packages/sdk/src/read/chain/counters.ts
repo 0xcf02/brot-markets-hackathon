@@ -12,8 +12,9 @@
  * v2 pool a mode past the program's last (`ReaderBadLayout`), a token A counter under any mode but 0 (`AnswerImpossibleAtBirth`: it never
  * moves) and, for a protocol counter (fields 2 and 3), the pool disabled, sharing no fees or activating by time after the deadline
  * (`AnswerImpossibleAtBirth`); on a vault a performance counter of a vault that charges none (`AnswerImpossibleAtBirth`). A counter above
- * `i128::MAX` is `MathOverflow`. Carried in the program, so carried here: a LP counter of a disabled pool, a CLMM pool whose swap bit is
- * set and a vault's management counter under a zero management fee are NOT refused (the reader does not carry them).
+ * `i128::MAX` is `MathOverflow`. Sprint 55 closed what the program carried: a LP counter (fields 0 and 1) of a disabled pool or one that
+ * activates after the deadline (`Fees::is_running`), a CLMM pool whose swap bit is set (`Totals::swap_enabled`) and a vault's management counter
+ * under a zero management fee are each `AnswerImpossibleAtBirth` too.
  */
 import { getAddressDecoder, type Address } from "@solana/kit";
 
@@ -35,6 +36,7 @@ import {
   DAMM_LEN,
   DAMM_LIVE_AT,
   LAST_MODE,
+  SWAP_DISABLED,
 } from "./pool-counters";
 
 /** `counters::last_field`: the greatest field a counter source has (a DAMM v2 pool 3, a vault 2, a CLMM pool 1); 0 for any other source. */
@@ -48,8 +50,14 @@ export function counterLastField(source: number): number {
 export const isCounterSource = (source: number): boolean =>
   source === SubjectSource.DammV2Fees || source === SubjectSource.ClmmFees || source === SubjectSource.KaminoVaultFees;
 
-/** The offsets `readers/values/kamino_vault_fees.rs` pins beside kind 17's: the other two cumulative counters and the vault's token mint. */
-export const VAULT_COUNTERS_AT = { interest: 58_480, management: 58_496, performance: 58_512, tokenMint: 80 } as const;
+/** The offsets `readers/values/kamino_vault_fees.rs` pins beside kind 17's: the other two cumulative counters, the vault's token mint and its management fee. */
+export const VAULT_COUNTERS_AT = {
+  interest: 58_480,
+  management: 58_496,
+  performance: 58_512,
+  tokenMint: 80,
+  managementFeeBps: 264,
+} as const;
 /** `readers/values/damm_v2_fees.rs`: `total_lp_{a,b}_fee` (u128) beside the protocol counters `DAMM_FEES_AT` holds. */
 const DAMM_LP_AT = { a: 568, b: 584 } as const;
 /** `i128::MAX`: a counter past it is `MathOverflow`. */
@@ -82,10 +90,13 @@ function dammFields(owner: string, data: Uint8Array) {
   };
 }
 
-/** `Fees::is_live`: enabled, sharing fees, and (when it activates by time) activated by the deadline; each `AnswerImpossibleAtBirth`. */
-function dammIsLive(data: Uint8Array, deadlineAt: bigint): void {
+/**
+ * `Fees::is_running`: enabled and (when it activates by time) activated by the deadline, each `AnswerImpossibleAtBirth`: what a LP counter needs
+ * to move at all. `Fees::is_live` adds the protocol share, which a protocol counter (fields 2 and 3) needs.
+ */
+function dammIsRunning(data: Uint8Array, deadlineAt: bigint, sharing: boolean): void {
   if (at(data, DAMM_LIVE_AT.poolStatus).u8() !== 0) refuse("AnswerImpossibleAtBirth");
-  if (at(data, DAMM_LIVE_AT.protocolFeePercent).u8() === 0) refuse("AnswerImpossibleAtBirth");
+  if (sharing && at(data, DAMM_LIVE_AT.protocolFeePercent).u8() === 0) refuse("AnswerImpossibleAtBirth");
   const byTime = at(data, DAMM_LIVE_AT.activationType).u8() === BY_TIMESTAMP;
   // `i64::try_from(activation_point).map_or(true, |at| at > deadline_at)`: a point past an i64 is late.
   const point = at(data, DAMM_LIVE_AT.activationPoint).u64();
@@ -111,6 +122,7 @@ function vaultFields(owner: string, data: Uint8Array) {
       (offset) => u128At(data, offset) >> FRACTION_BITS,
     ),
     performanceFeeBps: at(data, 256).u64(),
+    managementFeeBps: at(data, VAULT_COUNTERS_AT.managementFeeBps).u64(),
   };
 }
 
@@ -133,16 +145,19 @@ export function counterAtBirth(
     // `defined_mode`, then `moves`: a token A counter (an even field) moves only when the pool books fees in A (mode 0).
     if (pool.mode > LAST_MODE) refuse("ReaderBadLayout");
     if (field % 2 === 0 && pool.mode !== BOTH_TOKENS) refuse("AnswerImpossibleAtBirth");
-    if (field >= 2) dammIsLive(data, deadlineAt);
+    dammIsRunning(data, deadlineAt, field >= 2);
     return { value: checked(pool.values[field]), mint: pool.mints[field % 2]! };
   }
   if (source === SubjectSource.KaminoVaultFees) {
     const vault = vaultFields(owner, data);
-    // `charges`: a performance counter of a vault that charges no performance fee never moves.
-    if (field === 0 && vault.performanceFeeBps === 0n) refuse("AnswerImpossibleAtBirth");
+    // `charges`: a performance counter of a vault that charges no performance fee never moves, nor a management counter of one that charges none.
+    if ((field === 0 && vault.performanceFeeBps === 0n) || (field === 1 && vault.managementFeeBps === 0n))
+      refuse("AnswerImpossibleAtBirth");
     return { value: checked(vault.values[field]), mint: address(data, VAULT_COUNTERS_AT.tokenMint) };
   }
   const totals = clmmFields(owner, data);
+  // `swap_enabled`: a pool whose swap is disabled charges no fee.
+  if ((at(data, CLMM_FEES_AT.status).u8() & SWAP_DISABLED) !== 0) refuse("AnswerImpossibleAtBirth");
   return { value: checked(totals.values[field]), mint: totals.mints[field === 0 ? 0 : 1]! };
 }
 

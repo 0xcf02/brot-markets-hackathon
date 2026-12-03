@@ -18,6 +18,7 @@ import { ACCOUNT_TAG_QUESTIONS, LAYOUT_VERSION_QUESTIONS } from "../constants-qu
 import { PROGRAM_ID } from "../constants";
 import { refuse } from "../errors";
 import { storedFormats } from "../formats";
+import { R3_REVIEW_MIN_SECS } from "../ledger";
 import { QUESTION_CONSTANTS } from "../questions-constants";
 
 const ZERO = "11111111111111111111111111111111" as Address;
@@ -52,6 +53,15 @@ export function cakeOpening(
   if (cake.payer !== a.opener) refuse("CakeNotFresh");
 }
 
+/**
+ * `cake_opening::review_floor` (Sprint 55): an R3 question's review is at least `R3_REVIEW_MIN_SECS` (24 hours, section 5.3, Q-11 [FD 2026-11-16]): the
+ * schedule's window or that, whichever is longer; any other opening keeps the schedule's.
+ */
+export const reviewFloor = (cake: Pick<Cake, "flags"> | null, reviewWindowSecs: number): number =>
+  cake !== null && (cake.flags & QUESTION_CONSTANTS.CAKE_FLAG_LEDGER) !== 0
+    ? Math.max(reviewWindowSecs, R3_REVIEW_MIN_SECS)
+    : reviewWindowSecs;
+
 /** The Cake a `cake_create` signed by `payer` at `slot` writes, as the opening reads it (fields it reads; the rest zero). */
 export function wouldBeCake(a: {
   owner: Address;
@@ -63,8 +73,12 @@ export function wouldBeCake(a: {
   subjects: readonly StoredSubject[];
   operators?: readonly Address[];
   manipulable: boolean;
+  /** An R3 question (`CAKE_FLAG_LEDGER`, Sprint 55): its review lasts at least 24 hours. */
+  ledger?: boolean;
 }): { cake: Cake; data: Uint8Array; owner: Address } {
   const operators = [...(a.operators ?? []), ZERO, ZERO].slice(0, 2);
+  const manipulable = a.manipulable ? QUESTION_CONSTANTS.CAKE_FLAG_MANIPULABLE : 0;
+  const ledger = a.ledger ? QUESTION_CONSTANTS.CAKE_FLAG_LEDGER : 0;
   const demo = operators.some((k) => k !== ZERO) ? QUESTION_CONSTANTS.CAKE_FLAG_HOUSE_DEMO : 0;
   const subject = (i: number) => {
     const s = a.subjects[i];
@@ -76,7 +90,7 @@ export function wouldBeCake(a: {
   const data = getCakeEncoder().encode({
     ...{ tag: ACCOUNT_TAG_QUESTIONS.cake, version: LAYOUT_VERSION_QUESTIONS.cake, bump: 0, format: a.format },
     ...{ subjectCount: a.subjects.length, answerCount: 2, state: CakeState.Open, voidReason: VoidReason.None },
-    ...{ flags: demo | (a.manipulable ? QUESTION_CONSTANTS.CAKE_FLAG_MANIPULABLE : 0), ownerTag: CAMPAIGN_TAG },
+    ...{ flags: demo | manipulable | ledger, ownerTag: CAMPAIGN_TAG },
     ...{ owner: a.owner, content: a.content, subjects: Array.from({ length: 10 }, (_, i) => subject(i)) },
     ...{ creator: a.payer, payer: a.payer, priceGraceSecs: 0, counterGraceSecs: 0, minEntrySecs: 0 },
     ...{ minWindowSecs: 0, bookHoldSecs: 0, operators, createdAt: a.createdAt, createdSlot: a.slot },

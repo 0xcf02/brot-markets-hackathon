@@ -41,9 +41,11 @@ export async function cakeOfOpening(input: OpenCampaignCheckInput, config: Globa
     pools: input.cake.pools,
     pace: input.cake.pace,
     operators: input.cake.operators,
+    ledgerRules: input.cake.ledgerRules,
   });
   const campaign = await campaignAddress(input.args.id);
   const pool = created.source === SubjectSource.StakePoolYield || created.source === SubjectSource.StakePoolSize;
+  const ledger = created.source === SubjectSource.Ledger;
   const would = wouldBeCake({
     owner: campaign,
     payer: input.signer as Address,
@@ -53,8 +55,9 @@ export async function cakeOfOpening(input: OpenCampaignCheckInput, config: Globa
     content: created.content,
     subjects: created.subjects,
     operators: input.cake.operators,
-    // `flags_of`: a stake pool's or a counter's source carries the manipulable flag, by rule.
-    manipulable: pool || isCounterSource(created.source),
+    // `flags_of`: a stake pool's or a counter's source carries the manipulable flag, by rule; an R3 question carries it and the ledger flag.
+    manipulable: pool || isCounterSource(created.source) || ledger,
+    ledger,
   });
   const counts = { format: q.format, subjectCount: q.subjects.length, answerCount: 2 };
   return {

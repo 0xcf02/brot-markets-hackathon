@@ -49,7 +49,10 @@ export type CakeQuestion = {
     group?: number;
     feedIndex?: number;
     pool?: Address;
-    /** A counter subject's field (Sprint 54, sources 6, 8 and 11): the counter its pool or vault is read at; zero for any other. */
+    /**
+     * A counter subject's field (Sprint 54, sources 6, 8 and 11): the counter its pool or vault is read at; a ledger subject's (Sprint 55, source
+     * 13): its rule's slot on `LedgerRules`' allowlist (`LEDGER_RULE`); zero for any other. `pool` is the program a by-program rule names.
+     */
     field?: number;
   }[];
   deadlineAt: bigint;
@@ -77,8 +80,9 @@ export function storedSubjects(q: CakeQuestion, cluster: Cluster): StoredSubject
       group: s.group ?? 0,
       account: price ? ZERO_ADDRESS : (s.pool ?? ZERO_ADDRESS),
       feedId: price ? hexToBytes(entry![0]) : new Uint8Array(32),
-      // A counter subject stores its field (`counters_birth::at_birth`) and hashes it; every other Cake subject stores none.
-      ...(isCounterSource(s.source) && s.field ? { field: s.field } : {}),
+      // A counter subject stores its field (`counters_birth::at_birth`) and hashes it, a ledger subject its rule slot (`ledger_birth::at_birth`);
+      // every other Cake subject stores none.
+      ...((isCounterSource(s.source) || s.source === SubjectSource.Ledger) && s.field ? { field: s.field } : {}),
     };
   });
 }

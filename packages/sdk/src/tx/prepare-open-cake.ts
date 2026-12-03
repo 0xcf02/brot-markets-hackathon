@@ -22,7 +22,8 @@ import { decodeGlobalConfig, signedTerms } from "../read/accounts";
 import { cakeContentHash, cakeQuestionKey, expandedContent, storedSubjects, type CakeQuestion } from "../read/cake-key";
 import { epochScheduleFromBytes } from "../read/chain/epoch";
 import { campaignAddress, configAddress, questionAddress, vaultAddress } from "../read/pdas";
-import { cakeAddress } from "../read/pdas-questions";
+import { cakeAddress, ledgerRulesAddress } from "../read/pdas-questions";
+import { cakeAsksLedger } from "../read/validate/cake-ledger";
 import { assertDeploy } from "../read/program-data";
 import { readChainTime, rentExemptMinimum, type SolanaRpc } from "../read/rpc";
 import { validateOpenCampaign } from "../read/validate/open-campaign";
@@ -70,16 +71,20 @@ export async function prepareCakeOpening(a: {
   const campaign = await campaignAddress(id);
   const cake = await cakeAddress(campaign);
   const currency = q.currency === Currency.Usdc ? Currency.Usdc : Currency.Sol;
-  const pools = q.subjects.flatMap((s) => (s.pool ? [s.pool] : []));
-  const [config, solUsd, campaignAccount, vaultAccount, clockSysvar, scheduleSysvar, ...poolReads] = await Promise.all([
-    read(rpc, await configAddress()),
-    read(rpc, SOL_USD_ACCOUNT),
-    read(rpc, campaign),
-    read(rpc, await vaultAddress(campaign)),
-    read(rpc, CLOCK_SYSVAR_ID),
-    read(rpc, EPOCH_SCHEDULE_SYSVAR_ID),
-    ...pools.map((p) => read(rpc, p)),
-  ]);
+  // An R3 question reads `LedgerRules`, never its programs (their addresses are all the program reads: ledger_birth.rs).
+  const ledger = cakeAsksLedger(q);
+  const pools = ledger ? [] : q.subjects.flatMap((s) => (s.pool ? [s.pool] : []));
+  const [config, solUsd, campaignAccount, vaultAccount, clockSysvar, scheduleSysvar, rulesRead, ...poolReads] =
+    await Promise.all([
+      read(rpc, await configAddress()),
+      read(rpc, SOL_USD_ACCOUNT),
+      read(rpc, campaign),
+      read(rpc, await vaultAddress(campaign)),
+      read(rpc, CLOCK_SYSVAR_ID),
+      read(rpc, EPOCH_SCHEDULE_SYSVAR_ID),
+      ledger ? read(rpc, await ledgerRulesAddress()) : { account: null },
+      ...pools.map((p) => read(rpc, p)),
+    ]);
   if (!config.account) throw new Error("the program's config does not exist on this cluster");
   const decoded = decodeGlobalConfig(config.account);
   const clock = await readChainTime(rpc);
@@ -128,7 +133,7 @@ export async function prepareCakeOpening(a: {
     campaignAccount: shape(campaignAccount),
     vaultAccount: shape(vaultAccount),
     questionAccount: shape(questionAccount),
-    cake: { question: q, pools: poolReads.map((p) => p.account), pace },
+    cake: { question: q, pools: poolReads.map((p) => p.account), pace, ledgerRules: rulesRead.account },
   });
   if (!check.ok) return { ok: false, stage: "check", id, check };
   // Red team M3: an opening that could land past its question's time moving on (60 s) is not prepared.
@@ -140,6 +145,7 @@ export async function prepareCakeOpening(a: {
     cluster: "devnet",
     pools: pools0,
     pace,
+    ledgerRules: rulesRead.account,
   });
   if (retry) return { ok: false, stage: "timing", id, check, retry };
   if (!bound.quoted) throw new Error("the quote refused an opening the checks accept: nothing was built");

@@ -27,6 +27,7 @@ import {
   type PotJudged,
 } from "./pot-verdicts-base";
 import { stampCountVerdict } from "./pot-verdicts-count";
+import { ledgerCakeVerdict } from "./ledger-verdict";
 import { counterCakeVerdict, counterPotVerdict, readsCounters } from "./pot-verdicts-counters";
 
 export { CLOCK_LATE_SLOTS, type PotJudged } from "./pot-verdicts-base";
@@ -153,6 +154,9 @@ export function newFormatVerdict(cake: Judged, time: ChainTime): PotJudged | nul
     const duel = cake.format === Format.Duel || cake.format === Format.OverUnder;
     return (duel ? counterCakeVerdict : counterPotVerdict)(cake, time.unixTimestamp, time.epoch);
   }
+  // Sprint 55: an R3 Cake on the ledger is `ledger_outcome.rs`'s (kind 19 only).
+  if (usedSubjects(cake)[0]?.source === SubjectSource.Ledger)
+    return ledgerCakeVerdict(cake, time.unixTimestamp, time.epoch);
   const stamps = usedSubjects(cake)[0]?.source === SubjectSource.DbcGraduation;
   if (cake.format === Format.Race) return raceVerdict(cake, time.unixTimestamp);
   if (cake.format === Format.When) return whenVerdict(cake, time);
