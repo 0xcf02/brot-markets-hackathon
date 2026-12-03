@@ -37,12 +37,17 @@ type Svm = Client["svm"];
 
 /** True when `campaign` is an R3 campaign: a kind 19 campaign whose metric account is a Cake with the ledger flag. */
 function isR3(svm: Svm, campaign: Address): boolean {
-  const account = svm.getAccount(campaign);
-  if (!account.exists || account.data.length < 8) return false;
-  const c = decode(CAMPAIGN, account.data);
-  if (c.kind !== P.ReaderKind.CakeAnswer) return false;
-  const cake = svm.getAccount(c.metric_account as Address);
-  return cake.exists && ((decode(CAKE, cake.data).flags as number) & LEDGER) !== 0;
+  try {
+    const account = svm.getAccount(campaign);
+    if (!account.exists) return false;
+    const c = decode(CAMPAIGN, account.data);
+    if (c.kind !== P.ReaderKind.CakeAnswer) return false;
+    const cake = svm.getAccount(c.metric_account as Address);
+    return cake.exists && ((decode(CAKE, cake.data).flags as number) & LEDGER) !== 0;
+  } catch {
+    // A slot test puts any account there (a v1 campaign, a stranger's): not an R3 campaign, so nothing is added.
+    return false;
+  }
 }
 
 /** `ixs` with `LedgerRules` appended to each instruction of the two groups above that lacks it. */
