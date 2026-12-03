@@ -1,19 +1,19 @@
 /**
  * Purpose: R3, Brot's count of the ledger (QUESTION-FORMATS-SPEC 1.0.8 sections 3.4, 4.4, 5.3, 7.8 and 8.3; Sprint 55), through the binary in
  *          LiteSVM: the admin names the poster and the four rules; the house opens questions 107, 108, 112 and 121 with `LedgerRules`
- *          after the listed slots; the deadline's Clock is recorded; the poster posts the totals; each resolves from them, a wrong total
- *          reaches stage 2 of the contest; the refusals of the opening, the record, the post and the four role instructions. Needs the SBF
+ *          after the listed slots; the deadline's Clock is recorded; the poster posts the totals; each resolves from them; the refusals of
+ *          the opening, the record, the post and `admin_set_ledger`. The money paths (the crossing's time, a false total in review) are in
+ *          ./questions-ledger-money.test.ts and the poster as a role and at the joins in ./questions-ledger-poster.test.ts. Needs the SBF
  *          build. Filter: `bun test tests/ -t "R3"`.
  * Version: 0.1.0
  * Sprint:  55 (R3, Brot's count of the ledger)
  */
 import { describe, expect, test } from "bun:test";
-import { generateKeyPairSigner, type Address, type Instruction } from "@solana/kit";
+import { generateKeyPairSigner, type Address } from "@solana/kit";
 
-import { buildAcceptAdmin, buildResolveCampaign, buildSetRoles, buildSetTeam, buildTransferAdmin } from "@brot/sdk/tx";
+import { buildResolveCampaign } from "@brot/sdk/tx";
 
 import { readCampaign } from "./flows";
-import { ro } from "./instructions";
 import * as P from "./program";
 import { cakeRecordIx, cakeResolveIx, later, openCake } from "./questions-cake-flow";
 import { CakeState, cakeWorld, Format, onGrid } from "./questions-cake-kit";
@@ -103,7 +103,7 @@ describe("R3 (questions 107, 108, 112 and 121)", () => {
   });
 
   for (const question of [112, 121] as const) {
-    test(`${question}: the total at the line is YES and the crossing's time returns the later joins whole`, async () => {
+    test(`${question}: the total at the line is YES, crossed: the Cake keeps the crossing's time (the joins it returns are in questions-ledger-money.test.ts)`, async () => {
       const t = await started(question);
       const line = t.a.line!;
       const r = rangeOf(t.w, t.o.cake);
@@ -120,14 +120,6 @@ describe("R3 (questions 107, 108, 112 and 121)", () => {
       expect([c.winners, c.info_at]).toEqual([2, 0n]);
     });
   }
-
-  test("a wrong total is decided at stage 2 of the contest, never by a re-read", async () => {
-    const t = await started(112);
-    expectOk(await post(t, [t.a.line! - 1n, 0n]));
-    expect((await resolved(t)).winners).toBe(2);
-    expectOk(await send(t.w, [buildResolveCampaign({ campaign: t.o.campaign, metricAccount: t.o.cake })]));
-    expect(readCampaign(t.w, t.o.campaign).outcome).toBe(P.Outcome.No);
-  });
 });
 
 describe("R3 refusals", () => {
@@ -308,29 +300,5 @@ describe("admin_set_ledger and the poster as a role", () => {
       "BadInstructionData",
     );
     expectOk(await send(w, [await adminSetLedgerIx(w.admin, fresh.address)]));
-  });
-});
-
-describe("the poster as a role", () => {
-  test("refused as a role, a team key or the next admin when LedgerRules is passed; optional by design [PROP 4]", async () => {
-    const { w, poster } = await ledgerWorld();
-    const none = P.SYSTEM_PROGRAM_ID;
-    const rules = ro(await P.ledgerRulesPda());
-    const withRules = (i: Instruction): Instruction => ({ ...i, accounts: [...(i.accounts ?? []), rules] });
-    const roles = await buildSetRoles({
-      admin: w.admin,
-      roles: { creditsAuthority: poster.address, houseOpener: none, voucherAuthority: none },
-    });
-    expectError(await send(w, [withRules(roles)]), "RoleOverlap");
-    const team = await buildSetTeam({ admin: w.admin, team: [poster.address] });
-    expectError(await send(w, [withRules(team)]), "RoleOverlap");
-    const transfer = await buildTransferAdmin({ admin: w.admin, newAdmin: poster.address });
-    expectError(await send(w, [withRules(transfer)]), "RoleOverlap");
-    // The account omitted, the admin's own act goes through (a transfer to the poster), and the accept then refuses it with the account.
-    expectOk(await send(w, [transfer]));
-    expectError(await send(w, [withRules(await buildAcceptAdmin({ newAdmin: poster }))]), "RoleOverlap");
-    // A passed account that is not the rules PDA is refused.
-    const wrong = { ...withRules(roles), accounts: [...(roles.accounts ?? []), ro(w.admin.address)] };
-    expectError(await send(w, [wrong]), "PdaMismatch");
   });
 });
