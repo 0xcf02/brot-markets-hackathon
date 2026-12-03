@@ -49,10 +49,10 @@ async function keeperOn(w: World, chain: ReturnType<typeof chainRpc>) {
     ...{ timing: { rebroadcastMs: 0, maxWaitMs: 5_000 }, dryRun: false },
   };
   const scan = createPotScan();
-  const run = async () => {
+  const run = async (send = true) => {
     const view = await readChainView(chain.rpc, payer.address);
     view.pots = await readPots(chain.rpc, scan, view.config, 1_000_000);
-    return contestTask(deps as never, landing as never, view, true);
+    return contestTask(deps as never, landing as never, view, send);
   };
   return { run, alerts, logs, deps };
 }
@@ -98,6 +98,32 @@ describe("the keeper's stage-1 pages of a contested price pot", () => {
     expect(await k.run()).toMatchObject({ simulated: 1, sent: 1, differs: 1 });
     expect(k.alerts).toEqual([`contest_reread_differs:${o.pot}:proofs`, `contest_reread_differs:${o.pot}`]);
     expect(readPot(w, o.pot)).toMatchObject({ contest_state: ContestStage.Stage2, stage_one_result: 2 });
+  });
+});
+
+describe("with KEEPER_SETTLE off the page is simulated and told once, and the pot waits before its next try", () => {
+  test("a price pot whose proofs are not on chain: one try, then ten minutes of nothing, then one more; nothing is ever sent", async () => {
+    const w = await potWorld();
+    const o = await openPot(w, ask(w, {}));
+    expectOk(o.sent);
+    await resolvePot(w, o, FROM, TO);
+    const chain = chainRpc(w);
+    expectOk(await send(w, [await potContestIx(w.team, o.pot, 1)]));
+    const k = await keeperOn(w, chain);
+    const alerted: unknown[] = [];
+    k.deps.alerter.alert = ((kind: string, key: string, fields: unknown) =>
+      void alerted.push([kind, key, fields])) as never;
+    expect(await k.run(false)).toMatchObject({ simulated: 1, sent: 0, differs: 1 });
+    expect(k.logs).toEqual(["pot-reread-not-sent"]);
+    expect(JSON.stringify(alerted[0])).toContain("KEEPER_SETTLE is off so none is posted");
+    const [asked, reads] = [sims(chain), chain.calls.length];
+    for (let again = 0; again < 3; again += 1) expect(await k.run(false)).toMatchObject({ simulated: 0, waiting: 1 });
+    expect(sims(chain)).toBe(asked);
+    expect(chain.calls.slice(reads).filter((c) => c === "getTransaction" || c === "getSignaturesForAddress")).toEqual([]);
+    expect(readPot(w, o.pot).contest_state).toBe(ContestStage.Stage1); // nothing was sent
+    setTime(w.client, now(w.client) + 601n);
+    expect(await k.run(false)).toMatchObject({ simulated: 1, sent: 0 });
+    expect(readPot(w, o.pot).contest_state).toBe(ContestStage.Stage1);
   });
 });
 
