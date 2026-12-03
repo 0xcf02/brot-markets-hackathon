@@ -17,6 +17,14 @@ import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import type { Campaign } from "../read/accounts";
 import { Side } from "../read/constants";
 import { formatSol } from "../read/format";
+import {
+  describeLedgerPost,
+  describeSetLedger,
+  ledgerExtras,
+  LEDGER_INSTRUCTIONS,
+  ROLE_INSTRUCTIONS,
+  rolesTailText,
+} from "./summary-ledger";
 import { cakeExtras, CAKE_INSTRUCTIONS, describeCake, rereadProofsText } from "./summary-cake";
 import { describeOther, otherLamports } from "./summary-other";
 import { POT_INSTRUCTIONS, potExtras, type PotCtx } from "./summary-pot";
@@ -84,6 +92,8 @@ export function extrasOf(
 ): string | null {
   const fornada = fornadaExtras(type, extra);
   if (fornada !== undefined) return fornada;
+  const ledger = ledgerExtras(type, a, extra, ctx); // Sprint 55
+  if (ledger !== undefined) return ledger;
   const pot = potExtras(type, d, a, extra, ctx); // Sprint 49
   if (pot !== undefined) return pot;
   const cake = cakeExtras(type, d, a, extra, ctx);
@@ -150,6 +160,9 @@ export function describeRest(
   if (POT_INSTRUCTIONS.includes(type)) return describePot(type, a, d, extra, ctx);
   if (FORNADA.includes(type)) return describeFornada(type, a, d, extra);
   if (CAKE_INSTRUCTIONS.includes(type)) return describeCake(type, a, d, extra, ctx);
+  if (LEDGER_INSTRUCTIONS.includes(type))
+    return type === B.LedgerPost ? describeLedgerPost(a, d) : describeSetLedger(a, d);
   const proofs = type === B.RereadCampaign ? rereadProofsText(extra) : "";
-  return { text: describeOther(type, a, d, ctx) + proofs, lamports: otherLamports(type, ctx) };
+  const rules = ROLE_INSTRUCTIONS.includes(type) ? rolesTailText(extra) : "";
+  return { text: describeOther(type, a, d, ctx) + proofs + rules, lamports: otherLamports(type, ctx) };
 }

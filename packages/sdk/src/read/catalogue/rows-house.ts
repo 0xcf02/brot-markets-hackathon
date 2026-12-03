@@ -20,13 +20,13 @@ import type { CatalogueRow } from "./types";
 
 const K = ReaderKind;
 const DRAFT = "a house demonstration: its accounts are made by Brot first";
-const KAMINO_VAULT_CAKE = `${DRAFT}; the Cake's and the pots' subjects on a Kamino vault's counters (source 11) are built in the program, house only with an operator key named; the client's builders and summary are not built yet, so it waits`;
+const KAMINO_VAULT_CAKE = `${DRAFT}; the Cake's and the pots' subjects on a Kamino vault's counters (source 11) are built in the program (house only, with an operator key named) and, since Sprint 55, in the client's builders and summary; no vault exists on the test network yet, so it waits for one`;
 const RESERVE_CLOSED =
   "kind 16 (a Kamino reserve's fees) stays closed [FD 2026-12-01, D54-10]: its field falls when anyone redeems the fees, so a NO side could keep any target out of reach; drafted, not opened";
 
-export const HOUSE_ROWS: readonly CatalogueRow[] = [
+const ROWS: readonly CatalogueRow[] = [
   laterRow(
-    [27, "H", K.DammV2FeesAtLeast, "F2", ["VDF", "S2"], Unit.Lamports, "fees", false],
+    [27, "H", K.DammV2FeesAtLeast, "F2", ["VDF", "S2"], Unit.Lamports, "fees", true],
     `${DRAFT}; opens as kind 11 with its target at the value read at the opening plus N, so joins lock at the crossing; behind its switches`,
     [
       "Does a house DAMM v2 pool earn 17 SOL or more in protocol fees from the opening to day X?",
@@ -40,7 +40,7 @@ export const HOUSE_ROWS: readonly CatalogueRow[] = [
     ],
   ),
   laterRow(
-    [34, "H", K.PepperGraduated, "F1", ["VPC"], Unit.Lamports, "curve", false],
+    [34, "H", K.PepperGraduated, "F1", ["VPC"], Unit.Lamports, "curve", true],
     `${DRAFT} (a pepper_curve curve); its graduation is stamped by Pepper's own keeper, which Brot does not run, so it waits for that key`,
     [
       "A pepper_curve token Brot launches graduates by Friday",
@@ -152,3 +152,12 @@ export const HOUSE_ROWS: readonly CatalogueRow[] = [
     ],
   ),
 ];
+
+/**
+ * Rows 27 and 34 carry the manipulable flag since Sprint 55 (D3's option 1, a proposal): trading in a DAMM v2 pool moves its protocol fees and
+ * buying the rest of a pepper_curve curve fills it, "anyone with money" as K5's and K7's sentences are. Rows 41 and 49 (a vault's and the hub's
+ * counters) stay unflagged: only an operator moves them, and whose sentence it is stays with the founders.
+ */
+export const HOUSE_ROWS: readonly CatalogueRow[] = ROWS.map((row) =>
+  row.manipulable ? { ...row, mover: "anyone-with-money" as const } : row,
+);

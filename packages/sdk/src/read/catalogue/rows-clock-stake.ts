@@ -25,12 +25,12 @@ export const CLOCK_STAKE_ROWS: readonly CatalogueRow[] = [
     K.ClockAtLeast,
     ["F1", ["VC"], Unit.Slots, T.clockSlot, W.clock],
     [
-      "Devnet reaches slot 530,000,000 before a date (523.03M now, 239 ms a slot)",
+      "The network reaches slot 530,000,000 before a date (523.03M now, 239 ms a slot)",
       "Will Solana reach slot 500,000,000 before 27 Jan 2027?",
       "the network reaches slot N",
     ],
     [
-      "A devnet chega ao slot 530.000.000 antes de uma data (523,03 M agora, 239 ms por slot)",
+      "A rede chega ao slot 530.000.000 antes de uma data (523,03 M agora, 239 ms por slot)",
       "A Solana chega ao slot 500.000.000 antes de 27/01/2027?",
       "a rede chega ao slot N",
     ],
@@ -41,12 +41,12 @@ export const CLOCK_STAKE_ROWS: readonly CatalogueRow[] = [
     K.ClockAtLeast,
     ["F1", ["VC"], Unit.Epochs, T.clockEpoch, W.clock],
     [
-      "Devnet's epoch N starts before a date",
+      "The network's epoch N starts before a date",
       "Will epoch 1,124 start before Christmas (25 Dec, 00:00 UTC)?",
       "epoch N starts by a date",
     ],
     [
-      "A época N da devnet começa antes de uma data",
+      "A época N da rede começa antes de uma data",
       "A época 1.124 começa antes do Natal (25/12, 00:00 UTC)?",
       "a época N começa até uma data",
     ],
@@ -57,12 +57,12 @@ export const CLOCK_STAKE_ROWS: readonly CatalogueRow[] = [
     K.StakeShareAtLeast,
     ["F1", ["VS"], Unit.Bps, T.stakeShare, W.share],
     [
-      "Devnet validator 7AETLyAG… holds at least 3% of devnet's stake in epoch E (2.23% now; delegations move it)",
+      "Validator 7AETLyAG… holds at least 3% of the network's stake in epoch E (2.23% now; delegations move it)",
       "Will Helius hold at least 4% of all stake in epoch 1095?",
       "validator at least P% of the stake",
     ],
     [
-      "O validador 7AETLyAG… da devnet tem pelo menos 3% do stake da devnet na época E (2,23% agora; delegações movem isso)",
+      "O validador 7AETLyAG… tem pelo menos 3% do stake da rede na época E (2,23% agora; delegações movem isso)",
       "A Helius tem pelo menos 4% de todo o stake na época 1095?",
       "validador com pelo menos P% do stake",
     ],

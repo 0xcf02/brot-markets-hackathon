@@ -28,7 +28,9 @@ import type {
   SwitchesArgs,
   TierTableArgs,
 } from "../../idl/generated/types";
+import type { Cluster } from "../../read/clusters";
 import { configAddress } from "../../read/pdas";
+import { withLedgerRules } from "./ledger";
 
 export type {
   FornadaLimitsArgs,
@@ -73,8 +75,14 @@ export async function buildSetLimits(a: {
 }
 
 /** `admin_set_roles`: the credits authority, the house opener and the voucher authority; zero for none. */
-export async function buildSetRoles(a: { admin: TransactionSigner; roles: RoleKeysArgs }): Promise<Instruction> {
-  return getAdminSetRolesInstruction({ admin: a.admin, config: await configAddress(), roleKeys: a.roles });
+export async function buildSetRoles(a: {
+  admin: TransactionSigner;
+  roles: RoleKeysArgs;
+  /** Sprint 55 [PROP 4]: "devnet" appends `LedgerRules`, read-only, so a poster cannot be named a role key (`RoleOverlap`); none, today's bytes. */
+  cluster?: Cluster;
+}): Promise<Instruction> {
+  const ix = getAdminSetRolesInstruction({ admin: a.admin, config: await configAddress(), roleKeys: a.roles });
+  return withLedgerRules(ix, a.cluster);
 }
 
 /** `admin_set_switches`: the kinds (one bit per `ReaderKind`) and the features switched on. */

@@ -44,6 +44,14 @@ export const KIND_NAME: Record<string, KindName> = {
   StakeShareAtLeast: "stake-share",
   // Sprint 47: kind 19's card reads its Cake for its answers' names and its sentence, not a value.
   CakeAnswer: "cake",
+  // Sprint 55: kinds 11 to 15, 17 and 18 carry a counter's value on a card like a lock does; kind 16 has none (a closed reader).
+  DammV2FeesAtLeast: "damm-fees",
+  AmmLockedLpAtLeast: "amm-locked-lp",
+  ClmmFeesAtLeast: "clmm-fees",
+  DbcGraduatedWithin: "curve-within",
+  PepperGraduated: "pepper-curve",
+  KaminoVaultFeesAtLeast: "kamino-vault-fees",
+  HubBurnedAtLeast: "hub-burns",
 };
 
 export type Reading = {

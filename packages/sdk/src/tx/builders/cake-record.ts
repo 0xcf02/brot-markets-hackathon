@@ -89,3 +89,23 @@ export async function buildCakeRecord(a: {
   });
   return withAccounts(ix, a.accounts.map(readonly));
 }
+
+/**
+ * A counter Cake's measure record (Sprint 54, `record_counters.rs`): every subject in ONE record, at one slot, so the mask names all of
+ * them (`RecordIncomplete` for any other), each subject's own pool or vault after the listed slots in subject order, inside `[deadline_at,
+ * deadline_at + counter_grace_secs)` (300 s by default) and once. A fallen or unreadable pool fails the whole record: nothing is written.
+ */
+export function buildCounterRecord(a: {
+  owner: Address;
+  pot?: boolean;
+  /** Each subject's pool or vault, in subject order: one per subject the Cake reads. */
+  pools: readonly Address[];
+}): Promise<Instruction> {
+  return buildCakeRecord({
+    owner: a.owner,
+    pot: a.pot,
+    what: "measure",
+    subjects: a.pools.map((_, i) => i),
+    accounts: a.pools,
+  });
+}

@@ -14,6 +14,7 @@ import { AccountRole, type Address } from "@solana/kit";
 
 import type { Cake } from "../idl/generated/accounts";
 import { Format, SubjectSource } from "../idl/generated/types";
+import { isCounterSource } from "../read/chain/counters";
 import { firstTouchMinute } from "../read/first-minute";
 import { formatUtc } from "../read/format";
 import { plainRecordRefused } from "./builders/pot-record";
@@ -46,6 +47,14 @@ export function recordExtras(
   if (d.what <= 1 && owner === "pot" && cake && plainRecordRefused(cake, d.what === 0 ? "baseline" : "measure"))
     return "the program refuses a plain baseline or measure on a question that records touches or a Clock crossing (BadInstructionData)";
   const named = bitsOf(d.subjects).length;
+  // Sprint 54 (`record_counters::together`): a Cake that reads counters takes every subject in ONE record, and its baseline was read at
+  // birth. Told only for a Cake the screen read; the bytes alone cannot say which Cake they are for.
+  if (d.what <= 1 && cake !== undefined && isCounterSource(cake.subjects[0]?.source ?? -1)) {
+    if (d.subjects !== 2 ** cake.subjectCount - 1)
+      return `a counter Cake takes all of its ${cake.subjectCount} subjects in one record: the program refuses a record that leaves one out (RecordIncomplete)`;
+    if (d.what === 0)
+      return "a counter's baseline was read when the Cake was created: the program refuses another (RecordAlreadyMade)";
+  }
   if (d.what === 3) {
     if (named !== 1) return "a touch names exactly one subject: the program refuses more or fewer (BadInstructionData)";
     if (d.at <= 0n || d.at % 60n !== 0n)
@@ -54,6 +63,17 @@ export function recordExtras(
     if (owner === "pot" && cake?.createdAt !== undefined && d.at < firstTouchMinute({ createdAt: cake.createdAt }))
       return `a touch's minute is not before the first whole minute at or after the Cake's creation (${formatUtc(firstTouchMinute({ createdAt: cake.createdAt }))}): the program refuses an earlier one (RecordOutOfWindow)`;
   } else if (d.at !== 0n) return "the program refuses these arguments (BadInstructionData)";
+  // Sprint 55 (`record_ledger::clock`): an R3 question's deadline record is a measure that takes NO account (the cluster's clock is read); its
+  // baseline was written at birth. Told only for a Cake the screen read: the bytes alone cannot say which Cake they are for.
+  if (d.what <= 1 && cake?.subjects[0]?.source === SubjectSource.Ledger) {
+    if (d.what === 0)
+      return "an R3 question's baseline was written when the Cake was created: the program refuses another (RecordAlreadyMade)";
+    if (d.subjects !== 2 ** cake.subjectCount - 1)
+      return `an R3 question takes all of its ${cake.subjectCount} subjects in one record: the program refuses a record that leaves one out (RecordIncomplete)`;
+    return extra.length === 0
+      ? null
+      : "the deadline's record of an R3 question takes no account after the listed ones: the cluster's own clock is read";
+  }
   if (d.what === 5) {
     const subject = bitsOf(d.subjects)[0];
     if (named === 1 && subject !== undefined && cake !== undefined) {
@@ -90,6 +110,9 @@ export function recordText(
   const named = bitsOf(d.subjects).join(", ");
   const from = extra.map((m) => m.address).join(", ");
   const of = `of the Cake ${cake} (${whose} ${owner})`;
+  // Sprint 55: a measure with no account is an R3 question's deadline record (`recordExtras` trusts it only on such a Cake).
+  if (d.what === 1 && extra.length === 0)
+    return `Record the deadline's own slot and time ${of}, read from the cluster's clock (no account is passed): it fixes the last slot Brot counts for the question, so the program accepts it only from the deadline until a counter grace after it, once, for every subject at once; it writes no total, the poster's post does`;
   if (d.what === 3)
     return `Record that subject ${named} ${of} reached its target at ${formatUtc(d.at)}, proved by the price account ${from}: the program accepts it only as the first price update at or after that minute, fresh within a minute, in the subject's own scale and at or past its target, no earlier than the first whole minute at or after the Cake's creation, while the question's book is open, and refuses a later minute than one already recorded`;
   if (d.what === 5)

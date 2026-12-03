@@ -50,10 +50,16 @@ describe("lane qp's fix round in the SDK (continued)", () => {
       exponents: Array.from({ length: 10 }, () => -8),
       infoAt: 1_800_000_060n,
       bookClosesAt: 1_800_000_180n,
+      dataHash: new Uint8Array(32),
+      crossingSlot: 0n,
     };
     const full = Uint8Array.from([R.EVENT_IX_TAG, 50, ...getCakeRecordedEncoder().encode(body)]);
-    expect(full.length - 2).toBe(455);
-    const old = full.slice(0, full.length - 8);
+    expect(full.length - 2).toBe(495);
+    // Sprints 51 to 54 wrote 455 bytes (no data hash, no crossing slot): it decodes with both zero.
+    const mid = R.decodeEventData(full.slice(0, full.length - 40));
+    expect(mid?.name).toBe("CakeRecorded");
+    expect((mid!.data as { bookClosesAt: bigint | null }).bookClosesAt).toBe(1_800_000_180n);
+    const old = full.slice(0, full.length - 48);
     expect(old.length - 2).toBe(447);
     const [a, b] = [R.decodeEventData(full), R.decodeEventData(old)];
     expect([a?.name, b?.name]).toEqual(["CakeRecorded", "CakeRecorded"]);

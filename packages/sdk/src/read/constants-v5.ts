@@ -114,9 +114,9 @@ export const SECTION_LIMITS_V5 = {
  * `UserJoinWithVoucher` and `VoucherReclaim` (Sprint 27); `AdminSetUsdc` (Sprint 29); the Fornada's five (Sprint 30); the pot's tally,
  * snapshot, settlements and close, 68 and 70 to 76 (Sprint 50).
  * Sprint 44's scaffold (QUESTION-FORMATS-SPEC section 5.1): instructions 53 to 79 of the devnet build, all but 78,
- * `AdminSetFormats`, which it builds; each sprint removes the names it builds.
+ * `AdminSetFormats`, which it builds; each sprint removes the names it builds: Sprint 55 built the last two, `LedgerPost` and `AdminSetLedger`.
  */
-export const NOT_BUILT: readonly string[] = ["LedgerPost", "AdminSetLedger"];
+export const NOT_BUILT: readonly string[] = [];
 
 /**
  * The Fornada's numbers (constants/v5.rs and constants/sections.rs; V5-PROGRAM-SPEC 1.0.9 section 5.15, Sprint 30):

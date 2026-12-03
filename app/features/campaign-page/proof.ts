@@ -32,6 +32,7 @@ import {
   publishedWithin,
 } from "@brot/sdk/read";
 
+import { questionRead } from "./proof-questions";
 import { clockCounts } from "../campaigns/sentence-questions";
 import { curveFacts, curveIfReadNow, type CurveFacts } from "./curve";
 import { isFeedKind, kindOf, type KindName } from "./kind-names";
@@ -143,8 +144,9 @@ function read(c: Campaign, kind: KindName, metric: FetchedAccount, chain: ChainT
       return { value: now, ifReadNow: reached && !after ? "YES" : !reached && after ? "NO" : null };
     }
     default:
-      // The epoch stake is read by a syscall in the measured epoch, not from the vote account's bytes.
-      return { value: null, ifReadNow: null };
+      // Sprint 55: the house demonstrations' counters and curves (./proof-questions.ts); the epoch stake is read by a syscall in the
+      // measured epoch, not from the vote account's bytes.
+      return questionRead(kind, c, metric) ?? { value: null, ifReadNow: null };
   }
 }
 

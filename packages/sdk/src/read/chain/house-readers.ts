@@ -34,11 +34,11 @@ const GRADUATING = 1;
 const GRADUATED = 2;
 
 /** A `VaultState`: 62,552 bytes, `sha256("account:VaultState")[..8]`. */
-const VAULT_DISCRIMINATOR = [0xe4, 0xc4, 0x52, 0xa5, 0x62, 0xd2, 0xeb, 0x98] as const;
-const VAULT_LEN = 62_552;
+export const VAULT_DISCRIMINATOR = [0xe4, 0xc4, 0x52, 0xa5, 0x62, 0xd2, 0xeb, 0x98] as const;
+export const VAULT_LEN = 62_552;
 export const KAMINO_VAULT_AT = { decimals: 112, performanceFeeBps: 256, perfFees: 58_512 } as const;
 /** A scaled fraction (`_sf`) holds 60 fractional bits: the whole token units are its floor (`whole_units`). */
-const FRACTION_BITS = 60n;
+export const FRACTION_BITS = 60n;
 
 /** A hub `BurnState`: 113 bytes, `sha256("account:BurnState")[..8]`. */
 const BURN_DISCRIMINATOR = [0x15, 0x9d, 0xd6, 0xec, 0xb0, 0x85, 0x46, 0x34] as const;

@@ -22,6 +22,7 @@ import { itemCakeOf } from "@/features/cake/naming";
 import { kindAnswers } from "@/features/cake/view";
 import { amountOf, dayOf, shortDayOf, usdOf } from "./figures";
 import { isHouseDemo } from "./house-demo";
+import { QUESTION_CARD } from "@/features/campaign-page/question-kind-facts";
 import { shareKeyOf } from "./share-link";
 
 export { amountOf, countOf, dayOf, shortDayOf, usdOf } from "./figures";
@@ -40,7 +41,9 @@ export const TILE: Record<KindName, { letter: string; label: string }> = {
   clock: { letter: "K", label: "Clock" },
   "stake-share": { letter: "S", label: "Stake share" },
   cake: { letter: CAKE_COPY.tile, label: CAKE_COPY.kind },
-};
+  // Sprint 55: the house demonstrations never reach a win surface (`isHouseDemo`); a letter and a label keep the record whole.
+  ...Object.fromEntries(Object.entries(QUESTION_CARD).map(([k, v]) => [k, { letter: v.tile, label: v.label }])),
+} as Record<KindName, { letter: string; label: string }>;
 
 export type WinView = {
   money: Money;

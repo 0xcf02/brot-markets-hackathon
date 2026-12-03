@@ -11,6 +11,7 @@
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner, getAddressEncoder, type Address, type Instruction } from "@solana/kit";
 
+import * as R from "@brot/sdk/read";
 import { clusterReadsKind, EXPANSION_READERS, ReaderKind } from "@brot/sdk/read";
 import { what } from "../../packages/sdk/src/tx/summary-what";
 import * as T from "@brot/sdk/tx";
@@ -62,7 +63,11 @@ describe("kinds 12, 15, 17 and 18 in the builders", () => {
       expect(Uint8Array.from(two.data!.slice(FIXED))).toEqual(Uint8Array.from([...enc(a), ...enc(b)]));
       const item = itemOf(two);
       expect(item.trusted).toBe(true);
-      expect(item.text).toContain(`names the operator keys ${a} and ${b}, refused at every entry`);
+      // The keys with their ROLES beside them, never a person's name (Sprint 55, privacy review M1): kinds 15, 17 and 18 name theirs.
+      const roles = R.OPERATOR_ROLES[kind] ?? [R.OPERATOR_ROLE_FALLBACK, R.OPERATOR_ROLE_FALLBACK];
+      expect(item.text).toContain(
+        `names the operator keys ${a} (${roles[0]}) and ${b} (${roles[1]}), refused at every entry`,
+      );
     }
     expect(T.kindMayNameOperators(K.KaminoReserveFeesAtLeast)).toBe(true);
     expect(T.kindMayNameOperators(K.CakeAnswer)).toBe(false);

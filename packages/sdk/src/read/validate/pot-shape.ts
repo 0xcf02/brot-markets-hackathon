@@ -18,6 +18,7 @@ import { refuse } from "../errors";
 import { POT_VALUES, type PotAsk } from "../pot-ask";
 import { CAKE_LIMITS } from "./cake-create";
 import { checkGuessShape, isGuessAsk } from "./pot-shape-guess";
+import { checkPotShapeCounters, potAsksCounters } from "./pot-shape-counters";
 import { checkNewFields, checkNewShape, isNewPotFormat } from "./pot-shape-new";
 
 /** The fewest answers a pot holds (`POT_MIN_ANSWERS`). */
@@ -74,6 +75,8 @@ export function potEpochsOk(source: SubjectSource, ask: PotAsk): void {
 export function checkPotShape(ask: PotAsk, formats: FormatsSection): SubjectSource {
   // Sprint 51: a race, when, how many and a ranking have their own shape (`shape_new.rs`, ./pot-shape-new.ts).
   if (isGuessAsk(ask)) return checkGuessShape(ask, formats);
+  // Sprint 54: F4 and F11 on counters (`shape_counters.rs`, ./pot-shape-counters.ts), before the four formats' own shape.
+  if (potAsksCounters(ask)) return checkPotShapeCounters(ask, formats);
   if (isNewPotFormat(ask.format)) return checkNewShape(ask, formats);
   const count = ask.subjects.length;
   if (ask.format === Format.MultipleChoice && count === 2) refuse("DegenerateQuestion");

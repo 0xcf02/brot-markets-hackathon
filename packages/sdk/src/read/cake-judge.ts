@@ -16,6 +16,7 @@
 import type { Cake } from "../idl/generated/accounts";
 import { CakeState, Format, SubjectSource, VoidReason } from "../idl/generated/types";
 import { cakeLiveness, cakeMarks, hasBit, recordBit, usedSubjects } from "./cake";
+import { ledgerLapsed } from "./ledger-outcome";
 
 /** `CAKE_RESOLVE_LIMIT_SECS` (constants/questions.rs): 30 days after the deadline, the backstop voids. */
 export const CAKE_RESOLVE_LIMIT_SECS = 2_592_000n;
@@ -42,7 +43,15 @@ const isCounter = (source: number) =>
  * `lapsed`: whether a missing record's window has passed at `now`, in `epoch`. A counter's baseline is read at birth and never
  * lapses; its measure's window closes `counterGraceSecs` after the deadline (Sprint 54: the train's delta red team, L1).
  */
-export function cakeLapsed(cake: Judged, source: number, what: "baseline" | "measure", now: bigint, epoch: bigint) {
+export function cakeLapsed(
+  cake: Pick<Cake, "content" | "priceGraceSecs" | "counterGraceSecs"> & Partial<Pick<Cake, "records">>,
+  source: number,
+  what: "baseline" | "measure",
+  now: bigint,
+  epoch: bigint,
+) {
+  // Sprint 55: an R3 Cake's baseline is written at birth; its measure lapses with the Clock record's window, then the post's.
+  if (source === SubjectSource.Ledger) return what === "measure" && ledgerLapsed(cake, now);
   if (isCounter(source)) return what === "measure" && now >= cake.content.deadlineAt + BigInt(cake.counterGraceSecs);
   if (source === SubjectSource.PythPrice) {
     const at = what === "baseline" ? cake.content.opensAt : cake.content.deadlineAt;

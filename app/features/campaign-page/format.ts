@@ -35,6 +35,9 @@ export function valueText(kind: KindName, value: bigint, exponent: number, asset
   if (kind === "price" || kind === "close") return priceText(value, exponent, asset);
   if (kind === "average") return poolValueText(value, exponent, asset);
   if (kind === "pool" || kind === "stake" || kind === "curve") return `${sol4(value)} SOL`;
+  // Sprint 55: a pool's or a curve's lamports on the wrapped-SOL side are SOL; kind 14's target is a window in seconds.
+  if (kind === "damm-fees" || kind === "clmm-fees" || kind === "pepper-curve") return `${sol4(value)} SOL`;
+  if (kind === "curve-within") return `${grouped(value)} s`;
   // Sprint 46: a stake share's target and reading are bps of the network's stake.
   if (kind === "stake-share") return `${percentOfBps(value)}%`;
   return grouped(value);

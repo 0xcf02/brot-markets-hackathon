@@ -66,4 +66,6 @@ export const CODES_QUESTIONS = {
   LedgerRangeMismatch: 6398,
   LedgerAlreadyPosted: 6399,
   LedgerPostOutOfTime: 6400,
+  LedgerCrossingInvalid: 6401,
+  LedgerTotalInvalid: 6402,
 } as const;
