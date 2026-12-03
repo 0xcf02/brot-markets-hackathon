@@ -81,6 +81,16 @@ describe("the sentence a baker reads of an R3 count", () => {
           expect.stringContaining("taxas de prioridade ficam de fora"),
         ]);
     }
+    // 107 and 108: the rule skips the programs of a published list and credits every other, built in or not; "not built in" is not its rule.
+    for (const n of [107, 108]) {
+      const { tip } = R.ledgerSentence(n)!;
+      expect(tip.en).toContain("the first program it calls that is not on a published list");
+      expect(tip.pt).toContain("numa lista publicada");
+      expect(`${tip.en} ${tip.pt}`).not.toMatch(/built in|nativo/);
+    }
+    const rule = loadRule("burned_fees_by_program");
+    expect(rule.statement.join(" ")).toContain("Any other program, built-in or not, is a program like any other");
+    expect(rule.excluded_programs).toHaveLength(R.LEDGER_EXCLUDED_PROGRAMS.length);
     expect(R.ledgerSentence(104)).toBeNull();
   });
 

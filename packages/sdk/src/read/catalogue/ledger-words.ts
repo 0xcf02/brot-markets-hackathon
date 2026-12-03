@@ -23,8 +23,8 @@ export const LEDGER_SENTENCES = {
       pt: "A Brot conta as taxas-base queimadas de cada programa por uma regra publicada que qualquer pessoa pode rodar de novo",
     },
     tip: {
-      en: "Only successful transactions count, each credited to the first program it calls that is not built in",
-      pt: "Só contam transações bem-sucedidas, cada uma creditada ao primeiro programa que ela chama e que não é nativo",
+      en: "Only successful transactions count, each credited to the first program it calls that is not on a published list",
+      pt: "Só contam transações bem-sucedidas, cada uma creditada ao primeiro programa que ela chama e que não está numa lista publicada",
     },
   },
   108: {
@@ -33,8 +33,8 @@ export const LEDGER_SENTENCES = {
       pt: "A Brot conta a vantagem do programa A em taxas-base queimadas por uma regra publicada que qualquer pessoa pode rodar de novo",
     },
     tip: {
-      en: "Only successful transactions count, each credited to the first program it calls that is not built in",
-      pt: "Só contam transações bem-sucedidas, cada uma creditada ao primeiro programa que ela chama e que não é nativo",
+      en: "Only successful transactions count, each credited to the first program it calls that is not on a published list",
+      pt: "Só contam transações bem-sucedidas, cada uma creditada ao primeiro programa que ela chama e que não está numa lista publicada",
     },
   },
   112: {
