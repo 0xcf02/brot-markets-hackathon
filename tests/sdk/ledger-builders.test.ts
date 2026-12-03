@@ -308,7 +308,7 @@ describe("the post's arguments from a count's summary.json", () => {
     ({
       subjectCount: accounts.length,
       subjects: accounts.map((account, group) => ({ source: R.SubjectSource.Ledger, field: slot, group, account })),
-      content: { ruleHash: R.ledgerRuleHash(slot) },
+      content: { ruleHash: R.ledgerRuleHash(slot), line: 5_000n },
       createdSlot: 100n,
       records: [{ measureSlot: 200n }],
     }) as never;
@@ -317,6 +317,7 @@ describe("the post's arguments from a count's summary.json", () => {
     rule_hash: R.LEDGER_RULE_HASHES[0]!,
     from_slot: 100,
     to_slot: 200,
+    line: "5000",
     total: "7500",
     program_totals: null,
     crossing: { slot: 150, running: "5000" },
@@ -338,6 +339,7 @@ describe("the post's arguments from a count's summary.json", () => {
     const s = summary({
       rule: "burned_fees_by_program",
       rule_hash: R.LEDGER_RULE_HASHES[1]!,
+      line: null,
       crossing: null,
       program_totals: [
         { program: y!, total: "30" },
@@ -359,9 +361,63 @@ describe("the post's arguments from a count's summary.json", () => {
     expect(() => R.ledgerPostArgsOf(one, summary({ total: "1.5" }), 5n)).toThrow(RangeError);
     const [x] = ["Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"];
     const by = cake(1, [x!, "Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]);
-    const s = summary({ rule: "burned_fees_by_program", rule_hash: R.LEDGER_RULE_HASHES[1]!, crossing: null });
+    const s = summary({
+      rule: "burned_fees_by_program",
+      rule_hash: R.LEDGER_RULE_HASHES[1]!,
+      line: null,
+      crossing: null,
+    });
     expect(() => R.ledgerPostArgsOf(by, { ...s, program_totals: [{ program: x!, total: "1" }] }, null)).toThrow(
       RangeError,
     );
+  });
+  test("the line the count ran with is the Cake's: another line, higher or lower, is refused (it would move the crossing)", () => {
+    const one = cake(0, ["11111111111111111111111111111111"]);
+    expect(R.ledgerPostArgsOf(one, summary(), 5n).crossingSlot).toBe(150n);
+    for (const line of ["1", "4999", "5001", "62500", null])
+      expect(() => R.ledgerPostArgsOf(one, summary({ line }), 5n)).toThrow(/line/);
+    // a crossing whose running total is below the Cake's line is no crossing of this Cake, whatever the summary's own line says
+    expect(() => R.ledgerPostArgsOf(one, summary({ crossing: { slot: 150, running: "4999" } }), 5n)).toThrow(/below/);
+    expect(R.ledgerPostArgsOf(one, summary({ crossing: { slot: 150, running: "5000" } }), 5n).crossed).toBe(true);
+    // rules 1 and 2 count against no line: a summary that carries one is another question's
+    const [x, y] = ["Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"];
+    const by = summary({
+      rule: "burned_fees_by_program",
+      rule_hash: R.LEDGER_RULE_HASHES[1]!,
+      line: null,
+      crossing: null,
+      program_totals: [
+        { program: x!, total: "1" },
+        { program: y!, total: "2" },
+      ],
+    });
+    expect(R.ledgerPostArgsOf(cake(1, [x!, y!]), by, null).totals).toEqual([1n, 2n]);
+    expect(() => R.ledgerPostArgsOf(cake(1, [x!, y!]), { ...by, line: "5000" }, null)).toThrow(/line/);
+    const lead = summary({
+      rule: "burned_fees_lead",
+      rule_hash: R.LEDGER_RULE_HASHES[2]!,
+      line: null,
+      crossing: null,
+      program_totals: [{ program: x!, total: "-3" }],
+    });
+    expect(R.ledgerPostArgsOf(cake(2, [x!]), lead, null).totals).toEqual([-3n, 0n]);
+    expect(() => R.ledgerPostArgsOf(cake(2, [x!]), { ...lead, line: "1" }, null)).toThrow(/line/);
+  });
+
+  test("a count whose burn check found a differing block, and a count of another cluster, are refused", () => {
+    const one = cake(0, ["11111111111111111111111111111111"]);
+    const burn = { blocks: 100, differing: 0, first_differing_slot: null };
+    expect(R.ledgerPostArgsOf(one, summary({ burn_check: burn }), 5n).crossed).toBe(true);
+    expect(() =>
+      R.ledgerPostArgsOf(one, summary({ burn_check: { blocks: 100, differing: 2, first_differing_slot: 120 } }), 5n),
+    ).toThrow(/burn check/);
+    // the cluster is named by the caller; the summary's genesis hash must be that cluster's
+    const devnet = summary({ genesis_hash: R.GENESIS_HASHES.devnet });
+    expect(R.ledgerPostArgsOf(one, devnet, 5n, "devnet").crossed).toBe(true);
+    expect(() => R.ledgerPostArgsOf(one, summary({ genesis_hash: R.GENESIS_HASHES.mainnet }), 5n, "devnet")).toThrow(
+      /another cluster/,
+    );
+    expect(() => R.ledgerPostArgsOf(one, summary(), 5n, "devnet")).toThrow(/another cluster/);
+    expect(R.ledgerPostArgsOf(one, summary(), 5n).crossed).toBe(true); // no cluster named: the genesis hash is not compared
   });
 });

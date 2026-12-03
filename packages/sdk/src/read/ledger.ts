@@ -64,6 +64,12 @@ export const LEDGER_EXCLUDED_PROGRAMS: readonly string[] = [
 /** `is_excluded`. */
 export const ledgerExcluded = (program: string): boolean => LEDGER_EXCLUDED_PROGRAMS.includes(program);
 
+/** The cluster's genesis hash, which every count's `summary.json` carries (`genesis_hash`) and its `verify --rpc` checks against the node. */
+export const GENESIS_HASHES = {
+  mainnet: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+  devnet: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+} as const;
+
 /** `R3_REVIEW_MIN_SECS`: an R3 question's review is at least 24 hours (section 5.3, Q-11 [FD 2026-11-16]). */
 export const R3_REVIEW_MIN_SECS = QUESTION_CONSTANTS.R3_REVIEW_MIN_SECS;
 

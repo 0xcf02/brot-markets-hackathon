@@ -7,26 +7,35 @@
  * Version: 0.1.0
  * Sprint:  55 (lane qw, Part B)
  *
- * What it refuses (a `RangeError`, before any transaction): a summary of another rule, range, program or hash than the Cake's; a program the Cake names
- * that the summary has no total for; a crossing with no block time (a post needs a positive time inside the question's interval, which the program
+ * What it refuses (a `RangeError`, before any transaction): a summary of another rule, range, program, line or hash than the Cake's (the line decides
+ * the crossing, which decides which joins are returned whole, and the program cannot see it: rules 0 and 3 need the Cake's own line, rules 1 and 2 none,
+ * a crossing's running total at or above it); a count whose burn check found a block that differs; a count of another cluster than the caller names; a
+ * program the Cake names that the summary has no total for; a crossing with no block time (a post needs a positive time inside the question's interval, which the program
  * checks again). It never invents a number: the totals are the summary's, as strings of whole numbers.
  */
 import type { Cake } from "../idl/generated/accounts";
 import { hexToBytes, bytesToHex } from "./bytes";
 import { usedSubjects } from "./cake";
-import { LEDGER_RULE, LEDGER_RULE_NAMES, ledgerNamesProgram } from "./ledger";
+import type { Cluster } from "./clusters";
+import { GENESIS_HASHES, LEDGER_RULE, LEDGER_RULE_NAMES, ledgerNamesProgram } from "./ledger";
 import type { LedgerPostArgs } from "./validate/ledger-post";
 
 /** The fields of `summary.json` a post reads (services/ledger-count/src/output.ts `Summary`). */
 export type LedgerCountSummary = {
   rule: string;
   rule_hash: string;
+  /** The cluster the count read (services/ledger-count `Head`); optional only for a summary written before the field was read here. */
+  genesis_hash?: string;
   from_slot: number;
   to_slot: number;
+  /** The line the count crossed against: the Cake's on rules 0 and 3, `null` on rules 1 and 2 (`Head.line`). */
+  line: string | null;
   total: string;
   program_totals: { program: string; total: string }[] | null;
   crossing: { slot: number; running: string } | null;
   rows_sha256: string;
+  /** Blocks whose own money is not 2,500 lamports per fee signature (`BurnCheck`); `differing` above zero means a count run with `--allow-burn-mismatch`. */
+  burn_check?: { blocks: number; differing: number; first_differing_slot: number | null } | null;
 };
 
 const whole = (text: string, what: string): bigint => {
@@ -42,6 +51,7 @@ export function ledgerPostArgsOf(
   cake: Pick<Cake, "subjects" | "subjectCount" | "content" | "createdSlot" | "records">,
   summary: LedgerCountSummary,
   crossingTime: bigint | null,
+  cluster?: Cluster,
 ): LedgerPostArgs {
   const used = usedSubjects(cake);
   const slot = used[0]?.field ?? 0;
@@ -49,6 +59,25 @@ export function ledgerPostArgsOf(
     throw new RangeError(`the summary counts ${summary.rule}, not the Cake's rule`);
   if (summary.rule_hash !== bytesToHex(cake.content.ruleHash))
     throw new RangeError("the summary's rule hash is not the Cake's");
+  if (cluster !== undefined && summary.genesis_hash !== GENESIS_HASHES[cluster])
+    throw new RangeError(
+      `the summary was counted on another cluster than ${cluster} (its genesis hash is not ${cluster}'s)`,
+    );
+  if ((summary.burn_check?.differing ?? 0) > 0)
+    throw new RangeError(
+      "the count's burn check found blocks whose own money differs: it was run with --allow-burn-mismatch",
+    );
+  const line = ledgerNamesProgram(slot) ? null : cake.content.line.toString();
+  if (summary.line !== line)
+    throw new RangeError(
+      `the summary's line is ${summary.line ?? "none"}, the Cake's is ${line ?? "none"}: the crossing would be another`,
+    );
+  if (
+    summary.crossing !== null &&
+    line !== null &&
+    whole(summary.crossing.running, "the crossing's running total") < BigInt(line)
+  )
+    throw new RangeError("the crossing's running total is below the Cake's line: it is not a crossing of this Cake");
   const to = cake.records[0]?.measureSlot ?? 0n;
   if (BigInt(summary.from_slot) !== cake.createdSlot || BigInt(summary.to_slot) !== to)
     throw new RangeError("the summary's range is not the Cake's own (its creating slot to its Clock record's)");
