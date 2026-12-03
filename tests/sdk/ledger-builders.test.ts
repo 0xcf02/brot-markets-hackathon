@@ -483,4 +483,21 @@ describe("the post's arguments from a count's summary.json", () => {
     expect(() => R.ledgerPostArgsOf(one, summary(), 5n, "devnet")).toThrow(/another cluster/);
     expect(R.ledgerPostArgsOf(one, summary(), 5n).crossed).toBe(true); // no cluster named: the genesis hash is not compared
   });
+  test("a Cake passed without its records is never called lapsed: the Clock record's window cannot be told", () => {
+    const base = { content: { deadlineAt: 1_000n }, priceGraceSecs: 86_400, counterGraceSecs: 300 };
+    const lapsed = (cake: object, now: bigint) =>
+      R.cakeLapsed(cake as never, R.SubjectSource.Ledger, "measure", now, 0n);
+    const made = { ...base, records: [{ measureSlot: 77n }] };
+    const unmade = { ...base, records: [{ measureSlot: 0n }] };
+    // with the records: the Clock record made is the post's window (a price grace, that instant included), not made is the counter grace
+    expect([lapsed(made, 1_300n), lapsed(made, 1_000n + 86_400n), lapsed(made, 1_000n + 86_401n)]).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    expect([lapsed(unmade, 1_299n), lapsed(unmade, 1_300n)]).toEqual([false, true]);
+    // without them: no void is predicted at +300 s for a Cake whose Clock record exists, nor at any other instant
+    for (const now of [1_299n, 1_300n, 1_000n + 86_401n, 9_999_999n]) expect(lapsed(base, now)).toBe(false);
+    expect(R.cakeLapsed(base as never, R.SubjectSource.Ledger, "baseline", 9_999_999n, 0n)).toBe(false);
+  });
 });

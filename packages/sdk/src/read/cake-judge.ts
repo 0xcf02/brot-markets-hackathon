@@ -50,8 +50,10 @@ export function cakeLapsed(
   now: bigint,
   epoch: bigint,
 ) {
-  // Sprint 55: an R3 Cake's baseline is written at birth; its measure lapses with the Clock record's window, then the post's.
-  if (source === SubjectSource.Ledger) return what === "measure" && ledgerLapsed(cake, now);
+  // Sprint 55: an R3 Cake's baseline is written at birth; its measure lapses with the Clock record's window, then the post's. A Cake passed
+  // without its records cannot be told which window it is in: it is not called lapsed (the fix round's F5; as `raceVoidNow` does).
+  if (source === SubjectSource.Ledger)
+    return what === "measure" && cake.records !== undefined && ledgerLapsed({ ...cake, records: cake.records }, now);
   if (isCounter(source)) return what === "measure" && now >= cake.content.deadlineAt + BigInt(cake.counterGraceSecs);
   if (source === SubjectSource.PythPrice) {
     const at = what === "baseline" ? cake.content.opensAt : cake.content.deadlineAt;

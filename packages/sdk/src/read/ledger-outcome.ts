@@ -35,15 +35,15 @@ export function ledgerPostOf(cake: Pick<Cake, "reserved">) {
 }
 
 /** `clock_made`: the deadline's Clock record is made when subject 0 has a `measure_slot` (it is written for every subject at once). */
-export const ledgerClockMade = (cake: Partial<Pick<Cake, "records">>): boolean =>
-  (cake.records?.[0]?.measureSlot ?? 0n) !== 0n;
+export const ledgerClockMade = (cake: Pick<Cake, "records">): boolean => (cake.records[0]?.measureSlot ?? 0n) !== 0n;
 
 /**
  * `lapsed`: whether a measure that is not posted has lapsed at `now`: with the Clock record made, a price grace after the deadline (that instant
- * included); without it, a counter grace after the deadline (that instant excluded).
+ * included); without it, a counter grace after the deadline (that instant excluded). The Cake's `records` are required: without them the Clock
+ * record cannot be told made or not, and the wrong window would be read (the fix round's F5, L4).
  */
 export function ledgerLapsed(
-  cake: Pick<Cake, "content" | "priceGraceSecs" | "counterGraceSecs"> & Partial<Pick<Cake, "records">>,
+  cake: Pick<Cake, "content" | "priceGraceSecs" | "counterGraceSecs" | "records">,
   now: bigint,
 ): boolean {
   const deadline = cake.content.deadlineAt;
