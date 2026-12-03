@@ -14,7 +14,8 @@
 import { AccountRole, address, createNoopSigner, getBase58Decoder, getBase64Decoder, isAddress } from "@solana/kit";
 import type { Address, Instruction } from "@solana/kit";
 
-import { teamOf, tx, type GlobalConfig, type SolanaRpc } from "@/lib/brot";
+import { teamOf, tx, type Cluster, type GlobalConfig, type SolanaRpc } from "@/lib/brot";
+import { SITE_CLUSTER } from "@/lib/config";
 
 export type ChangeKind = "setFeeRecipient" | "setTeam" | "transferAdmin" | "pauseEntries" | "resumeEntries";
 
@@ -60,15 +61,24 @@ export function authorityOf(kind: ChangeKind, config: GlobalConfig): Address | n
   return config.admin;
 }
 
-export async function buildChange(kind: ChangeKind, input: Address[], authority: Address): Promise<Instruction> {
+/**
+ * The instruction of `kind`. A role change carries the ledger rules on devnet (Sprint 55: the program refuses a key that is the ledger's poster),
+ * so it is built for the site's own cluster; mainnet's build has no ledger and takes none.
+ */
+export async function buildChange(
+  kind: ChangeKind,
+  input: Address[],
+  authority: Address,
+  cluster: Cluster = SITE_CLUSTER,
+): Promise<Instruction> {
   const signer = createNoopSigner(authority);
   switch (kind) {
     case "setFeeRecipient":
       return tx.buildSetFeeRecipient({ admin: signer, feeRecipient: input[0] });
     case "setTeam":
-      return tx.buildSetTeam({ admin: signer, team: input });
+      return tx.buildSetTeam({ admin: signer, team: input, cluster });
     case "transferAdmin":
-      return tx.buildTransferAdmin({ admin: signer, newAdmin: input[0] });
+      return tx.buildTransferAdmin({ admin: signer, newAdmin: input[0], cluster });
     case "pauseEntries":
       return tx.buildPauseEntries({ teamMember: signer });
     case "resumeEntries":

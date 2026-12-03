@@ -2,7 +2,7 @@
  * Purpose: the signed-bytes summary of R3's instructions (QUESTION-FORMATS-SPEC 1.0.8 sections 4.4, 5.1 and 8.3; Sprint 55): `admin_set_ledger` (79)
  *          and `ledger_post` (62) in words from their bytes, the accounts they take after their listed ones (none), `LedgerRules` at its PDA in the
  *          slot the program loads it from, and the one extra read-only account the four role instructions take in a build that has R3 (the same PDA,
- *          [PROP 4]). The words of an R3 Cake's creation are ./summary-cake-ledger.ts's. The devnet build's instructions only (./summary-cluster.ts).
+ *          [PROP 4]; on devnet a role instruction WITHOUT it is no longer trusted, the fix round's step one of the fifth account). The words of an R3 Cake's creation are ./summary-cake-ledger.ts's. The devnet build's instructions only (./summary-cluster.ts).
  * Version: 0.1.0
  * Sprint:  55 (lane qw, Part B)
  *
@@ -46,7 +46,10 @@ export function ledgerExtras(
   ctx: { cluster?: "devnet" | "mainnet" },
 ): string | null | undefined {
   if (ROLE_INSTRUCTIONS.includes(type)) {
-    if (extra.length === 0) return undefined;
+    if (extra.length === 0)
+      return ctx.cluster === "devnet"
+        ? 'it does not carry the ledger rules (`["ledger_rules"]`) a devnet build reads, so the program would skip its check that no key it sets is the ledger poster'
+        : undefined;
     if (ctx.cluster !== "devnet")
       return "it carries an account only a build that has R3 reads, and the summary was not told the cluster is devnet";
     const rules =

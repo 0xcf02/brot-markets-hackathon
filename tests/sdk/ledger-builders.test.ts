@@ -225,7 +225,11 @@ describe("R3's signed-bytes summaries", () => {
       await T.buildTransferAdmin({ admin: s.who, newAdmin: s.poster.address }),
       await T.buildAcceptAdmin({ newAdmin: s.who }),
     ]) {
-      expect(devnet([ix]).trusted).toBe(true);
+      // the bare form (no LedgerRules): trusted where no cluster is named or on mainnet, whose build has none; not on devnet, whose program would skip its poster check
+      expect(devnet([ix]).trusted).toBe(false);
+      expect(devnet([ix]).lines.join()).toContain("does not carry the ledger rules");
+      expect(T.summarizeInstructions([ix], { context: { cluster: "mainnet" } }).trusted).toBe(true);
+      expect(T.summarizeInstructions([ix]).trusted).toBe(true);
       const rules = { address: await R.ledgerRulesAddress(), role: AccountRole.READONLY };
       const with1 = extra(ix, rules);
       const said = devnet([with1]);
