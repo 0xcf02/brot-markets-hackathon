@@ -18,6 +18,8 @@ import * as T from "@brot/sdk/tx";
 
 import * as P from "../brot/program";
 
+const ZERO_KEY = "11111111111111111111111111111111" as Address;
+
 const K = ReaderKind;
 const FIXED = 79 + 1;
 const addresses = async (n: number): Promise<Address[]> =>
@@ -63,11 +65,14 @@ describe("kinds 12, 15, 17 and 18 in the builders", () => {
       expect(Uint8Array.from(two.data!.slice(FIXED))).toEqual(Uint8Array.from([...enc(a), ...enc(b)]));
       const item = itemOf(two);
       expect(item.trusted).toBe(true);
-      // The keys with their ROLES beside them, never a person's name (Sprint 55, privacy review M1): kinds 15, 17 and 18 name theirs.
-      const roles = R.OPERATOR_ROLES[kind] ?? [R.OPERATOR_ROLE_FALLBACK, R.OPERATOR_ROLE_FALLBACK];
-      expect(item.text).toContain(
-        `names the operator keys ${a} (${roles[0]}) and ${b} (${roles[1]}), refused at every entry`,
+      // The keys by SLOT, with no role and no name beside them (Sprint 55, privacy review L1): the program does not say which slot is which.
+      expect(item.text).toContain(`names operator 1 ${a} and operator 2 ${b}, refused at every entry`);
+      expect(item.text).not.toContain(`${a} (`);
+      expect(item.text).not.toContain(`${b} (`);
+      const second = itemOf(
+        await T.buildHouseOpenCampaign({ opener, args, metricAccount: pool, operators: [ZERO_KEY, b] }),
       );
+      expect(second.text).toContain(`names operator 2 ${b}, refused at every entry`);
     }
     expect(T.kindMayNameOperators(K.KaminoReserveFeesAtLeast)).toBe(true);
     expect(T.kindMayNameOperators(K.CakeAnswer)).toBe(false);

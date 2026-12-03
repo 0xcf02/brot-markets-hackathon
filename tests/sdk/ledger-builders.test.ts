@@ -299,6 +299,25 @@ describe("R3's signed-bytes summaries", () => {
     expect(text).not.toContain("burned_fees");
   });
 
+  test("a Cake's operator keys are told by slot, as a house opening's are (no role, no name)", async () => {
+    const s = await setUp();
+    const ask: T.CakeAsk = {
+      format: Format.OverUnder,
+      subjects: [{ source: R.SubjectSource.Ledger, field: RULE.burnedFees }],
+      deadlineAt: DEADLINE,
+      line: 1_000_000n,
+      ruleHash: R.ledgerRuleHash(RULE.burnedFees),
+    };
+    const said = async (operators: Address[]) =>
+      devnet([await T.buildCakeCreate({ payer: s.who, campaign: s.campaign, ask, operators })]).items[0]!.text;
+    const ZERO = "11111111111111111111111111111111" as Address;
+    expect(await said([PROGRAM_A, PROGRAM_B])).toContain(
+      `a house demonstration whose operator 1 ${PROGRAM_A} and operator 2 ${PROGRAM_B} may not join`,
+    );
+    expect(await said([ZERO, PROGRAM_B])).toContain(`a house demonstration whose operator 2 ${PROGRAM_B} may not join`);
+    expect(await said([])).not.toContain("a house demonstration");
+  });
+
   test("a post's totals are named by program on a Cake the screen read, so a swapped pair shows", async () => {
     const s = await setUp();
     const cake = {

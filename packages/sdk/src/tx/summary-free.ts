@@ -50,7 +50,7 @@ export function describeHouseOpening(
   data?: ArrayLike<number>,
 ): { text: string; lamports: bigint } {
   return {
-    text: `Open house campaign #${d.id} on ${what}${curve}, deadline ${formatUtc(d.deadlineAt)}; opened by ${a.opener.address} (the house opener or a team key, never the admin), free and never counted as open: no prize, and its creator share goes to Brot's fee vault with the fee; ${rents(a.question.address)}; a team key that opens it cannot confirm, void or contest it, and the only team key cannot open it; under creation rules version ${d.expectedParamsVersion}${operatorsText(data, Number(d.kind))}`,
+    text: `Open house campaign #${d.id} on ${what}${curve}, deadline ${formatUtc(d.deadlineAt)}; opened by ${a.opener.address} (the house opener or a team key, never the admin), free and never counted as open: no prize, and its creator share goes to Brot's fee vault with the fee; ${rents(a.question.address)}; a team key that opens it cannot confirm, void or contest it, and the only team key cannot open it; under creation rules version ${d.expectedParamsVersion}${operatorsText(data)}`,
     lamports: 0n,
   };
 }

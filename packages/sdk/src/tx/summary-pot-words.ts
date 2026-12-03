@@ -22,6 +22,7 @@ import { TOKEN_ACCOUNT_LEN } from "../read/chain/token-account";
 import type { Cluster } from "../read/clusters";
 import { ACCOUNT_LEN, Tier } from "../read/constants";
 import { ACCOUNT_LEN_QUESTIONS } from "../read/constants-questions";
+import { operatorSlotsText } from "../read/demo-operators";
 import { formatBps, formatSol, formatUtc } from "../read/format";
 import { POT_FLAGS } from "../read/accounts-questions";
 import { reviewText } from "./summary-pot-review";
@@ -45,7 +46,6 @@ export const DEFAULT_POT_OPENING_RENTS =
   rentOf(ACCOUNT_LEN.questionMarker) +
   rentOf(ACCOUNT_LEN.vault);
 
-const ZERO = "11111111111111111111111111111111";
 const money = (v: bigint, usdc: boolean) => (usdc ? `${formatUsdc(v)} USDC` : `${formatSol(v)} SOL`);
 const said = (text: string, most: bigint, usdc: boolean): PotSaid =>
   usdc ? { text, lamports: 0n, units: most } : { text, lamports: most };
@@ -87,8 +87,8 @@ function describeOpening(type: B, a: Slots, d: Record<string, any>, ctx: Ctx): P
   const what = `${usdc ? "USDC pot" : "pot"} ${a.pot.address} on ${questionText(d, ctx.cluster)}`;
   const rules = `under creation rules version ${d.expectedParamsVersion}`;
   if (type === B.HousePotOpen) {
-    const ops = (d.operators as string[]).filter((k) => k !== ZERO);
-    const demo = ops.length > 0 ? `; a house demonstration whose operators ${ops.join(" and ")} may not join` : "";
+    const ops = operatorSlotsText(d.operators as string[]);
+    const demo = ops !== "" ? `; a house demonstration whose ${ops} may not join` : "";
     return {
       text: `Open the house ${what}; opened free by ${a.opener.address} (the house opener or a team key), who pays only ${rents}${demo}; ${rules}`,
       lamports: 0n,

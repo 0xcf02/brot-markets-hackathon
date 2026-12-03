@@ -19,6 +19,7 @@ import { Format, ReaderKind, SubjectSource } from "../idl/generated/types";
 import type { Campaign } from "../read/accounts";
 import type { Cluster } from "../read/clusters";
 import { ACCOUNT_LEN_QUESTIONS, SEEDS_QUESTIONS } from "../read/constants-questions";
+import { operatorSlotsText } from "../read/demo-operators";
 import { formatSol } from "../read/format";
 import { REREAD_EXTRA_PROOFS_MAX } from "./reread";
 import { recordExtras, recordText } from "./summary-cake-record";
@@ -47,7 +48,6 @@ export const CAKE_REREAD_PROOFS_MAX = REREAD_EXTRA_PROOFS_MAX;
 
 export const CAKE_INSTRUCTIONS: readonly B[] = [B.CakeCreate, B.CakeRecord, B.CakeResolve, B.CakeRelease];
 
-const ZERO = "11111111111111111111111111111111";
 const allReadOnly = (extra: readonly Meta[]) => extra.every((m) => m.role === AccountRole.READONLY);
 const seatOf = (seed: string, owner: string) =>
   findPdaSync([
@@ -137,8 +137,8 @@ export function describeCake(type: B, a: Slots, d: Record<string, any>, extra: r
   const cake = a.cake.address;
   switch (type) {
     case B.CakeCreate: {
-      const ops = (d.operators as string[]).filter((k) => k !== ZERO);
-      const demo = ops.length > 0 ? `; a house demonstration whose operators ${ops.join(" and ")} may not join` : "";
+      const ops = operatorSlotsText(d.operators as string[]);
+      const demo = ops !== "" ? `; a house demonstration whose ${ops} may not join` : "";
       // Red team L2: "opens next" only when a later instruction of this transaction opens that campaign on kind 19.
       const next = ctx.cakeOpenedNext?.has(a.campaign.address)
         ? "that this transaction opens next"
