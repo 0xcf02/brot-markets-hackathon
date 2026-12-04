@@ -98,7 +98,7 @@ export const ROW: Record<string, string | null> = {
     ...helpers("settlement", ["sweep_tokens", "share_parts", "entry_read", "close_tokens"]),
     ...helpers("entries", ["entry_account", "join_core", "join_lock", "join_record", "join_rules", "join_slots"]),
     ...helpers("entries", ["join_tally", "sealed_charge", "sealed_fee_account", "join_price", "join_effects"]),
-    ...helpers("entries", ["join_tokens", "join_books"]),
+    ...helpers("entries", ["join_tokens", "join_books", "join_poster"]),
     ...helpers("prizes", ["prize_account", "rules", "add_read"]),
     ...helpers("fornada", ["legs", "shared", "rollover", "stakes"]),
     ...helpers("vouchers", ["voucher_tokens"]),
