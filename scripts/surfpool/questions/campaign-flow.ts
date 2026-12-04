@@ -31,7 +31,7 @@ import { readConfigOf } from "../switches-world";
 import { fresh } from "./prices";
 import { advance, nowOf, SOL, USD, wallet, type QWorld } from "./world";
 
-export type Cx = { w: QWorld; usdc: boolean; made: Made; keeper: KeyPairSigner };
+export type Cx = { w: QWorld; usdc: boolean; made: Made; keeper: KeyPairSigner; r3?: boolean };
 
 export async function newCx(w: QWorld, usdc: boolean): Promise<Cx> {
   const keeper = await generateKeyPairSigner();
@@ -87,6 +87,7 @@ export async function joinOne(
   const ix = await B.buildJoinCampaign({
     ...{ baker, campaign, metricAccount: metric, side, amount, minReturnBps: 0, expectedEntryTotal: 0n, joinIndex: 0 },
     usdc: cx.usdc ? { mint: cx.w.mint } : undefined,
+    r3: cx.r3,
   });
   return send(cx.w.rpc, baker, [ix]);
 }

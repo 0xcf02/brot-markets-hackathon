@@ -31,9 +31,15 @@ import { nowOf, SOL, USD, wallet } from "./world";
 const ZERO32 = new Uint8Array(32);
 
 /** `cake_create` and the opening of kind 19 for `q` in one transaction signed by a fresh creator; the result is not checked. */
-export async function openCakeCampaign(cx: Cx, q: CakeQuestion, label: string, ask?: Partial<B.CakeAsk>) {
+export async function openCakeCampaign(
+  cx: Cx,
+  q: CakeQuestion,
+  label: string,
+  o: { ask?: Partial<B.CakeAsk>; house?: boolean; operators?: Address[] } = {},
+) {
   const { w } = cx;
-  const creator = await wallet(w, 50n, cx.usdc ? 2_000n * USD : undefined);
+  // A house opening is free and by the house opener (a role key of the config); any other is a paying wallet.
+  const creator = o.house ? w.houseOpener : await wallet(w, 50n, cx.usdc ? 2_000n * USD : undefined);
   await fresh(w);
   const config = await readConfigOf(w.rpc);
   const currency = cx.usdc ? 1 : 0;
@@ -48,15 +54,29 @@ export async function openCakeCampaign(cx: Cx, q: CakeQuestion, label: string, a
     ...{ deadlineAt: q.deadlineAt, maxLamports: cx.usdc ? 500n * USD : 100n * SOL, currency },
     ...{ expectedParamsVersion: config.paramsVersion, contentHash: hash },
   };
-  const create = await B.buildCakeCreate({ payer: creator, campaign, ask: { ...question, ...ask } as B.CakeAsk });
-  const usdc = cx.usdc ? { mint: w.mint } : undefined;
-  const open = await B.buildOpenCampaign({
-    creator,
-    args,
-    metricAccount: cake,
-    questionGridSecs: config.schedule.questionDeadlineGridSecs,
-    usdc,
+  const create = await B.buildCakeCreate({
+    payer: creator,
+    campaign,
+    ask: { ...question, ...o.ask } as B.CakeAsk,
+    operators: o.operators,
   });
+  const usdc = cx.usdc ? { mint: w.mint } : undefined;
+  const open = o.house
+    ? await B.buildHouseOpenCampaign({
+        opener: creator,
+        args: { ...args, tier: undefined } as never,
+        metricAccount: cake,
+        questionGridSecs: config.schedule.questionDeadlineGridSecs,
+        usdc,
+        operators: o.operators,
+      })
+    : await B.buildOpenCampaign({
+        creator,
+        args,
+        metricAccount: cake,
+        questionGridSecs: config.schedule.questionDeadlineGridSecs,
+        usdc,
+      });
   return { creator, campaign, cake, send: () => send(w.rpc, creator, [create, open]), label };
 }
 
