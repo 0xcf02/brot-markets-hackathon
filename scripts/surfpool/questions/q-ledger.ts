@@ -134,7 +134,7 @@ async function run(w: QWorld, usdc: boolean, n: Q) {
   const crossed = n === 112 || n === 121;
   const totals: [bigint, bigint] = n === 107 ? [1_000n, 989n] : n === 108 ? [1n, 0n] : [q.line!, 0n];
   const args = {
-    ...{ ruleHash: cake.content.ruleHash, fromSlot, toSlot, totals, crossed, dataHash: DATA_HASH },
+    ...{ ruleHash: Uint8Array.from(cake.content.ruleHash), fromSlot, toSlot, totals, crossed, dataHash: DATA_HASH },
     ...{ crossingSlot: crossed ? toSlot : 0n, crossingTime: crossed ? clockTime : 0n },
   };
   expectOk(

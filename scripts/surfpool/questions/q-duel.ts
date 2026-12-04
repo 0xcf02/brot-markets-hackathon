@@ -12,14 +12,8 @@
 import { Format, Outcome, SubjectSource, Status } from "@brot/sdk/read";
 
 import { expectRefusal, expectOk, clock } from "../../validator/rpc";
-import {
-  contestAndReread,
-  newCx,
-  readCampaign,
-  record as recordCampaign,
-  tallyAndFinalize,
-  twoBakers,
-} from "./campaign-flow";
+import { newCx, readCampaign, record as recordCampaign, tallyAndFinalize, twoBakers } from "./campaign-flow";
+import { contestAndReread } from "./campaign-contest";
 import { payAll } from "./campaign-pay";
 import { openCakeCampaign, record, resolveCake } from "./cake-flow";
 import { E8, feedOf, fresh, minuteOf, proofsAt } from "./prices";

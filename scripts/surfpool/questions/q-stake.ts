@@ -15,16 +15,8 @@ import { Outcome, ReaderKind, Status, VoidReason } from "@brot/sdk/read";
 
 import { expectOk, rentFor, send } from "../../validator/rpc";
 import { setAccount } from "../../validator/surfnet";
-import {
-  contestAndReread,
-  newCx,
-  openKind,
-  readCampaign,
-  record,
-  resolve,
-  tallyAndFinalize,
-  twoBakers,
-} from "./campaign-flow";
+import { newCx, openKind, readCampaign, record, resolve, tallyAndFinalize, twoBakers } from "./campaign-flow";
+import { contestAndReread } from "./campaign-contest";
 import { payAll } from "./campaign-pay";
 import { fresh } from "./prices";
 import type { Scenario } from "./scenarios";
