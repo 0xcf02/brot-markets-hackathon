@@ -4,7 +4,7 @@
  *          clock, the first refusal the program would return, or the charge and the return estimate the sealed entry
  *          will be checked against. Mirrors programs/brot-markets/src/instructions/entries/sponsor_join_campaign.rs,
  *          join_core.rs, sealed_charge.rs and sealed_fee_account.rs, as checkJoin (./join.ts) mirrors the join.
- * Version: 0.1.3 (Sprint 54: the operators' refusal; 0.1.2, Sprint 26: the estimate counts the added prizes' pot parts in R; 0.1.1, the creation rules' version,
+ * Version: 0.1.4 (Sprint 55 train fix: `posterUnchecked`, as `checkJoin`'s; 0.1.3, Sprint 54: the operators' refusal; 0.1.2, Sprint 26: the estimate counts the added prizes' pot parts in R; 0.1.1, the creation rules' version,
  *          red team L2)
  * Sprint:  15 (lane L15); 26; 54
  *
@@ -72,6 +72,8 @@ export type SealedEntryCheck =
       joinIndex: number;
       /** The first sealed entry creates the SealedFee, with the sponsor's rent. */
       createsSealedFee: boolean;
+      /** An R3 campaign checked without `ledgerRules`: the poster's bar was not checked (the train fix round, D-4), as `checkJoin`'s. */
+      posterUnchecked?: boolean;
     }
   | { ok: false; refusal: BrotRefusal };
 
@@ -103,7 +105,9 @@ function check(input: SealedEntryCheckInput): Extract<SealedEntryCheck, { ok: tr
   // Sprint 54 (red team L1): the operators' refusal runs on every join path, the sealed entry's included; the sponsor is the baker.
   demoOperators({ campaign, config: input.config, metric: input.metric, baker: input.sponsor });
   // Sprint 55's fix round: the ledger poster is barred from an R3 campaign at this join too (`join_core.rs`).
-  posterCannotJoin({ campaign, metric: input.metric, baker: input.sponsor, ledgerRules: input.ledgerRules });
+  const posterUnchecked = posterCannotJoin({
+    ...{ campaign, metric: input.metric, baker: input.sponsor, ledgerRules: input.ledgerRules },
+  });
   if (input.config.operatingLevel !== OperatingLevel.Normal) refuse("JoinWhilePaused");
   const version = input.config.paramsVersion;
   if ((input.expectedParamsVersion ?? version) !== version) refuse("CreationParamsChanged");
@@ -133,7 +137,8 @@ function check(input: SealedEntryCheckInput): Extract<SealedEntryCheck, { ok: tr
   });
   if (estimateBps < BigInt(input.minReturnBps ?? 0)) refuse("ReturnBelowMinimum");
   const joinIndex = input.entry?.joinCount ?? 0;
-  return { ok: true, charge, estimateBps, isFirst, expectedEntryTotal: total, joinIndex, createsSealedFee: creates };
+  const done = { ok: true as const, charge, estimateBps, isFirst, expectedEntryTotal: total, joinIndex };
+  return { ...done, createsSealedFee: creates, ...(posterUnchecked ? { posterUnchecked: true } : {}) };
 }
 
 /** The preview's verdict on a sealed entry: its charge and the estimate it will be checked against, or the refusal. */

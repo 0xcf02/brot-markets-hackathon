@@ -3,14 +3,14 @@
  *          fake RPC over LiteSVM and the devnet binary: told the cluster is devnet, both come back `ok` (the summary trusts the rules account the
  *          builder put first in the tail, the simulation passes) for a wallet that is not the poster; given no cluster, or mainnet's, each throws before
  *          building, with the reason; the poster is refused at the check as ever; a join that is not R3 is prepared with or without the cluster, on
- *          mainnet's too, and says the same. Needs the SBF build. Filter: `bun test tests/ -t "R3 preparations"`.
+ *          mainnet's too, and says the same; D-4: `checkSealedEntry` on an R3 campaign without `ledgerRules` says `posterUnchecked`, as `checkJoin` does. Needs the SBF build. Filter: `bun test tests/ -t "R3 preparations"`.
  * Version: 0.1.0
  * Sprint:  55 (the train fix round)
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { createSolanaRpc, generateKeyPairSigner, lamports } from "@solana/kit";
 
-import { Side } from "@brot/sdk/read";
+import { decodeCampaign, decodeGlobalConfig, checkSealedEntry, SOL_USD_ACCOUNT, Side } from "@brot/sdk/read";
 import { prepareJoin, prepareSealedEntry } from "@brot/sdk/tx";
 
 import { openCake } from "../brot/questions-cake-flow";
@@ -20,6 +20,7 @@ import { ask, ledgerWorld, openLedger } from "../brot/questions-ledger-kit";
 import { expectOk, now, type World } from "../brot/setup";
 import { startFakeRpc, type FakeRpc } from "./fake-rpc";
 import { ready } from "./prepared";
+import { rawOf } from "../site/support";
 
 let rpc: FakeRpc | null = null;
 afterEach(() => rpc?.close());
@@ -39,7 +40,7 @@ async function r3() {
     prepareJoin({ rpc: client, baker: who, campaign: o.campaign, side: Side.Yes, amount: P.SOL, ...extra });
   const sealed = (who: typeof baker, extra = {}) =>
     prepareSealedEntry({ rpc: client, sponsor: who, campaign: o.campaign, side: Side.Yes, entryUsd: 500n, ...extra });
-  return { w, poster, baker, join, sealed };
+  return { w, poster, baker, join, sealed, campaign: o.campaign as string };
 }
 
 describe("R3 preparations: a join and a sealed entry are told the cluster", () => {
@@ -96,5 +97,27 @@ describe("R3 preparations: a join that is not R3 is unchanged", () => {
     const bare = await lines({});
     expect(await lines({ cluster: "mainnet" })).toEqual(bare);
     expect(await lines({ cluster: "devnet" })).toEqual(bare);
+  });
+});
+
+describe("R3 preparations: the sealed preview says when it did not check the poster (D-4)", () => {
+  test("no ledgerRules given: ok with posterUnchecked; given: ok without it; the poster's refusal is kept", async () => {
+    const { w, poster, baker, campaign } = await r3();
+    const row = (at: string) => rawOf(w, at as never);
+    const stored = decodeCampaign(row(campaign));
+    const clock = w.client.svm.getClock();
+    const input = {
+      ...{ campaignAddress: campaign as never, campaign: stored, config: decodeGlobalConfig(row(await P.configPda())) },
+      ...{ sponsor: baker.address, entry: null, sealedFee: null, metric: row(stored.metricAccount) },
+      ...{ solUsd: row(SOL_USD_ACCOUNT), side: Side.Yes, entryUsd: 500n, maxLamports: 100n * P.SOL },
+      chain: { unixTimestamp: clock.unixTimestamp, slot: clock.slot, epoch: clock.epoch },
+    };
+    const rules = row(await P.ledgerRulesPda());
+    const bare = checkSealedEntry(input);
+    expect(bare.ok && bare.posterUnchecked).toBe(true);
+    const checked = checkSealedEntry({ ...input, ledgerRules: rules });
+    expect(checked.ok && checked.posterUnchecked).toBeUndefined();
+    const barred = checkSealedEntry({ ...input, sponsor: poster.address, ledgerRules: rules });
+    expect(!barred.ok && barred.refusal.errorName).toBe("OperatorCannotJoin");
   });
 });
