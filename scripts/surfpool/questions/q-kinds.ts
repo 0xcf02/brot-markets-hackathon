@@ -2,15 +2,17 @@
  * Purpose: the questions today's kinds carry (kinds 0 to 5, 7 and 8; QUESTION-EXPANSION-INVENTORY section 5.1) on the surfnet, in SOL and
  *          USDC, one run per kind the inventory shows apart, a PAYING wallet's opening on a captured MAINNET account written at its own
  *          address (their programs are not on an offline surfnet), a baker on each side, the account edited to reach the target
- *          (or a fresh price over it), resolved YES, reviewed and paid to the unit. `4` is the price touch (kind 0; it stands for 5, 8 to
- *          14 and the mainnet-only 15 to 17: the same reader on another feed and target), `19` the supply burn (kind 1, mint WIF), `20`
- *          the locked liquidity of a DAMM v2 pool (kind 2), `21` the stake pool's total in an epoch (kind 3; it stands for 22). Kind 4
+ *          (or a fresh price over it), resolved YES, reviewed and paid to the unit. `4` is the price touch (kind 0; q-touch.ts runs it on other feeds, both directions; 5, 8, 11, 13, 14 and 15 to 17 are the same reader on another
+ *          target and feed and are not run apart), `19` the supply burn (kind 1, mint WIF), `20`
+ *          the locked liquidity of a DAMM v2 pool (kind 2), `21` and `75` the JitoSOL stake pool's total in an epoch (kind 3; 22 is a devnet pool, its bytes devnet-only, not run). Kind 4
  *          (23) answers 0 to epoch stake here and is Mollusk's (stake_at_least_mollusk.rs); 5, 7 and 8 are listed in MATRIX.md. The
  *          LiteSVM references are open-campaign-kinds.test.ts, readers-epoch.test.ts and the price readers' tests.
  * Version: 0.1.0
  * Sprint:  56 (lane qp, Part B)
  */
 import { readFileSync } from "node:fs";
+
+import { generateKeyPairSigner, type Address } from "@solana/kit";
 
 import { Outcome, ReaderKind, Status, VoidReason } from "@brot/sdk/read";
 
@@ -20,7 +22,7 @@ import { payAll } from "./campaign-pay";
 import { feedOf, fresh, LIVE, sponsoredOf, writeSponsored } from "./prices";
 import { putFixture } from "./pools";
 import type { Scenario } from "./scenarios";
-import { advance, check, nowOf, switchOn, travel, type QWorld } from "./world";
+import { advance, check, houseKindsOn, nowOf, switchOn, travel, type QWorld } from "./world";
 
 const u128At = (name: string, at: number) => {
   const view = new DataView(new Uint8Array(readFileSync(`tests/fixtures/${name}.bin`)).buffer);
@@ -31,7 +33,8 @@ const onGrid = (at: bigint, grid = 300n) => at - (((at % grid) + grid) % grid);
 /** The captured layouts: a mint's supply, a DAMM v2 pool's permanent lock, a stake pool's last update and its two totals. */
 const AT = { supply: 36, locked: 552, poolTotal: 258, poolEpoch: 274, poolSnapshot: 427 };
 
-type Kind = { kind: ReaderKind; features?: number };
+/** `house`: the HOUSE opens it (free, with an operator key named, as a demonstration of kinds 9 to 18 is); `curveConfig`: kinds 5 and 14's extra account. */
+type Kind = { kind: ReaderKind; house?: boolean; sources?: number[] };
 
 /** Opens `a` by a paying wallet, bakes both sides, then `reach` runs and the campaign resolves YES, is reviewed and paid. */
 export async function yes(
@@ -39,19 +42,26 @@ export async function yes(
   usdc: boolean,
   label: string,
   kind: Kind,
-  setup: (cx: Cx) => Promise<{ ask: Parameters<typeof openKind>[1]; reach: () => Promise<void> }>,
+  setup: (cx: Cx) => Promise<{
+    ask: Parameters<typeof openKind>[1];
+    open?: { curveConfig?: Address };
+    reach: () => Promise<Address | void>;
+  }>,
 ) {
-  await switchOn(w, label, { features: usdc ? 256 : 0, kinds: [kind.kind] });
+  const sections = kind.sources ? { formats: [], publicKinds: [kind.kind], sources: kind.sources } : {};
+  await switchOn(w, label, { features: (usdc ? 256 : 0) | (kind.house ? 32 : 0), kinds: [kind.kind], ...sections });
+  if (kind.house) await houseKindsOn(w, [kind.kind]);
   const cx = await newCx(w, usdc);
-  const { ask, reach } = await setup(cx);
-  const opening = await openKind(cx, ask, label);
+  const operators = kind.house && kind.kind >= 9 ? [(await generateKeyPairSigner()).address] : undefined;
+  const { ask, reach, open } = await setup(cx);
+  const opening = await openKind(cx, ask, label, { house: kind.house, operators, curveConfig: open?.curveConfig });
   expectOk(await opening.send(), `${label}: the opening`);
   const bakers = await twoBakers(cx, opening.campaign, ask.metric);
   record(cx, label, opening.campaign, [opening.creator.address, ...bakers.map((b) => b.address)]);
   // The proof is published seconds after the last join: a join in the proof's own second is late (its cut-off), which the snapshot would show.
   await advance(w, 5n);
-  await reach();
-  expectOk(await resolve(cx, opening.campaign, ask.metric), `${label}: resolve_campaign`);
+  const proof = await reach();
+  expectOk(await resolve(cx, opening.campaign, ask.metric, proof ?? undefined), `${label}: resolve_campaign`);
   const c = await readCampaign(cx, opening.campaign);
   check(
     c.status === Status.InReview && c.outcome === Outcome.Yes && c.voidReason === VoidReason.None,
@@ -108,31 +118,33 @@ const q20: Scenario = (w, usdc) =>
   });
 
 /** Question 21: the JitoSOL pool holds 2% more than its higher total in epoch E (kind 3): the pool's update of E is a write. */
-const q21: Scenario = (w, usdc) =>
-  yes(w, usdc, "question 21", { kind: ReaderKind.StakePoolTvlAtLeast }, async () => {
-    // The kind reads the pool's epoch, not the Clock's epoch start: no pin (its opening check uses the slowest pace, 500 ms a slot).
-    const c = await travel(w, { slot: 523_000_000n });
-    const high = [u64At("stakepool-jitosol", AT.poolTotal), u64At("stakepool-jitosol", AT.poolSnapshot)].reduce(
-      (a, b) => (a > b ? a : b),
-    );
-    const goal = high + high / 50n;
-    const epoch = c.epoch + 1n;
-    const write = (updated: bigint, snapshot?: bigint) =>
-      putFixture(w, "stakepool-jitosol", {
-        mutate: (_d, v) => {
-          v.setBigUint64(AT.poolEpoch, updated, true);
-          if (snapshot !== undefined) v.setBigUint64(AT.poolSnapshot, snapshot, true);
-        },
-      });
-    const metric = await write(c.epoch);
-    await fresh(w);
-    const deadlineAt = onGrid((await nowOf(w)) + 7n * 86_400n);
-    const reach = async () => {
-      await travel(w, { slot: epoch * 432_000n + 100_000n });
-      await write(epoch, goal);
+const jito =
+  (q: string): Scenario =>
+  (w, usdc) =>
+    yes(w, usdc, `question ${q}`, { kind: ReaderKind.StakePoolTvlAtLeast }, async () => {
+      // The kind reads the pool's epoch, not the Clock's epoch start: no pin (its opening check uses the slowest pace, 500 ms a slot).
+      const c = await travel(w, { slot: 523_000_000n });
+      const high = [u64At("stakepool-jitosol", AT.poolTotal), u64At("stakepool-jitosol", AT.poolSnapshot)].reduce(
+        (a, b) => (a > b ? a : b),
+      );
+      const goal = high + high / 50n;
+      const epoch = c.epoch + 1n;
+      const write = (updated: bigint, snapshot?: bigint) =>
+        putFixture(w, "stakepool-jitosol", {
+          mutate: (_d, v) => {
+            v.setBigUint64(AT.poolEpoch, updated, true);
+            if (snapshot !== undefined) v.setBigUint64(AT.poolSnapshot, snapshot, true);
+          },
+        });
+      const metric = await write(c.epoch);
       await fresh(w);
-    };
-    return { ask: { kind: ReaderKind.StakePoolTvlAtLeast, metric, target: goal, deadlineAt, epoch }, reach };
-  });
+      const deadlineAt = onGrid((await nowOf(w)) + 7n * 86_400n);
+      const reach = async () => {
+        await travel(w, { slot: epoch * 432_000n + 100_000n });
+        await write(epoch, goal);
+        await fresh(w);
+      };
+      return { ask: { kind: ReaderKind.StakePoolTvlAtLeast, metric, target: goal, deadlineAt, epoch }, reach };
+    });
 
-export const kindRuns: Record<string, Scenario> = { "4": q4, "19": q19, "20": q20, "21": q21 };
+export const kindRuns: Record<string, Scenario> = { "4": q4, "19": q19, "20": q20, "21": jito("21"), "75": jito("75") };

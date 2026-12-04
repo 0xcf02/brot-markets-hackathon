@@ -86,7 +86,10 @@ export const touchRuns: Record<string, Scenario> = {
   "2": touch("2", "ETH", true, 2n),
   "3": touch("3", "WIF", true, 10n),
   "10": touch("10", "BONK", false, 2n),
+  "11": touch("11", "PUMP", false, 2n),
   "12": touch("12", "FARTCOIN", true, 2n),
+  "13": touch("13", "JUP", false, 2n),
+  "14": touch("14", "JITOSOL", false, 2n),
   "9": touch("9", "XAU", false, 2n, true),
   "9s": goldSaturday,
 };

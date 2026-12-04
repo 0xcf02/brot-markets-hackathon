@@ -11,6 +11,7 @@ import { ROWS_A } from "./matrix-rows-a";
 import { ROWS_B } from "./matrix-rows-b";
 import { ROWS_C } from "./matrix-rows-c";
 import { ROWS_D } from "./matrix-rows-d";
+import { ROWS_E } from "./matrix-rows-e";
 
 export type Row = {
   q: string;
@@ -75,7 +76,10 @@ const NOTES: Record<string, Pick<Row, "run" | "note">> = {
     note: "as 112; `121v`: nobody posts, the Cake voids MissedWindow and everyone is paid back",
   },
 };
-export const MATRIX: Row[] = [...ROWS_A, ...ROWS_B, ...ROWS_C, ...ROWS_D].map((r) => ({ ...r, ...NOTES[r.q] }));
+export const MATRIX: Row[] = [...ROWS_A, ...ROWS_B, ...ROWS_C, ...ROWS_D, ...ROWS_E].map((r) => ({
+  ...r,
+  ...NOTES[r.q],
+}));
 
 export function matrixMarkdown(): string {
   const head =

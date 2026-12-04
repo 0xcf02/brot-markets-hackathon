@@ -19,6 +19,9 @@ import { potRuns } from "./q-pot";
 import { raceRuns } from "./q-race";
 import { raceSpecialRuns } from "./q-race-special";
 import { stakeRuns } from "./q-stake";
+import { closeRuns } from "./q-close";
+import { dbcRuns } from "./q-dbc";
+import { dbcCampaignRuns } from "./q-dbc-campaign";
 import { touchRuns } from "./q-touch";
 import { whenRuns } from "./q-when";
 import type { QWorld } from "./world";
@@ -39,6 +42,9 @@ export const SCENARIOS: Record<string, Scenario> = {
     ...ledgerRuns,
     ...ledgerMoneyRuns,
     ...touchRuns,
+    ...closeRuns,
+    ...dbcRuns,
+    ...dbcCampaignRuns,
     ...stakeRuns,
     ...houseRuns,
     ...counterRuns,

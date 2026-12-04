@@ -138,7 +138,7 @@ export const unitOf = (cx: Cx) => (cx.usdc ? 10n * USD : SOL);
 export async function recordPot(
   cx: Cx,
   p: PotRef,
-  what: "baseline" | "measure" | "touch" | "crossing" | "liveness",
+  what: "baseline" | "measure" | "stamp" | "touch" | "crossing" | "liveness",
   o: { subjects?: number[]; proofs?: Address[]; at?: bigint } = {},
 ): Promise<Sent> {
   const cake = await readPotCake(cx, p.cake);
