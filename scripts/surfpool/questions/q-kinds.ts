@@ -20,7 +20,7 @@ import { payAll } from "./campaign-pay";
 import { feedOf, fresh, LIVE, sponsoredOf, writeSponsored } from "./prices";
 import { putFixture } from "./pools";
 import type { Scenario } from "./scenarios";
-import { advance, check, nowOf, pin, switchOn, travel, type QWorld } from "./world";
+import { advance, check, nowOf, switchOn, travel, type QWorld } from "./world";
 
 const u128At = (name: string, at: number) => {
   const view = new DataView(new Uint8Array(readFileSync(`tests/fixtures/${name}.bin`)).buffer);
@@ -34,7 +34,7 @@ const AT = { supply: 36, locked: 552, poolTotal: 258, poolEpoch: 274, poolSnapsh
 type Kind = { kind: ReaderKind; features?: number };
 
 /** Opens `a` by a paying wallet, bakes both sides, then `reach` runs and the campaign resolves YES, is reviewed and paid. */
-async function yes(
+export async function yes(
   w: QWorld,
   usdc: boolean,
   label: string,
@@ -45,9 +45,11 @@ async function yes(
   const cx = await newCx(w, usdc);
   const { ask, reach } = await setup(cx);
   const opening = await openKind(cx, ask, label);
-  expectOk(await send(w.rpc, opening.creator, [opening.ix]), `${label}: the opening`);
+  expectOk(await opening.send(), `${label}: the opening`);
   const bakers = await twoBakers(cx, opening.campaign, ask.metric);
   record(cx, label, opening.campaign, [opening.creator.address, ...bakers.map((b) => b.address)]);
+  // The proof is published seconds after the last join: a join in the proof's own second is late (its cut-off), which the snapshot would show.
+  await advance(w, 5n);
   await reach();
   expectOk(await resolve(cx, opening.campaign, ask.metric), `${label}: resolve_campaign`);
   const c = await readCampaign(cx, opening.campaign);
@@ -58,7 +60,7 @@ async function yes(
   // A YES proof's cut-off is final 60 s past its minute: the late joins are read after that.
   await advance(w, 61n);
   await tallyAndFinalize(cx);
-  const paid = await payAll(cx);
+  const paid = await payAll(cx, { outcome: "Yes" });
   return `kind ${kind.kind} YES; ${paid.parties} wallets paid as owed`;
 }
 
@@ -108,8 +110,8 @@ const q20: Scenario = (w, usdc) =>
 /** Question 21: the JitoSOL pool holds 2% more than its higher total in epoch E (kind 3): the pool's update of E is a write. */
 const q21: Scenario = (w, usdc) =>
   yes(w, usdc, "question 21", { kind: ReaderKind.StakePoolTvlAtLeast }, async () => {
+    // The kind reads the pool's epoch, not the Clock's epoch start: no pin (its opening check uses the slowest pace, 500 ms a slot).
     const c = await travel(w, { slot: 523_000_000n });
-    pin(w);
     const high = [u64At("stakepool-jitosol", AT.poolTotal), u64At("stakepool-jitosol", AT.poolSnapshot)].reduce(
       (a, b) => (a > b ? a : b),
     );

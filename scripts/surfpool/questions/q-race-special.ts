@@ -14,6 +14,7 @@ import { expectOk, expectRefusal, send } from "../../validator/rpc";
 import { type Cx } from "./campaign-flow";
 import * as B from "@brot/sdk/tx";
 import { joinPot, newBaker, openPot, readPot, readPotCake, recordPot, review, unitOf, type PotRef } from "./pot-flow";
+import * as M from "./mutant";
 import { payPot } from "./pot-pay";
 import { finish, potStart, weekAhead } from "./q-pot";
 import { subject } from "./q-race";
@@ -66,8 +67,9 @@ async function voided(w: QWorld, usdc: boolean) {
   const cake = await readPotCake(cx, p.cake);
   const pot = await readPot(cx, p.pot);
   check(cake.state === 2 && cake.voidReason === VoidReason.MissedWindow, "85v: the Cake is void by MissedWindow");
+  await M.voidreason(cx.w.rpc, p.pot, VoidReason.UnreadableAccount);
   await review(cx, p, usdc ? "window" : "confirm");
-  const paid = await payPot(cx, p);
+  const paid = await payPot(cx, p, { outcome: "Void", voidReason: VoidReason.MissedWindow });
   return `voided without liveness (void reason ${pot.voidReason}); ${paid.parties} wallets paid back as owed`;
 }
 

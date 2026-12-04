@@ -57,7 +57,7 @@ export async function guessToMeasure(w: QWorld, usdc: boolean, topUp = false) {
 async function q79(w: QWorld, usdc: boolean) {
   const { cx, p, proofs } = await guessToMeasure(w, usdc);
   await resolvePot(cx, p, RIGHT);
-  return finish(cx, p, 0b1, usdc ? "window" : { contest: proofs });
+  return finish(cx, p, 0b1, usdc ? "window" : { contest: proofs }, { guess: { measured: MEASURED, radius: RIGHT } });
 }
 
 export const guessRuns: Record<string, Scenario> = { "79": q79 };

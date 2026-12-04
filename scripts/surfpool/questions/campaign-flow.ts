@@ -28,15 +28,19 @@ import { account, airdrop, expectOk, send } from "../../validator/rpc";
 import type { Made } from "../switches-acts";
 import { programAccounts } from "../switches-ledger";
 import { readConfigOf } from "../switches-world";
+import { chargedSend, feeVaultPurse, newFacts, openingRents, quoteOf, rent, type Facts } from "./facts";
+import * as M from "./mutant";
 import { fresh } from "./prices";
 import { advance, nowOf, SOL, USD, wallet, type QWorld } from "./world";
 
-export type Cx = { w: QWorld; usdc: boolean; made: Made; keeper: KeyPairSigner; r3?: boolean };
+export type Cx = { w: QWorld; usdc: boolean; made: Made; keeper: KeyPairSigner; r3?: boolean; facts: Facts };
 
 export async function newCx(w: QWorld, usdc: boolean): Promise<Cx> {
   const keeper = await generateKeyPairSigner();
   await airdrop(w.rpc, keeper.address, 100n * SOL);
-  return { w, usdc, made: { campaigns: [], vouchers: [], parties: [] }, keeper };
+  const cx: Cx = { w, usdc, made: { campaigns: [], vouchers: [], parties: [] }, keeper, facts: newFacts() };
+  cx.facts.feeBefore = await feeVaultPurse(cx);
+  return cx;
 }
 
 /** The opening's arguments of a kind: the question as the SDK takes it, the price bound of a Loaf in the currency. */
@@ -48,6 +52,8 @@ export type Ask = {
   epoch?: bigint;
   /** A price kind names its feed; a kind that reads none leaves it zero. */
   feedId?: Uint8Array;
+  /** A price kind's direction (the program's `Direction`: 0 above, 1 below); above when left out. */
+  direction?: number;
 };
 
 /** A paid Loaf opening of `a` by a fresh creator (50 SOL, or 2,000 USDC with it); returns the campaign. */
@@ -65,7 +71,7 @@ export async function openKind(
   const args = {
     id: B.randomCampaignId(),
     kind: a.kind,
-    direction: P.Direction.Above,
+    direction: a.direction ?? P.Direction.Above,
     feedId: a.feedId ?? new Uint8Array(32),
     target: a.target,
     deadlineAt: a.deadlineAt,
@@ -82,7 +88,18 @@ export async function openKind(
         operators: o.operators,
       })
     : await B.buildOpenCampaign({ creator, args, metricAccount: a.metric, usdc, curveConfig: o.curveConfig });
-  return { creator, args, ix, campaign: await P.campaignPda(args.id), label };
+  const campaign = await P.campaignPda(args.id);
+  /** The opening, its debit asserted: the tier's price at the SOL/USD price the run wrote, the rents and the fee (a house one pays no price). */
+  const sendOpening = async () => {
+    const quote = await quoteOf(cx, config, o.house === true);
+    const rents = await openingRents(cx, { pot: false, cake: false });
+    const owes = cx.usdc ? { sol: rents, usdc: quote.paid } : { sol: rents + quote.paid, usdc: 0n };
+    const sent = await chargedSend(cx, creator, [ix], owes, `${label}: the opening`);
+    if (sent.ok) cx.facts.opens.set(campaign, { owner: campaign, house: o.house === true, quote });
+    if (sent.ok) await M.feerate(cx.w.rpc, campaign, false);
+    return sent;
+  };
+  return { creator, args, ix, campaign, label, send: sendOpening };
 }
 
 /** The ordinary join of the runs: `amount` of the campaign's currency, no Turbo, the first join of this baker. */
@@ -100,7 +117,17 @@ export async function joinOne(
     usdc: cx.usdc ? { mint: cx.w.mint } : undefined,
     r3: cx.r3,
   });
-  return send(cx.w.rpc, baker, [ix]);
+  const turbo = 0n;
+  const rents = (await rent(cx, 192)) + (await rent(cx, 160));
+  const owes = cx.usdc ? { sol: rents, usdc: amount } : { sol: rents + amount + turbo, usdc: 0n };
+  const extra = await M.overdebit(baker, await P.vaultPda(campaign), campaign, cx.usdc ? cx.w.mint : undefined);
+  const sent = await chargedSend(cx, baker, [ix, ...extra], owes, "a join");
+  if (sent.ok)
+    cx.facts.joins.push({
+      ...{ owner: campaign, baker: baker.address, answer: side, amount, turbo, guess: 0n },
+      at: await nowOf(cx.w),
+    });
+  return sent;
 }
 
 /** Two bakers, YES with `stake` and NO with twice it; returns their wallets. */
@@ -133,7 +160,6 @@ export async function resolve(cx: Cx, campaign: Address, metric: Address, proof?
   return send(cx.w.rpc, cx.keeper, [ix]);
 }
 
-/** Every entry of the program with joins still to tally, tallied; then the clock past each review window and the snapshot. */
 export async function tallyAndFinalize(cx: Cx) {
   await tallyAll(cx);
   await finalizeAll(cx);

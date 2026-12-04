@@ -24,6 +24,8 @@ import * as B from "@brot/sdk/tx";
 import * as P from "../../../tests/brot/program";
 import { account, expectOk, send, type Sent } from "../../validator/rpc";
 import { readConfigOf } from "../switches-world";
+import { chargedSend, openingRents, quoteOf } from "./facts";
+import * as M from "./mutant";
 import { fresh } from "./prices";
 import type { Cx } from "./campaign-flow";
 import { nowOf, SOL, USD, wallet } from "./world";
@@ -76,7 +78,17 @@ export async function openCakeCampaign(
         questionGridSecs: config.schedule.questionDeadlineGridSecs,
         usdc,
       });
-  return { creator, campaign, cake, send: () => send(w.rpc, creator, [create, open]), label };
+  /** `cake_create` and the opening in one transaction, the debit asserted: the price (none for the house), the rents of the Cake too, the fee. */
+  const sendOpening = async () => {
+    const quote = await quoteOf(cx, config, o.house === true);
+    const rents = await openingRents(cx, { pot: false, cake: true });
+    const owes = cx.usdc ? { sol: rents, usdc: quote.paid } : { sol: rents + quote.paid, usdc: 0n };
+    const sent = await chargedSend(cx, creator, [create, open], owes, `${label}: the opening`);
+    if (sent.ok) cx.facts.opens.set(campaign, { owner: campaign, house: o.house === true, quote });
+    if (sent.ok) await M.feerate(w.rpc, campaign, false);
+    return sent;
+  };
+  return { creator, campaign, cake, send: sendOpening, label };
 }
 
 export const readCake = async (cx: Cx, cake: Address): Promise<Cake> => decodeCake((await account(cx.w.rpc, cake))!);

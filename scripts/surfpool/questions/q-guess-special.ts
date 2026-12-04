@@ -76,7 +76,7 @@ async function hostile(w: QWorld, usdc: boolean) {
   const pot = await readPot(cx, p.pot);
   check(pot.guessState === 3 && pot.guess.radiusConfirmed === RIGHT, "79h: the radius is confirmed at US$0.50");
   check(passes + 1 <= bound, `79h: ${passes + 1} passes counted, the bound is ${bound}`);
-  const paid = await payPot(cx, p);
+  const paid = await payPot(cx, p, { outcome: "Yes", winners: 1, guess: { measured: MEASURED, radius: RIGHT } });
   return `hostile claim US$100 confirmed after ${passes + 1} passes (bound ${bound}); ${paid.parties} wallets paid as owed`;
 }
 
@@ -108,7 +108,7 @@ async function backstop(w: QWorld, usdc: boolean) {
     pot.settleMode === PotSettleMode.Refund && pot.backstop === 1 && pot.voidReason === VoidReason.MissedWindow,
     "79b: a Refund, MissedWindow, backstop 1",
   );
-  const paid = await payPot(cx, p, { finalized: true });
+  const paid = await payPot(cx, p, { outcome: "Void", voidReason: VoidReason.MissedWindow }, { finalized: true });
   say("79b", "every entry paid whole (potOwed's Refund), the opening fee back to its payer");
   return `refunded at the backstop (final_at + 30 days); ${paid.parties} wallets paid as owed`;
 }

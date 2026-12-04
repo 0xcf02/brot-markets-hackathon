@@ -129,6 +129,7 @@ const CLOCK_SYSVAR = "SysvarC1ock11111111111111111111111111111111";
  */
 export function pin(w: QWorld) {
   if (w.pinned) return;
+  if (process.env.QP_MUTANT === "nopin") return console.log("[mutant] nopin: the epoch's start is not written");
   w.pinned = true;
   const call = w.rpc.call;
   w.rpc.call = async (method: string, params: unknown[] = []) => {
@@ -142,6 +143,10 @@ async function writeEpochStart(w: QWorld, call: QWorld["rpc"]["call"]) {
   const now = await account(w.rpc, CLOCK_SYSVAR);
   const data = new Uint8Array(now!.data);
   const view = new DataView(data.buffer);
-  view.setBigInt64(8, view.getBigInt64(32, true) - (BigInt(info.slotIndex) * BigInt(w.slotMs)) / 1_000n, true);
+  const unix = view.getBigInt64(32, true);
+  // QP_MUTANT=pinunix writes the current Unix time as the epoch's start, as a program reading the wrong field would see it.
+  const start =
+    process.env.QP_MUTANT === "pinunix" ? unix : unix - (BigInt(info.slotIndex) * BigInt(w.slotMs)) / 1_000n;
+  view.setBigInt64(8, start, true);
   await setAccount(w.rpc, CLOCK_SYSVAR, { lamports: now!.lamports, data });
 }

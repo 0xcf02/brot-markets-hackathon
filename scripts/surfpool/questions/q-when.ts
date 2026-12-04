@@ -40,7 +40,7 @@ async function run(w: QWorld, usdc: boolean, label: string, epoch: boolean) {
   const unit = unitOf(cx);
   for (let i = 0; i < 3; i++)
     expectOk(await joinPot(cx, await newBaker(cx, p), p, i, BigInt(i + 1) * unit), `join ${i}`);
-  const at = await travel(w, { slot: epoch ? (E0 + 1n) * SLOTS + 5n : slotN + 3n });
+  const at = await travel(w, { slot: epoch ? (E0 + 1n) * SLOTS + 250_000n : slotN + 3n });
   check(at.unixTimestamp < ask.deadlineAt, `${label}: the crossing is read before the deadline`);
   expectOk(await recordPot(cx, p, "crossing", { subjects: [0] }), `${label}: the crossing`);
   await resolvePot(cx, p);

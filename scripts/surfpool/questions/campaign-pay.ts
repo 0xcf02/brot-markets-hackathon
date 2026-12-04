@@ -8,13 +8,17 @@
  */
 import type { Address } from "@solana/kit";
 
-import { creatorShareStatus, decodeCake, decodeEntry, feeVaultAddress, PROGRAM_ID } from "@brot/sdk/read";
+import { creatorShareStatus, decodeCake, decodeEntry, PROGRAM_ID, type Campaign } from "@brot/sdk/read";
 import * as B from "@brot/sdk/tx";
 
-import { account, balance, expectOk, send } from "../../validator/rpc";
+import { account, expectOk, send } from "../../validator/rpc";
 import { expectedPayouts, expectPaidAsOwed } from "../switches-check";
 import { money, programAccounts, tokenAccounts } from "../switches-ledger";
 import { readCampaign, type Cx } from "./campaign-flow";
+import { campaignExpect, type Expect } from "./expect";
+import { allClosed, feeVaultHeld, ownersChecked } from "./closing";
+import { ratesOf } from "./facts";
+import { holdGolden } from "./golden";
 import { check, say } from "./world";
 
 /** The Cakes of the campaigns, by owner: their rent goes back to whoever paid it when `cake_release` closes them. */
@@ -28,13 +32,41 @@ async function cakeRents(cx: Cx) {
 }
 
 /**
- * Everything after the finalization: what each wallet is owed is read from the SDK's math, then the entries, the creator's
- * share, the fee, the prize and the close are sent, a Cake released; each wallet's change must equal what it was owed and
- * the lamports and units counted before equal those after.
+ * Everything after the finalization: the snapshot is recomputed from the run's own stakes and the config's rates (./expect.ts), the
+ * rates, the mode and the void reason held to the scenario, each wallet's due read from the SDK's math over THAT snapshot, then
+ * the entries, the share, the fee, the prize and the close are sent, a Cake released; each wallet's change must equal its due,
+ * the fee vault's gain must equal what Brot keeps (a stated dust above it), the lamports and units counted before equal those
+ * after, and nothing but the config and the fee vault is left.
  */
-export async function payAll(cx: Cx) {
+export async function payAll(cx: Cx, e: Expect) {
   const { w } = cx;
-  const owed = await expectedPayouts(w, cx.made);
+  const only = cx.made.campaigns[0]!;
+  const stored = await readCampaign(cx, only.campaign);
+  const rates = await ratesOf(cx);
+  const open = cx.facts.opens.get(only.campaign)!;
+  const joins = cx.facts.joins.filter((j) => j.owner === only.campaign);
+  const mine = campaignExpect(cx, rates, open.quote, stored, joins, e);
+  const { snap } = mine;
+  const fields: Partial<Campaign> = {
+    ...{ settleMode: snap.mode, winningTotal: snap.winningTotal, losingTotal: snap.losingTotal },
+    ...{ feeTotal: snap.feeTotal, creatorShare: snap.creatorShare, distributable: snap.distributable },
+    creatorShareFromFee: snap.creatorShareFromFee,
+  };
+  for (const a of (await programAccounts(w)).filter((a) => a.tag === "entry")) {
+    const en = decodeEntry({ owner: PROGRAM_ID, data: a.data });
+    const sent = joins.filter((j) => j.baker === en.baker);
+    const [yes, no] = [0, 1].map((side) => sent.filter((j) => j.answer === side).reduce((s, j) => s + j.amount, 0n));
+    const lateYes = sent
+      .filter((j) => j.answer === 0 && e.lateAfter !== undefined && j.at > e.lateAfter)
+      .reduce((s, j) => s + j.amount, 0n);
+    check(en.lateYes === lateYes, `an entry's late YES is ${en.lateYes}, the scenario's ${lateYes}`);
+    check(
+      en.amountYes === yes && en.amountNo === no,
+      `an entry holds ${en.amountYes}/${en.amountNo}, the baker sent ${yes}/${no}`,
+    );
+  }
+  const owed = await expectedPayouts(w, cx.made, new Map([[only.campaign as string, fields]]));
+  ownersChecked(w, cx.made, owed.owed);
   const cakes = await cakeRents(cx);
   for (const cake of cakes.values()) {
     const was = owed.owed.get(cake.payer) ?? { sol: 0n, usdc: 0n };
@@ -48,9 +80,9 @@ export async function payAll(cx: Cx) {
   for (const c of cx.made.campaigns) {
     const k = await readCampaign(cx, c.campaign);
     for (const a of (await programAccounts(w)).filter((a) => a.tag === "entry")) {
-      const e = decodeEntry({ owner: PROGRAM_ID, data: a.data });
-      if (e.campaign === c.campaign)
-        await tx("settle_entry", await B.buildSettleEntry({ campaign: c.campaign, baker: e.baker, usdc }));
+      const en = decodeEntry({ owner: PROGRAM_ID, data: a.data });
+      if (en.campaign === c.campaign)
+        await tx("settle_entry", await B.buildSettleEntry({ campaign: c.campaign, baker: en.baker, usdc }));
     }
     const after = await readCampaign(cx, c.campaign);
     if (!after.creatorShareSettled && creatorShareStatus(after).status === "due")
@@ -71,17 +103,16 @@ export async function payAll(cx: Cx) {
       check((await account(w.rpc, cake)) === null, "the Cake is closed by its release");
     }
   }
-  const left = await programAccounts(w);
-  const kept = left.filter((a) => a.tag !== "none" || a.lamports > 0n);
-  const names = [...new Set(kept.map((a) => a.tag))].join(", ");
-  say("ledger", `program accounts left: ${left.length} (${names})`);
+  const left = await allClosed(w);
   const after = await money(w, cx.made, tokens);
   check(
     after.lamports === before.lamports,
     `lamports counted before and after: ${before.lamports} = ${after.lamports}`,
   );
   check(after.usdc === before.usdc, `USDC units counted before and after: ${before.usdc} = ${after.usdc}`);
+  holdGolden(cx, owed.owed);
   const parties = await expectPaidAsOwed(w, cx.made, owed);
-  const fees = await balance(w.rpc, await feeVaultAddress());
-  return { parties, before, after, left: left.length, fees };
+  const gain = await feeVaultHeld(cx, mine.kept);
+  say("fee vault", `gained ${gain.sol} lamports and ${gain.usdc} units; Brot keeps ${mine.kept.brot}`);
+  return { parties, before, after, left, owed: owed.owed };
 }

@@ -62,7 +62,7 @@ async function q53(w: QWorld, usdc: boolean) {
   // The SOL run is contested and re-proven in subject order (each baseline, then its measure); the USDC run waits its window out.
   if (usdc) await tallyAndFinalize(cx);
   else await contestAndReread(cx, opening.campaign, opening.cake, [bases[0]!, measures[0]!, bases[1]!, measures[1]!]);
-  const paid = await payAll(cx);
+  const paid = await payAll(cx, { outcome: "Yes" });
   return `YES by SOL +10% over ETH +5%; ${paid.parties} wallets paid as owed; ${paid.left} program accounts left`;
 }
 
@@ -121,7 +121,7 @@ async function q55(w: QWorld, usdc: boolean) {
   // The SOL run is contested: a pool has nothing a later read can prove, so the re-read goes to stage 2 and the admin confirms.
   if (usdc) await tallyAndFinalize(cx);
   else await contestAndReread(cx, opening.campaign, opening.cake);
-  const paid = await payAll(cx);
+  const paid = await payAll(cx, { outcome: "Yes" });
   return `YES by pool A +20 bps over B +5; ${paid.parties} wallets paid as owed; ${paid.left} program accounts left`;
 }
 

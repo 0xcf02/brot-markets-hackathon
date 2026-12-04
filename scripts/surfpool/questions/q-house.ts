@@ -99,7 +99,7 @@ async function run(w: QWorld, usdc: boolean, q: string) {
     house: true,
     operators,
   });
-  expectOk(await send(w.rpc, opening.creator, [opening.ix]), `question ${q}: the house's opening`);
+  expectOk(await opening.send(), `question ${q}: the house's opening`);
   const bakers = await twoBakers(cx, opening.campaign, at);
   record(cx, `question ${q}`, opening.campaign, [opening.creator.address, ...bakers.map((b) => b.address)]);
   await putFixture(w, c.fixture, { owner: c.owner, mutate: (d, v) => c.edit(d, v, target) });
@@ -111,7 +111,7 @@ async function run(w: QWorld, usdc: boolean, q: string) {
     `question ${q}: YES, in review`,
   );
   await tallyAndFinalize(cx);
-  const paid = await payAll(cx);
+  const paid = await payAll(cx, { outcome: "Yes" });
   return `house campaign on kind ${c.kind} reached its target, YES; ${paid.parties} wallets paid as owed`;
 }
 

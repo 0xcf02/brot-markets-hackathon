@@ -36,13 +36,13 @@ import { advance, check, houseKindsOn, nowOf, say, SOL, switchOn, type QWorld } 
 
 const WEEK = 7n * 86_400n;
 const HOUSE = 32;
-const onGrid = (at: bigint, grid = 300n) => at - (((at % grid) + grid) % grid);
-const DATA_HASH = new Uint8Array(32).fill(0x11);
+export const onGrid = (at: bigint, grid = 300n) => at - (((at % grid) + grid) % grid);
+export const DATA_HASH = new Uint8Array(32).fill(0x11);
 
 type Q = 107 | 108 | 112 | 121;
 
 /** The question as the house names it: the rule, its subjects and its gap or line (the programs by-program rules count). */
-function questionOf(n: Q, programs: Address[], deadlineAt: bigint): CakeQuestion & { line?: bigint } {
+export function questionOf(n: Q, programs: Address[], deadlineAt: bigint): CakeQuestion & { line?: bigint } {
   const ledger = (field: number, group = 0, pool?: Address) => ({ source: SubjectSource.Ledger, field, group, pool });
   const ruleHash = ledgerRuleHash(
     n === 107
@@ -87,7 +87,7 @@ function questionOf(n: Q, programs: Address[], deadlineAt: bigint): CakeQuestion
 }
 
 /** The house's world: HOUSE on, kind 19 a house kind, the formats section, and the poster and the allowlist set by the admin. */
-async function start(w: QWorld, usdc: boolean) {
+export async function start(w: QWorld, usdc: boolean) {
   await switchOn(w, "R3: house, kind 19 and the formats", {
     ...{ features: (usdc ? 256 : 0) | HOUSE, kinds: [19], formats: [Format.OverUnder, Format.Duel] },
   });
@@ -107,7 +107,7 @@ async function start(w: QWorld, usdc: boolean) {
 }
 
 /** Two program addresses in the byte order a duel names them. */
-const programs = async () =>
+export const programs = async () =>
   (await Promise.all([0, 1].map(async () => (await generateKeyPairSigner()).address))).sort((a, b) =>
     Buffer.compare(Buffer.from(getAddressEncoder().encode(a)), Buffer.from(getAddressEncoder().encode(b))),
   );
@@ -149,7 +149,7 @@ async function run(w: QWorld, usdc: boolean, n: Q) {
   // The kind 19 arm's cut-off waits 60 s past the crossing's time before a late join is read.
   await advance(w, 61n);
   await tallyAndFinalize(cx);
-  const paid = await payAll(cx);
+  const paid = await payAll(cx, { outcome: "Yes" });
   return `posted ${totals.join(" and ")}${crossed ? " crossed" : ""}, YES; ${paid.parties} wallets paid as owed`;
 }
 
@@ -164,7 +164,7 @@ async function nobodyPosts(w: QWorld, usdc: boolean) {
   check(c.outcome === Outcome.Void && c.status === Status.InReview, "121v: the campaign is void, in review");
   await advance(w, 61n);
   await tallyAndFinalize(cx);
-  const paid = await payAll(cx);
+  const paid = await payAll(cx, { outcome: "Void", voidReason: VoidReason.MissedWindow });
   return `void MissedWindow, everyone paid back as owed (${paid.parties} wallets)`;
 }
 

@@ -27,6 +27,7 @@ import {
   type Ending,
   type PotRef,
 } from "./pot-flow";
+import type { Expect } from "./expect";
 import { payPot } from "./pot-pay";
 import type { Scenario } from "./scenarios";
 import { advance, check, nowOf, switchOn, type QWorld } from "./world";
@@ -46,7 +47,7 @@ export async function potStart(w: QWorld, usdc: boolean, formats: Format[], sour
 export const weekAhead = async (w: QWorld) => onGrid((await nowOf(w)) + WEEK);
 
 /** The records, the resolution and the review of a pot in `cx`, then its pay-out: shared by every pot run. */
-export async function finish(cx: Cx, p: PotRef, winners: number, ending: Ending) {
+export async function finish(cx: Cx, p: PotRef, winners: number, ending: Ending, extra: Partial<Expect> = {}) {
   const pot = await readPot(cx, p.pot);
   const cake = await readPotCake(cx, p.cake);
   check(
@@ -54,7 +55,7 @@ export async function finish(cx: Cx, p: PotRef, winners: number, ending: Ending)
     `${p.label}: in review (status ${pot.status}, void ${pot.voidReason}), winners ${winners.toString(2)} expected, ${cake.winners.toString(2)} found`,
   );
   await review(cx, p, ending);
-  const paid = await payPot(cx, p);
+  const paid = await payPot(cx, p, { outcome: "Yes", winners, ...extra });
   return `winners ${winners.toString(2).padStart(2, "0")} (mask); ${paid.parties} wallets paid as owed; ${paid.left} program accounts left`;
 }
 

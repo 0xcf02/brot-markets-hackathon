@@ -33,6 +33,8 @@ import * as B from "@brot/sdk/tx";
 import { account, expectOk, send, type Sent } from "../../validator/rpc";
 import { readConfigOf } from "../switches-world";
 import type { Cx } from "./campaign-flow";
+import { chargedSend, openingRents, quoteOf, ratesOf, rent } from "./facts";
+import * as M from "./mutant";
 import { fresh } from "./prices";
 import { advance, nowOf, SOL, USD, wallet } from "./world";
 
@@ -70,12 +72,17 @@ export async function openPot(
         ...{ creator, ask, questionKey: key, tier: Tier.Loaf, usdc },
         ...{ maxLamports: cx.usdc ? 500n * USD : 100n * SOL, expectedParamsVersion: config.paramsVersion },
       });
-  expectOk(await send(w.rpc, creator, [ix]), `${label}: pot_open`);
+  const quote = await quoteOf(cx, config, o.house === true);
+  const rents = await openingRents(cx, { pot: true, cake: true });
+  const owes = cx.usdc ? { sol: rents, usdc: quote.paid } : { sol: rents + quote.paid, usdc: 0n };
+  expectOk(await chargedSend(cx, creator, [ix], owes, `${label}: the opening`), `${label}: pot_open`);
   const pot = await potAddress(key);
+  await M.feerate(w.rpc, pot, true);
   const ref = {
     ...{ pot, key, ask, creator, label },
     ...{ cake: await potCakeAddress(pot), vault: await potVaultAddress(pot), question: await questionAddress(key) },
   };
+  cx.facts.opens.set(pot, { owner: pot, house: o.house === true, quote });
   cx.made.campaigns.push({ label, campaign: pot, usdc: cx.usdc, parties: [creator.address] });
   cx.made.parties.push(creator.address);
   return ref;
@@ -102,7 +109,18 @@ export async function joinPot(
     ...{ maxTurboLamports: o.turbo ?? 0n, guess: o.guess ?? 0n },
     usdc: cx.usdc ? { mint: cx.w.mint } : undefined,
   });
-  return send(cx.w.rpc, baker, [ix]);
+  const rates = await ratesOf(cx);
+  const turbo = o.turbo === undefined ? 0n : (amount * BigInt(rates.turboSurchargeBps)) / 10_000n;
+  const rents = (stored ? 0n : await rent(cx, 192)) + (await rent(cx, 160));
+  const owes = cx.usdc ? { sol: rents, usdc: amount + turbo } : { sol: rents + amount + turbo, usdc: 0n };
+  const extra = await M.overdebit(baker, p.vault, p.pot, cx.usdc ? cx.w.mint : undefined);
+  const sent = await chargedSend(cx, baker, [ix, ...extra], owes, `a join on answer ${answer}`);
+  if (sent.ok)
+    cx.facts.joins.push({
+      ...{ owner: p.pot, baker: baker.address, answer, amount, turbo, guess: o.guess ?? 0n },
+      at: await nowOf(cx.w),
+    });
+  return sent;
 }
 
 /** A fresh baker (5 SOL, or 200 USDC with it), listed among the wallets that may be paid. */

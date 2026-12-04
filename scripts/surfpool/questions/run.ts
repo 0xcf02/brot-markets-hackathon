@@ -12,7 +12,8 @@
 import { isolateOrExit } from "../../validator/isolate";
 import { MATRIX, matrixMarkdown } from "./matrix";
 import { openWorld, say } from "./world";
-import { SCENARIOS, SLOT_MS } from "./scenarios";
+import { setRun } from "./golden";
+import { SCENARIOS, SOL_ONLY, slotMsOf } from "./scenarios";
 
 const args = process.argv.slice(2);
 if (args.includes("--list") || args.includes("--markdown")) {
@@ -41,8 +42,10 @@ for (const q of only) {
     process.exit(2);
   }
   for (const currency of currencies) {
+    if (currency === "usdc" && SOL_ONLY.has(q)) continue;
+    setRun(q);
     const started = Date.now();
-    const w = await openWorld(SLOT_MS[q]);
+    const w = await openWorld(slotMsOf(q));
     const slot0 = await w.rpc.call<number>("getSlot");
     try {
       say("run", `question ${q} in ${currency.toUpperCase()}`);

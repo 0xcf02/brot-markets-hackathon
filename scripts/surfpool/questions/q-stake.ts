@@ -20,7 +20,7 @@ import { contestAndReread } from "./campaign-contest";
 import { payAll } from "./campaign-pay";
 import { fresh } from "./prices";
 import type { Scenario } from "./scenarios";
-import { check, nowOf, pin, switchOn, travel, type QWorld } from "./world";
+import { check, nowOf, switchOn, travel, type QWorld } from "./world";
 
 const VOTE = JSON.parse(readFileSync("tests/fixtures/index.json", "utf8"))["vote-mainnet-top"] as { address: string };
 const SLOTS = 432_000n;
@@ -41,7 +41,7 @@ async function q52(w: QWorld, usdc: boolean) {
     owner: "Vote111111111111111111111111111111111111111",
   });
   const c0 = await travel(w, { slot: 523_000_000n });
-  pin(w);
+  // Kind 10 reads the vote account and the epoch stake, not the epoch's start: no pin.
   await fresh(w);
   const cx = await newCx(w, usdc);
   const epoch = c0.epoch + 1n;
@@ -51,7 +51,7 @@ async function q52(w: QWorld, usdc: boolean) {
     { kind: ReaderKind.StakeShareAtLeast, metric: vote, target: 300n, deadlineAt, epoch },
     "question 52",
   );
-  expectOk(await send(w.rpc, opening.creator, [opening.ix]), "question 52: the opening");
+  expectOk(await opening.send(), "question 52: the opening");
   const bakers = await twoBakers(cx, opening.campaign, vote);
   record(cx, "question 52", opening.campaign, [opening.creator.address, ...bakers.map((b) => b.address)]);
   const at = await travel(w, { slot: epoch * SLOTS + 1_000n });
@@ -65,7 +65,7 @@ async function q52(w: QWorld, usdc: boolean) {
   );
   if (usdc) await tallyAndFinalize(cx);
   else await contestAndReread(cx, opening.campaign, vote);
-  const paid = await payAll(cx);
+  const paid = await payAll(cx, { outcome: "No" });
   return `NO in epoch ${epoch} (epoch stake 0; the YES is Mollusk's); ${paid.parties} wallets paid as owed`;
 }
 

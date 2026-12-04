@@ -28,17 +28,24 @@ const FIXTURE: Record<string, string> = {
   BTC: "pyth-btc-usd-mainnet",
   SOL: "pyth-sol-usd-mainnet",
   ETH: "pyth-eth-usd-mainnet",
+  WIF: "pyth-wif-usd-mainnet",
+  BONK: "pyth-bonk-usd-mainnet",
 };
 const captured = (name: string) =>
   new DataView(new Uint8Array(readFileSync(`tests/fixtures/${name}.bin`)).buffer).getBigInt64(AT.price, true);
 /** The prices the captures hold (exponent -8); a borrowed feed holds BTC's. */
-export const LIVE: Record<string, bigint> = Object.fromEntries(
+const CAPTURED: Record<string, bigint> = Object.fromEntries(
   Object.entries(FIXTURE).map(([symbol, name]) => [symbol, captured(name)]),
 );
+/** A feed with no capture of its own holds BTC's price, as its bytes do. */
+export const LIVE = new Proxy(CAPTURED, { get: (all, symbol: string) => all[symbol] ?? all.BTC }) as Record<
+  string,
+  bigint
+>;
 
 /** A feed's index in the devnet list, its id in hex and its sponsored account. */
 export function feedOf(symbol: string) {
-  const index = DEVNET_FEEDS.findIndex(([, s]) => s === `Crypto.${symbol}/USD`);
+  const index = DEVNET_FEEDS.findIndex(([, s]) => s === `Crypto.${symbol}/USD` || s === `Metal.${symbol}/USD`);
   if (index < 0) throw new Error(`${symbol} is not on the devnet feed list`);
   return { symbol, index, hex: DEVNET_FEEDS[index]![0] };
 }

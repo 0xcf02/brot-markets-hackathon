@@ -1,11 +1,11 @@
 /**
  * Purpose: the counter demonstrations on the surfnet (QUESTION-FORMATS-SPEC 3.2, 6.3, 6.4, 6.7, 6.11 and 7.9), in SOL and USDC: the HOUSE opens
- *          a Cake on DAMM v2 pools' fee counters (the captured MAINNET pool `damm-sol-usdc`, written at fresh addresses with a counter
- *          each; the program is not on an offline surfnet), one operator key named and barred from every join, every baseline read at
+ *          a Cake on pools' or vaults' counters (the captured MAINNET DAMM v2 pool, Kamino vault and CLMM pool, written at fresh addresses
+ *          with a counter each; their programs are not on an offline surfnet), one operator key named and barred from every join, every baseline read at
  *          birth, every measure recorded together inside the 300 s grace after the deadline (`buildCounterRecord`), resolved, reviewed
- *          and paid to the unit. `56` a duel of two pools (a campaign, kind 19; stands for 56, 62 and the vault duel 61), `67` which of
- *          four pools grew most (F4; stands for 70 and 96), `100` the order of three (F11), `81` a guess of one pool's growth (F7;
- *          stands for 73, whose ranges and guess share the counter record). The LiteSVM references are questions-counters.test.ts and
+ *          and paid to the unit. `56` a duel of two DAMM v2 pools, `61` of two Kamino vaults, `62` of a DAMM v2 and a CLMM pool (a campaign, kind 19), `67` which of
+ *          four pools grew most and `70` which of five vaults (F4), `100` the order of three (F11), `81` a guess of one pool's growth
+ *          (F7). 73, 88, 92 and 96 on counters are NOT BUILT (QUESTION-FORMATS-SPEC 7.9). The LiteSVM references are questions-counters.test.ts and
  *          questions-counters-pots.test.ts.
  * Version: 0.1.0
  * Sprint:  56 (lane qp, Part B)
@@ -21,43 +21,34 @@ import { payAll } from "./campaign-pay";
 import { openCakeCampaign, resolveCake } from "./cake-flow";
 import { joinPot, newBaker, openPot, readPot, resolvePot, review, unitOf } from "./pot-flow";
 import { payPot } from "./pot-pay";
-import { putFixture } from "./pools";
+import { addresses, CLMM, DAMM, VAULT, WSOL, type Src } from "./counter-pools";
 import { firstPass, countAgain } from "./q-guess-special";
 import { finish, potStart, weekAhead } from "./q-pot";
 import type { Scenario } from "./scenarios";
 import { advance, check, houseKindsOn, nowOf, switchOn, type QWorld } from "./world";
 
 const HOUSE = 32;
-const WSOL = "So11111111111111111111111111111111111111112" as Address;
 const FORMATS = [Format.MultipleChoice, Format.Ranking, Format.Guess, Format.Duel];
 
-/** `n` fresh addresses in ascending byte order, the order a canonical question names its subjects. */
-const addresses = async (n: number) =>
-  (await Promise.all(Array.from({ length: n }, async () => (await generateKeyPairSigner()).address))).sort((a, b) =>
-    Buffer.compare(Buffer.from(getAddressEncoder().encode(a)), Buffer.from(getAddressEncoder().encode(b))),
-  );
-
-/** A DAMM v2 pool at `at`: the captured mainnet pool with `total_lp_a_fee` (a u128 at 568) set to `value`. */
-const damm = (w: QWorld, at: Address, value: bigint) =>
-  putFixture(w, "damm-sol-usdc", {
-    at,
-    mutate: (_d, view) => {
-      view.setBigUint64(568, value & 0xffff_ffff_ffff_ffffn, true);
-      view.setBigUint64(576, value >> 64n, true);
-    },
-  });
-
-async function start(w: QWorld, usdc: boolean) {
-  const cx = await potStart(w, usdc, FORMATS, [SubjectSource.DammV2Fees]);
+async function start(w: QWorld, usdc: boolean, sources: SubjectSource[]) {
+  const cx = await potStart(w, usdc, FORMATS, sources);
   await switchOn(w, "the house", { features: HOUSE });
   await houseKindsOn(w, [19]);
   return cx;
 }
 
 /** The measure of every pool together, 30 s past the deadline (inside the grace), by the keeper's wallet. */
-async function measure(cx: Cx, owner: Address, pot: boolean, pools: Address[], growth: bigint[], deadlineAt: bigint) {
+async function measure(
+  cx: Cx,
+  owner: Address,
+  pot: boolean,
+  pools: Address[],
+  growth: bigint[],
+  deadlineAt: bigint,
+  src: Src,
+) {
   await advance(cx.w, deadlineAt + 30n - (await nowOf(cx.w)));
-  for (const [i, pool] of pools.entries()) await damm(cx.w, pool, 1_000n + growth[i]!);
+  for (const [i, pool] of pools.entries()) await src.put(cx.w, pool, 1_000n + growth[i]!);
   const ix = await B.buildCounterRecord({ owner, pot, pools });
   expectOk(await send(cx.w.rpc, cx.keeper, [ix]), "the counters' measure");
 }
@@ -66,16 +57,17 @@ async function measure(cx: Cx, owner: Address, pot: boolean, pools: Address[], g
 async function counterPot(
   w: QWorld,
   usdc: boolean,
-  o: { format: Format; n: number; answers: number; joins: number[]; growth: bigint[]; values?: bigint[] },
+  o: { format: Format; n: number; answers: number; joins: number[]; growth: bigint[]; values?: bigint[]; src?: Src },
 ) {
-  const cx = await start(w, usdc);
+  const src = o.src ?? DAMM;
+  const cx = await start(w, usdc, [src.source]);
   const pools = await addresses(o.n);
-  for (const pool of pools) await damm(w, pool, 1_000n);
+  for (const pool of pools) await src.put(w, pool, 1_000n);
   const operator = (await generateKeyPairSigner()).address;
   const ask: PotAsk = {
     format: o.format,
     answerCount: o.answers,
-    subjects: pools.map((account) => ({ source: SubjectSource.DammV2Fees, field: 0, account })),
+    subjects: pools.map((account) => ({ source: src.source, field: 0, account })),
     deadlineAt: await weekAhead(w),
     values: o.values,
   };
@@ -92,21 +84,19 @@ async function counterPot(
     );
     bakers.push(baker);
   }
-  await measure(cx, p.pot, true, pools, o.growth, ask.deadlineAt);
+  await measure(cx, p.pot, true, pools, o.growth, ask.deadlineAt, src);
   return { cx, p, bakers };
 }
 
-async function q67(w: QWorld, usdc: boolean) {
+/** Which of four pools (67, DAMM v2) or five vaults (70, Kamino) grew most; the last answer is "none grew"; two vaults tie at the greatest. */
+const which = (src: Src, n: number, growth: bigint[], winners: number) => async (w: QWorld, usdc: boolean) => {
   const { cx, p } = await counterPot(w, usdc, {
-    format: Format.MultipleChoice,
-    n: 4,
-    answers: 5,
-    joins: [0, 1, 2, 3],
-    growth: [5n, 50n, 20n, 0n],
+    ...{ format: Format.MultipleChoice, n, answers: n + 1, joins: Array.from({ length: n }, (_, i) => i), growth },
+    src,
   });
   await resolvePot(cx, p);
-  return finish(cx, p, 0b00010, usdc ? "window" : "confirm");
-}
+  return finish(cx, p, winners, usdc ? "window" : "confirm");
+};
 
 async function q100(w: QWorld, usdc: boolean) {
   const { cx, p } = await counterPot(w, usdc, {
@@ -145,42 +135,56 @@ async function q81(w: QWorld, usdc: boolean) {
   }
   const pot = await readPot(cx, p.pot);
   check(pot.guessState === 3, "question 81: the radius is confirmed");
-  const paid = await payPot(cx, p);
+  const paid = await payPot(cx, p, { outcome: "Yes", winners: 1, guess: { measured: 100n, radius: 0n } });
   return `radius ${pot.guess.radiusConfirmed} after ${passes + 1} passes; ${paid.parties} wallets paid as owed`;
 }
 
-/** Question 56: the house's duel of two pools (A grows 50, B 20: A grows more, YES). */
-async function q56(w: QWorld, usdc: boolean) {
-  const cx = await newCx(w, usdc);
-  await switchOn(w, "kind 19, the duel and the counter source", {
-    ...{ features: (usdc ? 256 : 0) | HOUSE, kinds: [19], formats: [Format.Duel], sources: [SubjectSource.DammV2Fees] },
-  });
-  await houseKindsOn(w, [19]);
-  const [a, b] = await addresses(2);
-  await damm(w, a!, 1_000n);
-  await damm(w, b!, 2_000n);
-  const deadlineAt = await weekAhead(w);
-  const operator = (await generateKeyPairSigner()).address;
-  const subject = (pool: Address, group: number) => ({ source: SubjectSource.DammV2Fees, field: 0, group, pool });
-  const q = { format: Format.Duel, subjects: [subject(a!, 0), subject(b!, 1)], deadlineAt, mint: WSOL };
-  const opening = await openCakeCampaign(cx, q, "question 56", { house: true, operators: [operator] });
-  expectOk(await opening.send(), "question 56: the house's opening");
-  const bakers = await twoBakers(cx, opening.campaign, opening.cake);
-  record(cx, "question 56", opening.campaign, [opening.creator.address, ...bakers.map((x) => x.address)]);
-  await advance(w, deadlineAt + 30n - (await nowOf(w)));
-  await damm(w, a!, 1_050n);
-  await damm(w, b!, 2_020n);
-  expectOk(
-    await send(w.rpc, cx.keeper, [await B.buildCounterRecord({ owner: opening.campaign, pools: [a!, b!] })]),
-    "question 56: the measures",
-  );
-  const cake = await resolveCake(cx, opening.campaign, opening.cake);
-  check(cake.winners === 1, "question 56: A grew more, YES");
-  const c = await readCampaign(cx, opening.campaign);
-  check(c.status === Status.InReview && c.outcome === Outcome.Yes, "question 56: YES, in review");
-  await tallyAndFinalize(cx);
-  const paid = await payAll(cx);
-  return `A +50 over B +20, YES; ${paid.parties} wallets paid as owed`;
-}
+/** The house's duel of two pools (a campaign, kind 19): A grows more than B, YES. 56 two DAMM v2 pools, 61 two Kamino vaults, 62 a DAMM v2 pool and a CLMM pool. */
+const duel =
+  (q: string, a: Src, b: Src, base: [bigint, bigint], after: [bigint, bigint]) => async (w: QWorld, usdc: boolean) => {
+    const cx = await newCx(w, usdc);
+    const sources = [a.source, b.source];
+    await switchOn(w, "kind 19, the duel and the counter sources", {
+      ...{ features: (usdc ? 256 : 0) | HOUSE, kinds: [19], formats: [Format.Duel], sources },
+    });
+    await houseKindsOn(w, [19]);
+    const [pa, pb] = await addresses(2);
+    await a.put(w, pa!, base[0]);
+    await b.put(w, pb!, base[1]);
+    const deadlineAt = await weekAhead(w);
+    const operator = (await generateKeyPairSigner()).address;
+    const subject = (pool: Address, src: Src, group: number) => ({ source: src.source, field: 0, group, pool });
+    const question = {
+      format: Format.Duel,
+      subjects: [subject(pa!, a, 0), subject(pb!, b, 1)],
+      deadlineAt,
+      mint: WSOL,
+    };
+    const label = `question ${q}`;
+    const opening = await openCakeCampaign(cx, question, label, { house: true, operators: [operator] });
+    expectOk(await opening.send(), `${label}: the house's opening`);
+    const bakers = await twoBakers(cx, opening.campaign, opening.cake);
+    record(cx, label, opening.campaign, [opening.creator.address, ...bakers.map((x) => x.address)]);
+    await advance(w, deadlineAt + 30n - (await nowOf(w)));
+    await a.put(w, pa!, after[0]);
+    await b.put(w, pb!, after[1]);
+    const counters = await B.buildCounterRecord({ owner: opening.campaign, pools: [pa!, pb!] });
+    expectOk(await send(w.rpc, cx.keeper, [counters]), `${label}: the measures`);
+    const cake = await resolveCake(cx, opening.campaign, opening.cake);
+    check(cake.winners === 1, `${label}: A grew more, YES`);
+    const c = await readCampaign(cx, opening.campaign);
+    check(c.status === Status.InReview && c.outcome === Outcome.Yes, `${label}: YES, in review`);
+    await tallyAndFinalize(cx);
+    const paid = await payAll(cx, { outcome: "Yes" });
+    return `A grew more than B, YES; ${paid.parties} wallets paid as owed`;
+  };
 
-export const counterRuns: Record<string, Scenario> = { "56": q56, "67": q67, "81": q81, "100": q100 };
+export const counterRuns: Record<string, Scenario> = {
+  "56": duel("56", DAMM, DAMM, [1_000n, 2_000n], [1_050n, 2_020n]),
+  "61": duel("61", VAULT, VAULT, [1_000n, 2_000n], [1_600n, 2_100n]),
+  "62": duel("62", DAMM, CLMM, [1_000n, 5_000n], [1_900n, 5_300n]),
+  "67": which(DAMM, 4, [5n, 50n, 20n, 0n], 0b00010),
+  "70": which(VAULT, 5, [10n, 400n, 400n, 0n, 90n], 0b00110),
+  "81": q81,
+  "100": q100,
+};
