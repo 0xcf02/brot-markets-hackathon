@@ -21,6 +21,7 @@ import {
   describeLedgerPost,
   describeSetLedger,
   ledgerExtras,
+  ledgerJoinTail,
   LEDGER_INSTRUCTIONS,
   ROLE_INSTRUCTIONS,
   rolesTailText,
@@ -92,6 +93,10 @@ export function extrasOf(
 ): string | null {
   const fornada = fornadaExtras(type, extra);
   if (fornada !== undefined) return fornada;
+  // Sprint 55's fix round: an R3 campaign's join leads its tail with `LedgerRules`; what follows is checked as for any join.
+  const joinTail = ledgerJoinTail(type, a, extra, ctx);
+  if ("problem" in joinTail) return joinTail.problem;
+  extra = joinTail.rest;
   const ledger = ledgerExtras(type, a, extra, ctx); // Sprint 55
   if (ledger !== undefined) return ledger;
   const pot = potExtras(type, d, a, extra, ctx); // Sprint 49

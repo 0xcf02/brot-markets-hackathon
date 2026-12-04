@@ -78,8 +78,8 @@ export async function buildSetLimits(a: {
 export async function buildSetRoles(a: {
   admin: TransactionSigner;
   roles: RoleKeysArgs;
-  /** Sprint 55 [PROP 4]: "devnet" appends `LedgerRules`, read-only, so a poster cannot be named a role key (`RoleOverlap`); none, today's bytes. */
-  cluster?: Cluster;
+  /** Required, as `buildSetTeam`'s: "devnet" appends `LedgerRules`, read-only (a poster cannot be named a role key, `RoleOverlap`); "mainnet" builds the four. */
+  cluster: Cluster;
 }): Promise<Instruction> {
   const ix = getAdminSetRolesInstruction({ admin: a.admin, config: await configAddress(), roleKeys: a.roles });
   return withLedgerRules(ix, a.cluster);

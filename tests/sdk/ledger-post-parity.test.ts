@@ -318,7 +318,7 @@ describe("R3's builders and the poster as a role, sent as the SDK builds them", 
   test("the role builders carry LedgerRules on devnet: the poster is refused as a role, a team key and the next admin", async () => {
     const { w, poster } = await ledgerWorld();
     const none = P.SYSTEM_PROGRAM_ID as Address;
-    const roles = (cluster?: R.Cluster) =>
+    const roles = (cluster: R.Cluster) =>
       T.buildSetRoles({
         admin: w.admin,
         roles: { creditsAuthority: poster.address, houseOpener: none, voucherAuthority: none },
@@ -333,7 +333,8 @@ describe("R3's builders and the poster as a role, sent as the SDK builds them", 
       await send(w, [await T.buildTransferAdmin({ admin: w.admin, newAdmin: poster.address, cluster: "devnet" })]),
       "RoleOverlap",
     );
-    // Omitted ([PROP 4]): the program skips the check, as today's callers always got.
-    expectOk(await send(w, [await roles()]));
+    // Built for mainnet (four accounts) and sent as built to the devnet binary: the account is REQUIRED there (the fix round, [PROP 4] changed).
+    const bare = await send(w, [await roles("mainnet")], { bare: true });
+    expect(!bare.ok && bare.error.includes("NotEnoughAccountKeys")).toBe(true);
   });
 });

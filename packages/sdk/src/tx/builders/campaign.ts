@@ -29,6 +29,7 @@ import {
   type PoolAccounts,
   type QuestionArgs,
 } from "./opening-accounts";
+import { withLedgerJoin } from "./ledger";
 import { campaignTail, ataAddress, withAccounts, type Usdc } from "./token-tail";
 
 export { DEFAULT_QUESTION_GRID_SECS } from "./opening-accounts";
@@ -123,22 +124,27 @@ export async function buildJoinCampaign(a: {
   maxTurboLamports?: bigint;
   /** Sprint 29: a USDC campaign's mint; the tail pays from the baker's ATA. */
   usdc?: Usdc;
+  /** Sprint 55's fix round: an R3 campaign (a kind 19 Cake with the ledger flag): `LedgerRules` leads the tail, before a USDC tail. */
+  r3?: boolean;
 }): Promise<Instruction> {
-  const ix = getUserJoinCampaignInstruction({
-    baker: a.baker,
-    config: await configAddress(),
-    campaign: a.campaign,
-    vault: await vaultAddress(a.campaign),
-    entry: await entryAddress(a.campaign, a.baker.address),
-    metricAccount: a.metricAccount,
-    join: await joinAddress(a.campaign, a.baker.address, a.joinIndex),
-    solUsdPrice: SOL_USD_ACCOUNT,
-    side: a.side,
-    amount: a.amount,
-    minReturnBps: a.minReturnBps,
-    expectedEntryTotal: a.expectedEntryTotal,
-    maxTurboLamports: a.maxTurboLamports ?? 0n,
-  });
+  const ix = await withLedgerJoin(
+    getUserJoinCampaignInstruction({
+      baker: a.baker,
+      config: await configAddress(),
+      campaign: a.campaign,
+      vault: await vaultAddress(a.campaign),
+      entry: await entryAddress(a.campaign, a.baker.address),
+      metricAccount: a.metricAccount,
+      join: await joinAddress(a.campaign, a.baker.address, a.joinIndex),
+      solUsdPrice: SOL_USD_ACCOUNT,
+      side: a.side,
+      amount: a.amount,
+      minReturnBps: a.minReturnBps,
+      expectedEntryTotal: a.expectedEntryTotal,
+      maxTurboLamports: a.maxTurboLamports ?? 0n,
+    }),
+    a.r3,
+  );
   if (!a.usdc) return ix;
   return withAccounts(ix, await campaignTail(a.usdc, a.campaign, [await ataAddress(a.baker.address, a.usdc.mint)]));
 }

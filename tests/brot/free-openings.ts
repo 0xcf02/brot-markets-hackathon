@@ -47,7 +47,7 @@ export async function setRoles(
     houseOpener: roles.opener ?? P.SYSTEM_PROGRAM_ID,
     voucherAuthority: roles.voucher ?? P.SYSTEM_PROGRAM_ID,
   };
-  expectOk(await send(w, [await buildSetRoles({ admin, roles: roleKeys })]));
+  expectOk(await send(w, [await buildSetRoles({ cluster: "devnet", admin, roles: roleKeys })]));
 }
 
 /** The opening world with a house opener and a credits authority named, and a KOL holding 100 SOL and no record. */

@@ -21,8 +21,10 @@ import { decodeCampaign, decodeEntry, decodeGlobalConfig } from "../read/account
 import { decodeTokenAccount } from "../read/chain/token-account";
 import { U32_MAX } from "../read/math/integers";
 import { configAddress, entryAddress, vaultTokenAddress } from "../read/pdas";
+import { ledgerRulesAddress } from "../read/pdas-questions";
 import { assertDeploy } from "../read/program-data";
 import { fetchRaw, readChainTime, rentExemptMinimum, type SolanaRpc } from "../read/rpc";
+import { isR3Campaign } from "../read/validate/demo-join";
 import { checkJoin, type JoinCheck } from "../read/validate/join";
 import { buildJoinCampaign } from "./builders/campaign";
 import { messageFor } from "./message";
@@ -106,8 +108,21 @@ export async function prepareJoin(a: {
   if (!metric) throw new Error(`the metric account ${campaign.metricAccount} does not exist`);
   const chain = await readChainTime(a.rpc);
   const config = decodeGlobalConfig(configRaw);
+  // Sprint 55's fix round: an R3 campaign's join reads `LedgerRules` and refuses the poster; the account is fetched here (null when it does not exist).
+  const r3 = isR3Campaign(campaign, metric);
+  const ledgerRules = r3 ? await fetchRaw(a.rpc, await ledgerRulesAddress()) : undefined;
   // Sprint 47: the baker, so a kind 19 house demonstration refuses its operators here as the join would.
-  const input = { campaign, config, entry, metric, chain, side: a.side, amount: a.amount, baker: a.baker.address };
+  const input = {
+    campaign,
+    config,
+    entry,
+    metric,
+    chain,
+    side: a.side,
+    amount: a.amount,
+    baker: a.baker.address,
+    ledgerRules,
+  };
   // The campaign's rate never changes after its opening, so the exact surcharge is the bound the baker signs; a Turbo
   // asked for whose surcharge would be 0 stops here (`TurboTooSmall`), never signed as a bound of 0.
   const check = checkJoin({ ...input, expectedEntryTotal: a.expectedEntryTotal, turbo: a.turbo ?? false });
@@ -130,6 +145,7 @@ export async function prepareJoin(a: {
     joinIndex: check.joinIndex,
     maxTurboLamports: check.turbo,
     usdc,
+    r3,
   });
   const message = await messageFor(a.rpc, a.baker, ix);
   const transaction = compileTransaction(message);

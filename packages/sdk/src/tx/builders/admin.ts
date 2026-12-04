@@ -77,8 +77,12 @@ export async function buildInitializeConfig(a: {
 export async function buildSetTeam(a: {
   admin: TransactionSigner;
   team: readonly Address[];
-  /** Sprint 55 [PROP 4]: "devnet" appends `LedgerRules`, read-only, so a poster cannot be named a team key (`RoleOverlap`); none, today's bytes. */
-  cluster?: Cluster;
+  /**
+   * The cluster the instruction is for, REQUIRED since the fix round of Sprint 55 (the fifth account is required in the devnet build): "devnet" appends
+   * `LedgerRules`, read-only, so a poster cannot be named a team key (`RoleOverlap`) and the program does not refuse the instruction for the
+   * missing account; "mainnet" builds the four accounts the mainnet build takes (it has no ledger).
+   */
+  cluster: Cluster;
 }): Promise<Instruction> {
   if (a.team.length > MAX_TEAM) throw new RangeError(`at most ${MAX_TEAM} team keys`);
   const team = [...a.team, ...Array<Address>(MAX_TEAM - a.team.length).fill(ZERO_ADDRESS)];
@@ -121,8 +125,8 @@ export async function buildSetFeeRecipient(a: { admin: TransactionSigner; feeRec
 export async function buildTransferAdmin(a: {
   admin: TransactionSigner;
   newAdmin: Address;
-  /** Sprint 55 [PROP 4]: as `buildSetTeam`'s. */
-  cluster?: Cluster;
+  /** Required, as `buildSetTeam`'s. */
+  cluster: Cluster;
 }): Promise<Instruction> {
   const ix = getAdminTransferAdminInstruction({
     admin: a.admin,
@@ -135,8 +139,8 @@ export async function buildTransferAdmin(a: {
 /** `admin_accept_admin`: the pending admin accepts. */
 export async function buildAcceptAdmin(a: {
   newAdmin: TransactionSigner;
-  /** Sprint 55 [PROP 4]: as `buildSetTeam`'s. */
-  cluster?: Cluster;
+  /** Required, as `buildSetTeam`'s. */
+  cluster: Cluster;
 }): Promise<Instruction> {
   const ix = getAdminAcceptAdminInstruction({ newAdmin: a.newAdmin, config: await configAddress() });
   return withLedgerRules(ix, a.cluster);

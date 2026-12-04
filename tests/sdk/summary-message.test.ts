@@ -120,15 +120,20 @@ describe("the summary reads the signed bytes", () => {
   test("every value an admin act signs is in its words", async () => {
     const [admin, other] = await Promise.all([generateKeyPairSigner(), generateKeyPairSigner()]);
     const params = sdkParams(DEFAULT_PARAMS);
-    const words = async (ix: Promise<Instruction>) => T.summarizeInstructions([await ix]).lines[0];
+    const words = async (ix: Promise<Instruction>) =>
+      T.summarizeInstructions([await ix], { context: { cluster: "devnet" } }).lines[0];
     expect(await words(T.buildSetFeeRecipient({ admin, feeRecipient: other.address }))).toContain(
       `swept to ${other.address}`,
     );
-    expect(await words(T.buildTransferAdmin({ admin, newAdmin: other.address }))).toContain(`Name ${other.address}`);
-    expect(await words(T.buildSetTeam({ admin, team: [admin.address, other.address] }))).toContain(
+    expect(await words(T.buildTransferAdmin({ cluster: "devnet", admin, newAdmin: other.address }))).toContain(
+      `Name ${other.address}`,
+    );
+    expect(await words(T.buildSetTeam({ cluster: "devnet", admin, team: [admin.address, other.address] }))).toContain(
       `${admin.address}, ${other.address}`,
     );
-    expect(await words(T.buildSetTeam({ admin, team: [] }))).toContain("none (then nobody can pause entries)");
+    expect(await words(T.buildSetTeam({ cluster: "devnet", admin, team: [] }))).toContain(
+      "none (then nobody can pause entries)",
+    );
     const setParams = await words(T.buildSetCreationParams({ admin, params }));
     for (const part of [
       "Brot's fee 10.00% of the losing side",

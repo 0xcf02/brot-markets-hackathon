@@ -25,6 +25,8 @@ import {
   entryAddress,
   FEATURES,
   fetchRaw,
+  isR3Campaign,
+  ledgerRulesAddress,
   readChainTime,
   type Campaign,
   type GlobalConfig,
@@ -77,8 +79,22 @@ export async function prepareVoucherEntry(a: {
   const chain = await readChainTime(a.rpc);
   if (!voucherFits(a.voucher, campaign, config, a.wallet, chain.unixTimestamp)) return "this voucher does not fit here";
   const amount = a.voucher.lamports;
+  // Sprint 55's fix round: an R3 campaign's join reads the ledger rules and refuses the poster; the account is fetched here (null when never made).
+  const r3 = isR3Campaign(campaign, metric);
+  const ledgerRules = r3 ? await fetchRaw(a.rpc, await ledgerRulesAddress()) : undefined;
   // Sprint 54: the wallet too, so a house demonstration's operator is refused here with the refusal's words, not at the simulation.
-  const check = checkJoin({ campaign, config, entry, metric, chain, side: sideOf(a.side), amount, turbo: a.turbo, baker: a.wallet });
+  const check = checkJoin({
+    campaign,
+    config,
+    entry,
+    metric,
+    chain,
+    side: sideOf(a.side),
+    amount,
+    turbo: a.turbo,
+    baker: a.wallet,
+    ledgerRules,
+  });
   if (!check.ok) return refusalWords(check.refusal.errorName);
   const floor = (check.estimateBps * BigInt(10_000 - FLOOR_BPS)) / 10_000n;
   const minReturnBps = Number(floor > 4_294_967_295n ? 4_294_967_295n : floor);
@@ -100,6 +116,7 @@ export async function prepareVoucherEntry(a: {
         expectedEntryTotal: check.expectedEntryTotal,
         joinIndex: check.joinIndex,
         maxTurboLamports: check.turbo,
+        r3,
       }),
   });
 }

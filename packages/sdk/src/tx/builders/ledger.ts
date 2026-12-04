@@ -8,9 +8,10 @@
  * Sprint:  55 (lane qw, Part B)
  *
  * A builder checks nothing a program rule decides (A-10): the shape of what it is given (an allowlist of at most four 32-byte hashes, totals of at
- * most two, 32-byte hashes), the PDAs derived here. [PROP 4] How the SDK knows the build has R3: the role builders take an optional `cluster`; given
- * "devnet" (whose build compiles `ledger-post`) they append `LedgerRules`, given "mainnet" or nothing they build today's bytes exactly, so no
- * existing caller changes. The program takes the account as optional too, so a caller that omits it loses only the overlap check.
+ * most two, 32-byte hashes), the PDAs derived here. [PROP 4, changed by Ronaldo 2026-12-03] How the SDK knows the build has R3: the role builders take a
+ * REQUIRED `cluster`; given "devnet" (whose build compiles `ledger-post`) they append `LedgerRules`, given "mainnet" they build the four accounts exactly.
+ * The devnet program requires the account (`NotEnoughAccountKeys` without it). The four joins take it too, first after their listed slots, on an R3 campaign
+ * only (`withLedgerJoin`, `r3`); a campaign that is not R3 takes none.
  */
 import { AccountRole, type Address, type Instruction, type TransactionSigner } from "@solana/kit";
 
@@ -102,14 +103,23 @@ export async function buildLedgerClockRecord(a: { owner: Address; subjectCount: 
 
 /**
  * The accounts a role instruction appends in a build that has R3 (module documentation): `LedgerRules`, read-only; none for a cluster without
- * `LedgerPost` or for no cluster given.
+ * `LedgerPost` (mainnet).
  */
-export async function ledgerRulesTail(cluster: Cluster | undefined) {
-  return cluster !== undefined && clusterHasInstruction(cluster, "LedgerPost")
+export async function ledgerRulesTail(cluster: Cluster) {
+  return clusterHasInstruction(cluster, "LedgerPost")
     ? [{ address: await ledgerRulesAddress(), role: AccountRole.READONLY }]
     : [];
 }
 
 /** `ix` with R3's trailing account when `cluster` has R3. */
-export const withLedgerRules = async (ix: Instruction, cluster: Cluster | undefined): Promise<Instruction> =>
+export const withLedgerRules = async (ix: Instruction, cluster: Cluster): Promise<Instruction> =>
   withAccounts(ix, await ledgerRulesTail(cluster));
+
+/**
+ * The first trailing account of a join on an R3 campaign (a kind 19 campaign whose Cake carries the ledger flag), Sprint 55's fix round:
+ * `LedgerRules`, read-only, AFTER the instruction's listed slots and BEFORE a USDC campaign's token tail; the program refuses the poster there
+ * (`OperatorCannotJoin`). `ix` itself for a campaign that is not R3, which takes no extra account. The four join builders call it with their `r3`.
+ */
+export async function withLedgerJoin(ix: Instruction, r3: boolean | undefined): Promise<Instruction> {
+  return r3 ? withAccounts(ix, [{ address: await ledgerRulesAddress(), role: AccountRole.READONLY }]) : ix;
+}

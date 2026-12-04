@@ -127,16 +127,16 @@ describe("R3's builders against the test kit", () => {
     await expect(T.buildCakeCreate({ payer: s.who, campaign: s.campaign, ask: bare })).rejects.toThrow(RangeError);
   });
 
-  test("the four role builders: today's bytes without a cluster, LedgerRules read-only after them on devnet", async () => {
+  test("the four role builders: the kit's four accounts for mainnet, LedgerRules read-only after them on devnet", async () => {
     const s = await setUp();
     const rules = [await R.ledgerRulesAddress(), AccountRole.READONLY];
     const none = "11111111111111111111111111111111" as Address;
     const roles = { creditsAuthority: none, houseOpener: none, voucherAuthority: none };
     const built = {
-      roles: (cluster?: R.Cluster) => T.buildSetRoles({ admin: s.who, roles, cluster }),
-      team: (cluster?: R.Cluster) => T.buildSetTeam({ admin: s.who, team: [s.poster.address], cluster }),
-      transfer: (cluster?: R.Cluster) => T.buildTransferAdmin({ admin: s.who, newAdmin: s.poster.address, cluster }),
-      accept: (cluster?: R.Cluster) => T.buildAcceptAdmin({ newAdmin: s.who, cluster }),
+      roles: (cluster: R.Cluster) => T.buildSetRoles({ admin: s.who, roles, cluster }),
+      team: (cluster: R.Cluster) => T.buildSetTeam({ admin: s.who, team: [s.poster.address], cluster }),
+      transfer: (cluster: R.Cluster) => T.buildTransferAdmin({ admin: s.who, newAdmin: s.poster.address, cluster }),
+      accept: (cluster: R.Cluster) => T.buildAcceptAdmin({ newAdmin: s.who, cluster }),
     };
     const kit = {
       roles: await setRolesIx(s.who, { credits_authority: none, house_opener: none, voucher_authority: none }),
@@ -145,7 +145,6 @@ describe("R3's builders against the test kit", () => {
       accept: await acceptAdminIx(s.who),
     };
     for (const name of ["roles", "team", "transfer", "accept"] as const) {
-      expect(shape(await built[name]())).toEqual(shape(kit[name]));
       expect(shape(await built[name]("mainnet"))).toEqual(shape(kit[name]));
       const devnetIx = await built[name]("devnet");
       expect(devnetIx.accounts!.slice(-1).map((a) => [a.address, a.role])).toEqual([rules]);
@@ -220,16 +219,16 @@ describe("R3's signed-bytes summaries", () => {
     const s = await setUp();
     const roles = { creditsAuthority: s.who.address, houseOpener: s.who.address, voucherAuthority: s.who.address };
     for (const ix of [
-      await T.buildSetRoles({ admin: s.who, roles }),
-      await T.buildSetTeam({ admin: s.who, team: [s.poster.address] }),
-      await T.buildTransferAdmin({ admin: s.who, newAdmin: s.poster.address }),
-      await T.buildAcceptAdmin({ newAdmin: s.who }),
+      await T.buildSetRoles({ cluster: "mainnet", admin: s.who, roles }),
+      await T.buildSetTeam({ cluster: "mainnet", admin: s.who, team: [s.poster.address] }),
+      await T.buildTransferAdmin({ cluster: "mainnet", admin: s.who, newAdmin: s.poster.address }),
+      await T.buildAcceptAdmin({ cluster: "mainnet", newAdmin: s.who }),
     ]) {
-      // the bare form (no LedgerRules): trusted where no cluster is named or on mainnet, whose build has none; not on devnet, whose program would skip its poster check
+      // the bare form (the four accounts of mainnet's build, built here for "mainnet"): trusted only where the summary is told mainnet; on devnet, whose program REQUIRES the fifth account, and with no cluster told, it is not
       expect(devnet([ix]).trusted).toBe(false);
-      expect(devnet([ix]).lines.join()).toContain("does not carry the ledger rules");
+      expect(devnet([ix]).lines.join()).toContain("a devnet build requires");
       expect(T.summarizeInstructions([ix], { context: { cluster: "mainnet" } }).trusted).toBe(true);
-      expect(T.summarizeInstructions([ix]).trusted).toBe(true);
+      expect(T.summarizeInstructions([ix]).trusted).toBe(false);
       const rules = { address: await R.ledgerRulesAddress(), role: AccountRole.READONLY };
       const with1 = extra(ix, rules);
       const said = devnet([with1]);
@@ -282,6 +281,54 @@ describe("R3's signed-bytes summaries", () => {
     // The program's two refusals the bytes carry: a forbidden word is none of the text's.
     for (const word of ["market", "bet", "devnet", "odds", "race"])
       expect(text.toLowerCase()).not.toMatch(new RegExp(`\\b${word}\\b`));
+  });
+
+  test("a join on an R3 campaign the screen read takes LedgerRules first, read-only, and on devnet only; any other join takes none", async () => {
+    const s = await setUp();
+    const metric = PROGRAM_A;
+    const join = {
+      baker: s.who,
+      campaign: s.campaign,
+      metricAccount: metric,
+      side: P.Side.Yes,
+      amount: 1_000n,
+      minReturnBps: 0,
+    };
+    const terms = { expectedEntryTotal: 0n, joinIndex: 0 };
+    const plain = await T.buildJoinCampaign({ ...join, ...terms });
+    const r3 = await T.buildJoinCampaign({ ...join, ...terms, r3: true });
+    const read = (flags: number, kind = R.ReaderKind.CakeAnswer) => ({
+      campaigns: new Map([
+        [
+          s.campaign as string,
+          new Proxy(
+            { kind, metricAccount: metric, currency: 0 },
+            { get: (t, k) => (k in t ? (t as never)[k] : 0n) },
+          ) as never,
+        ],
+      ]),
+      cakes: new Map([[metric as string, { flags } as never]]),
+    });
+    const said = (ix: Instruction, context: object) =>
+      T.summarizeInstructions([ix], { context, feePayer: s.who.address });
+    const R3 = read(2);
+    expect(said(r3, { cluster: "devnet", ...R3 }).trusted).toBe(true);
+    expect(said(r3, { cluster: "devnet", ...R3 }).trusted).toBe(true);
+    // missing, writable, or not the PDA: not trusted; and not on mainnet or with no cluster told
+    expect(said(plain, { cluster: "devnet", ...R3 }).trusted).toBe(false);
+    expect(said(plain, { cluster: "devnet", ...R3 }).lines.join()).toContain("takes the ledger rules");
+    const rules = { address: await R.ledgerRulesAddress(), role: AccountRole.READONLY };
+    expect(said(extra(plain, { ...rules, role: AccountRole.WRITABLE }), { cluster: "devnet", ...R3 }).trusted).toBe(
+      false,
+    );
+    expect(said(extra(plain, { ...rules, address: s.who.address }), { cluster: "devnet", ...R3 }).trusted).toBe(false);
+    expect(said(r3, { cluster: "mainnet", ...R3 }).trusted).toBe(false);
+    expect(said(r3, R3).trusted).toBe(false);
+    // a campaign that is not R3 (no ledger flag, or another kind, or one the screen did not read) takes no extra account
+    expect(said(plain, { cluster: "devnet", ...read(0) }).trusted).toBe(true);
+    expect(said(r3, { cluster: "devnet", ...read(0) }).trusted).toBe(false);
+    expect(said(r3, { cluster: "devnet", ...read(2, R.ReaderKind.PriceTouch) }).trusted).toBe(false);
+    expect(said(r3, { cluster: "devnet" }).trusted).toBe(false);
   });
 
   test("a rule hash the SDK does not know is told as unknown, never under a known rule's name", async () => {

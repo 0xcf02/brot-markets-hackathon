@@ -121,11 +121,14 @@ describe("sdk builders match the test kit", () => {
         T.buildInitializeConfig({ authority: who, admin: other, feeRecipient: other, params, ...sdkSections() }),
         I.initializeConfigIx({ authority: who, admin: other, feeRecipient: other, params: DEFAULT_PARAMS }),
       ],
-      [T.buildSetTeam({ admin: who, team: [other, who.address] }), I.setTeamIx(who, [other, who.address])],
+      [
+        T.buildSetTeam({ cluster: "mainnet", admin: who, team: [other, who.address] }),
+        I.setTeamIx(who, [other, who.address]),
+      ],
       [T.buildSetCreationParams({ admin: who, params }), I.setCreationParamsIx(who, DEFAULT_PARAMS)],
       [T.buildSetFeeRecipient({ admin: who, feeRecipient: other }), I.setFeeRecipientIx(who, other)],
-      [T.buildTransferAdmin({ admin: who, newAdmin: other }), I.transferAdminIx(who, other)],
-      [T.buildAcceptAdmin({ newAdmin: who }), I.acceptAdminIx(who)],
+      [T.buildTransferAdmin({ cluster: "mainnet", admin: who, newAdmin: other }), I.transferAdminIx(who, other)],
+      [T.buildAcceptAdmin({ cluster: "mainnet", newAdmin: who }), I.acceptAdminIx(who)],
       [T.buildPauseEntries({ teamMember: who }), I.pauseEntriesIx(who)],
       [T.buildResumeEntries({ admin: who }), I.resumeEntriesIx(who)],
       [T.buildOpenCampaign({ creator: who, args: open }), I.openCampaignIx(who, open)],
@@ -210,6 +213,7 @@ describe("sdk builders match the test kit", () => {
       ],
       [
         T.buildSetRoles({
+          cluster: "mainnet",
           admin: who,
           roles: { creditsAuthority: who.address, houseOpener: who.address, voucherAuthority: who.address },
         }),
@@ -331,7 +335,9 @@ describe("sdk builders match the test kit", () => {
     await expect(
       T.buildOpenCampaign({ creator: who, args: { ...args, maxLamports: 0n, expectedParamsVersion: 0 } }),
     ).rejects.toThrow("metric account");
-    await expect(T.buildSetTeam({ admin: who, team: Array(6).fill(who.address) })).rejects.toThrow("at most 5");
+    await expect(T.buildSetTeam({ cluster: "mainnet", admin: who, team: Array(6).fill(who.address) })).rejects.toThrow(
+      "at most 5",
+    );
     const ids = new Set(Array.from({ length: 64 }, () => T.randomCampaignId()));
     expect(ids.size).toBe(64);
     for (const id of ids) expect(id >= 0n && id < 1n << 64n).toBe(true);

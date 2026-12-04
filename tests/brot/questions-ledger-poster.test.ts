@@ -32,16 +32,20 @@ const keys = (sent: Awaited<ReturnType<typeof send>>) =>
   expect(!sent.ok && sent.error.includes("NotEnoughAccountKeys")).toBe(true);
 const fund = (w: World, who: Signer) => w.client.svm.airdrop(who.address, lamports(10_000n * P.SOL));
 
-/** The four role instructions as the IDL shapes them (four accounts), aimed at `key`, and a cancelling transfer. */
+/**
+ * The four role instructions as the IDL shapes them (four accounts: built for "mainnet", whose build has no ledger; the kit adds the fifth in `send`, and
+ * `{ bare: true }` sends the four to the devnet binary to show it refuses them), aimed at `key`, and a cancelling transfer.
+ */
 async function roleFour(w: World & { admin: Signer }, key: Address) {
   return {
     roles: await buildSetRoles({
+      cluster: "mainnet",
       admin: w.admin,
       roles: { creditsAuthority: key, houseOpener: none, voucherAuthority: none },
     }),
-    team: await buildSetTeam({ admin: w.admin, team: [key] }),
-    transfer: await buildTransferAdmin({ admin: w.admin, newAdmin: key }),
-    cancel: await buildTransferAdmin({ admin: w.admin, newAdmin: none }),
+    team: await buildSetTeam({ cluster: "mainnet", admin: w.admin, team: [key] }),
+    transfer: await buildTransferAdmin({ cluster: "mainnet", admin: w.admin, newAdmin: key }),
+    cancel: await buildTransferAdmin({ cluster: "mainnet", admin: w.admin, newAdmin: none }),
   };
 }
 
@@ -72,7 +76,7 @@ describe("R3 poster: the fifth account of the four role instructions is required
   test("the accept refuses a poster too, and a stranger's account in the slot is PdaMismatch", async () => {
     const { w } = await ledgerWorld();
     const next = await generateKeyPairSigner();
-    expectOk(await send(w, [await buildTransferAdmin({ admin: w.admin, newAdmin: next.address })]));
+    expectOk(await send(w, [await buildTransferAdmin({ cluster: "mainnet", admin: w.admin, newAdmin: next.address })]));
     // `admin_set_ledger` refuses the pending admin as the poster, so write it into LedgerRules directly.
     const rules = await P.ledgerRulesPda();
     const account = w.client.svm.getAccount(rules);
@@ -87,7 +91,7 @@ describe("R3 poster: the fifth account of the four role instructions is required
       programAddress: P.PROGRAM_ID,
       space: BigInt(data.length),
     });
-    const accept = await buildAcceptAdmin({ newAdmin: next });
+    const accept = await buildAcceptAdmin({ cluster: "mainnet", newAdmin: next });
     keys(await send(w, [accept], { bare: true }));
     expectError(await send(w, [accept]), "RoleOverlap");
     const wrong: Instruction = { ...accept, accounts: [...(accept.accounts ?? []), ro(w.admin.address)] };

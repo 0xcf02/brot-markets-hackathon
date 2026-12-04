@@ -34,7 +34,7 @@ import type { FetchedAccount } from "../quote";
 import type { ChainTime } from "../rpc";
 import { decodeSealedFee } from "../sealed-fee";
 import { chargeSealedEntry, type SealedCharge } from "../sealed-quote";
-import { demoOperators } from "./demo-join";
+import { demoOperators, posterCannotJoin } from "./demo-join";
 
 export type SealedEntryCheckInput = {
   /** The campaign's address and its account, decoded. */
@@ -58,6 +58,8 @@ export type SealedEntryCheckInput = {
   expectedEntryTotal?: bigint;
   /** The creation rules' version the client will sign; omitted, the config's own. */
   expectedParamsVersion?: number;
+  /** Sprint 55's fix round: the account at `["ledger_rules"]` (`null` when it does not exist), read on an R3 campaign (the poster is barred). */
+  ledgerRules?: FetchedAccount | null;
 };
 
 export type SealedEntryCheck =
@@ -100,6 +102,8 @@ function check(input: SealedEntryCheckInput): Extract<SealedEntryCheck, { ok: tr
   }
   // Sprint 54 (red team L1): the operators' refusal runs on every join path, the sealed entry's included; the sponsor is the baker.
   demoOperators({ campaign, config: input.config, metric: input.metric, baker: input.sponsor });
+  // Sprint 55's fix round: the ledger poster is barred from an R3 campaign at this join too (`join_core.rs`).
+  posterCannotJoin({ campaign, metric: input.metric, baker: input.sponsor, ledgerRules: input.ledgerRules });
   if (input.config.operatingLevel !== OperatingLevel.Normal) refuse("JoinWhilePaused");
   const version = input.config.paramsVersion;
   if ((input.expectedParamsVersion ?? version) !== version) refuse("CreationParamsChanged");

@@ -81,6 +81,7 @@ describe("the v2 section setters", () => {
         P.ConfigChange.Roles,
         () =>
           T.buildSetRoles({
+            cluster: "devnet",
             admin,
             roles: { creditsAuthority: a.address, houseOpener: b.address, voucherAuthority: c.address },
           }),

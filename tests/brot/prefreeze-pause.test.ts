@@ -181,7 +181,7 @@ describe("paused campaign refuses new money, never payouts", () => {
     keep("SponsorAddPrize", await addPrize(w, await fundedWallet(w, 1_000n), a, 500n));
     // Nothing else: a referral link, the team and the creation rules, a second pause, a second config.
     await run("UserLinkReferrer", await B.buildUserLinkReferrer({ referee, referrer: ana.address }));
-    await run("AdminSetTeam", await B.buildSetTeam({ admin, team: team.map((t) => t.address) }));
+    await run("AdminSetTeam", await B.buildSetTeam({ cluster: "devnet", admin, team: team.map((t) => t.address) }));
     const params = F.sdkParams(F.DEFAULT_PARAMS);
     await run("AdminSetCreationParams", await B.buildSetCreationParams({ admin, params }));
     await run("TeamPauseEntries", await B.buildPauseEntries({ teamMember: team[1] }));
@@ -199,7 +199,7 @@ describe("paused campaign refuses new money, never payouts", () => {
       houseOpener: (await fundedWallet(w, 1n)).address,
       voucherAuthority: (await fundedWallet(w, 1n)).address,
     };
-    await run("AdminSetRoles", await B.buildSetRoles({ admin, roles }));
+    await run("AdminSetRoles", await B.buildSetRoles({ cluster: "devnet", admin, roles }));
     await run("AdminSetSwitches", await B.buildSetSwitches({ admin, switches: sections.switches }));
     await run("AdminSetKindParams", await B.buildSetKindParams({ admin, kindParams: { slots: Array(8).fill(0n) } }));
     // Sprint 44: the formats section's setter moves no money, so the pause never stops it (the kit builds it).
@@ -290,8 +290,11 @@ describe("paused campaign refuses new money, never payouts", () => {
     // The admin's own acts, the handover last; the pause holds until the new admin ends it.
     const [newAdmin, newRecipient] = [await fundedWallet(w), await fundedWallet(w, 1n)];
     await run("AdminSetFeeRecipient", await B.buildSetFeeRecipient({ admin, feeRecipient: newRecipient.address }));
-    await run("AdminTransferAdmin", await B.buildTransferAdmin({ admin, newAdmin: newAdmin.address }));
-    await run("AdminAcceptAdmin", await B.buildAcceptAdmin({ newAdmin }));
+    await run(
+      "AdminTransferAdmin",
+      await B.buildTransferAdmin({ cluster: "devnet", admin, newAdmin: newAdmin.address }),
+    );
+    await run("AdminAcceptAdmin", await B.buildAcceptAdmin({ cluster: "devnet", newAdmin }));
     expect((await F.readConfig(w)).operating_level).toBe(P.OperatingLevel.EntriesHalted);
     await run("AdminResumeEntries", await B.buildResumeEntries({ admin: newAdmin }));
 
