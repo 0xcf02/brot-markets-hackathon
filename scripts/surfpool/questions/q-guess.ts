@@ -29,7 +29,7 @@ export const CROWD: [bigint, bigint][] = [
 export const RIGHT = E8 / 2n;
 
 /** The pot of question 79 opened, the crowd placed, the measure recorded; returns what `resolve` needs. */
-export async function guessToMeasure(w: QWorld, usdc: boolean) {
+export async function guessToMeasure(w: QWorld, usdc: boolean, topUp = false) {
   const cx = await potStart(w, usdc, [Format.Guess]);
   track("SOL");
   const ask: PotAsk = {
@@ -41,11 +41,17 @@ export async function guessToMeasure(w: QWorld, usdc: boolean) {
   };
   const p = await openPot(cx, ask, "question 79");
   const unit = unitOf(cx);
-  for (const [g, u] of CROWD)
-    expectOk(await joinPot(cx, await newBaker(cx, p), p, 0, u * unit, { guess: g * E8 }), `guess ${g}`);
+  const bakers = [];
+  for (const [g, u] of CROWD) {
+    const baker = await newBaker(cx, p);
+    expectOk(await joinPot(cx, baker, p, 0, u * unit, { guess: g * E8 }), `guess ${g}`);
+    // A top-up joins the same guess again: the entry then has two joins to read.
+    if (topUp && g !== 120n) expectOk(await joinPot(cx, baker, p, 0, unit, { guess: g * E8 }), `top-up ${g}`);
+    bakers.push(baker);
+  }
   await advance(w, ask.deadlineAt + 30n - (await nowOf(w)));
   await recordAll(cx, p, "measure", ["SOL"], [MEASURED]);
-  return { cx, p };
+  return { cx, p, bakers };
 }
 
 async function q79(w: QWorld, usdc: boolean) {

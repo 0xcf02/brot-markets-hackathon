@@ -90,7 +90,7 @@ async function judged(pot: Pot, e: PotEntry, owned: Owned[], p: PotRef): Promise
 }
 
 /** Tallies, finalizes, settles every entry, collects, pays the share and the prize and closes; then counts. */
-export async function payPot(cx: Cx, p: PotRef) {
+export async function payPot(cx: Cx, p: PotRef, o: { finalized?: boolean } = {}) {
   const { w } = cx;
   const usdc = cx.usdc ? { mint: w.mint } : undefined;
   const tx = async (label: string, ix: Awaited<ReturnType<typeof B.buildPotFinalize>>) =>
@@ -113,7 +113,7 @@ export async function payPot(cx: Cx, p: PotRef) {
         }),
       );
   }
-  await tx("pot_finalize", await B.buildPotFinalize({ pot: p.pot }));
+  if (!o.finalized) await tx("pot_finalize", await B.buildPotFinalize({ pot: p.pot }));
   const owed = await potExpected(cx, p);
   const tokens = await tokenAccounts(w, cx.made);
   const before = await money(w, cx.made, tokens);
