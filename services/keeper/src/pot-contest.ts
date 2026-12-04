@@ -7,7 +7,7 @@
  *          later read can prove (a counter, a pool), sends the question to stage 2 and alerts the team once (`contest_reread_differs`); a page
  *          that agrees but leaves records moves the cursor and the next page follows next cycle. A price Cake whose proofs cannot all be had
  *          is re-read with none, which the program sends to stage 2, and alerted once (decision 21, as kind 19). A race's touch the book lacked
- *          (`scan.late`) goes as the search proof on the completing page; a search the program refuses is dropped and told once, so a
+ *          (`scan.late`, kept until the pot is final, its proof found again after a restart: pot-reread-page.ts) goes as the search proof on the completing page; a search the program refuses is dropped and told once, so a
  *          bad search never blocks the page that proves the rest. Sends go through the landing (behind KEEPER_SETTLE; off: simulate and alert).
  *          Cost: one simulation through RPC B a pot-try, one send; a pot waiting for its timelock simulates once (the wait is learnt from the refusal).
  *          With KEEPER_SETTLE off a page that simulates fine is NOT sent, and the pot waits `NOT_SENT_WAIT_SECS` (10 minutes) before its next try

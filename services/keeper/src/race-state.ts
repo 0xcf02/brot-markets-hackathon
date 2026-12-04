@@ -10,12 +10,17 @@
  *          fact: it carries the program, the cluster and each scan's Cake creation, a file of another program or cluster, of an
  *          older format or that does not parse is ignored with a log line, and what is loaded is checked against the Cake before
  *          its first use (race-vet.ts). A minute is never "scanned" by being skipped: a hole is unread, and counts.
- *          Since Sprint 56 the file also keeps `late` (a record the program refused because the book had closed: the alert and the search
- *          proof of the completing page both read it, and a restart used to forget it); an older file, with no `late`, loads as none.
- * Version: 0.3.0 (Sprint 56: `late` kept; 0.2.0, the delta round; 0.1.0, the fix round)
+ *          Since Sprint 56 the file also keeps `late` (a record the program refused because the book had closed), and a scan with a `late` is
+ *          kept, apart from the open races', until its pot is final (race-keep.ts), because the stage-1
+ *          page offers that touch as the program's search proof (pot-reread-page.ts), which the page finds again from the chain after a
+ *          restart (the proofs are not kept). A restart used to forget it. An older file, with no `late`, loads as none; a `late` that fits no
+ *          subject of the Cake is dropped when used (race-vet.ts `lateFits`).
+ * Version: 0.4.0 (Sprint 56's fix round: kept past the resolution; 0.3.0, Sprint 56: `late` kept; 0.2.0, the delta round; 0.1.0, the fix round)
  * Sprint:  51 (lane qs: the delta round); 56 (lane qc)
  */
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+
+import { CAKE_MAX_SUBJECTS } from "@brot/sdk/tx";
 
 export const MINUTE_SECS = 60n;
 
@@ -115,7 +120,13 @@ const VERSION = 2;
 function lateOf(stored: unknown): RaceScan["late"] {
   if (!Array.isArray(stored) || stored.length !== 2) return null;
   const [subject, minute] = stored as [unknown, unknown];
-  if (!Number.isInteger(subject) || (subject as number) < 0 || typeof minute !== "string" || !/^\d+$/.test(minute))
+  if (
+    !Number.isInteger(subject) ||
+    (subject as number) < 0 ||
+    (subject as number) >= CAKE_MAX_SUBJECTS ||
+    typeof minute !== "string" ||
+    !/^\d+$/.test(minute)
+  )
     return null;
   return { subject: subject as number, minute: BigInt(minute) };
 }
@@ -166,11 +177,15 @@ export function saveRaceState(path: string, scans: RaceScans, log: Log, meta: Ra
   }
 }
 
-/** The scans of Cakes no longer open are forgotten (a closed pot's frontier is of no use). */
-export function pruneScans(scans: RaceScans, open: ReadonlySet<string>): boolean {
+/** The scans of Cakes no longer open are forgotten, but a scan with a `late` stays while its pot is in `kept` (a closed pot's frontier is of no use). */
+export function pruneScans(
+  scans: RaceScans,
+  open: ReadonlySet<string>,
+  kept: ReadonlySet<string> = new Set(),
+): boolean {
   let changed = false;
-  for (const at of [...scans.keys()])
-    if (!open.has(at)) {
+  for (const [at, scan] of [...scans])
+    if (!open.has(at) && !(kept.has(at) && scan.late !== null)) {
       scans.delete(at);
       changed = true;
     }

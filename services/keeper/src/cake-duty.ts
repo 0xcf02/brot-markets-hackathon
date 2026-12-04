@@ -21,6 +21,7 @@ import { closedRace, racePass, watchRaces } from "./race-pass";
 import { bookOpen, isRace } from "./race-rules";
 import { resolve } from "./cake-resolve";
 import { liveMissing } from "./race-live";
+import { lateKept } from "./race-keep";
 import type { CakeMemory } from "./cake-memory";
 import { gather, recordMoments, type Moment } from "./cake-moments";
 import { noKeyMarks } from "./cake-nokey";
@@ -180,7 +181,7 @@ export async function cakeDuties(
   }
   if (deps.price && moments.size > 0)
     report.recorded += await recordMoments({ deps, landing, nowMs, report, alert, now, inBudget }, moments);
-  if (!races) await racePass(deps, raceTasks, view.pots ? open : null, report);
+  if (!races) await racePass(deps, raceTasks, view.pots ? open : null, report, lateKept(view.pots));
   return report;
 }
 
