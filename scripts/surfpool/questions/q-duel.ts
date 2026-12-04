@@ -1,7 +1,7 @@
 /**
  * Purpose: questions 53, 54 and 55 on kind 19 (the Cake, F3 duels; QUESTION-FORMATS-SPEC 6.3) on the surfnet, in SOL and USDC:
  *          53 "SOL rises more than ETH over a week" on price proofs, 55 "whose stake pool's yield grows more" on the captured
- *          devnet pools (written at their addresses, with their last update and total moved by hand each epoch, as the stake
+ *          captured mainnet pools (written at their addresses, with their last update and total moved by hand each epoch, as the stake
  *          pool program is not on an offline surfnet), 54 "BONK rises more than WIF" which the devnet build REFUSES
  *          (`FeedNotOnList`: Brot's Pyth key does not fetch them, QUESTION-FORMATS-SPEC 3.2): its settlement stays on the host
  *          test (programs/brot-markets/tests/values_cake_bounds.rs) and here only the refusal is run. The LiteSVM references
@@ -12,7 +12,14 @@
 import { Format, Outcome, SubjectSource, Status } from "@brot/sdk/read";
 
 import { expectRefusal, expectOk, clock } from "../../validator/rpc";
-import { contestAndReread, newCx, readCampaign, record as recordCampaign, tallyAndFinalize, twoBakers } from "./campaign-flow";
+import {
+  contestAndReread,
+  newCx,
+  readCampaign,
+  record as recordCampaign,
+  tallyAndFinalize,
+  twoBakers,
+} from "./campaign-flow";
 import { payAll } from "./campaign-pay";
 import { openCakeCampaign, record, resolveCake } from "./cake-flow";
 import { E8, feedOf, fresh, minuteOf, proofsAt } from "./prices";

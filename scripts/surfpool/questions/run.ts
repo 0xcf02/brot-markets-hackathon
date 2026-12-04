@@ -38,10 +38,15 @@ for (const q of only) {
   for (const currency of currencies) {
     const started = Date.now();
     const w = await openWorld(SLOT_MS[q]);
+    const slot0 = await w.rpc.call<number>("getSlot");
     try {
       say("run", `question ${q} in ${currency.toUpperCase()}`);
       const report = await scenario(w, currency === "usdc");
-      say("pass", `question ${q} ${currency}: ${report} (${Math.round((Date.now() - started) / 1000)} s)`);
+      const slot1 = await w.rpc.call<number>("getSlot");
+      say(
+        "pass",
+        `question ${q} ${currency}: ${report} (${Math.round((Date.now() - started) / 1000)} s, slots ${slot0} to ${slot1})`,
+      );
     } catch (error) {
       failed += 1;
       console.error(`[fail] question ${q} ${currency}: ${error instanceof Error ? error.message : String(error)}`);

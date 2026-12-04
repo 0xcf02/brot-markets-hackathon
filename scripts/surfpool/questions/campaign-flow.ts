@@ -11,7 +11,16 @@
 import type { Address, KeyPairSigner } from "@solana/kit";
 import { generateKeyPairSigner } from "@solana/kit";
 
-import { ContestStage, decodeCampaign, decodeEntry, PROGRAM_ID, Status, Tier, type Campaign } from "@brot/sdk/read";
+import {
+  ContestDecision,
+  ContestStage,
+  decodeCampaign,
+  decodeEntry,
+  PROGRAM_ID,
+  Status,
+  Tier,
+  type Campaign,
+} from "@brot/sdk/read";
 import * as B from "@brot/sdk/tx";
 
 import * as P from "../../../tests/brot/program";
@@ -163,8 +172,19 @@ export async function contestAndReread(cx: Cx, campaign: Address, metric: Addres
   await tallyAll(cx);
   const stage = await readCampaign(cx, campaign);
   await advance(w, stage.contestEndsAt - (await nowOf(w)) + 5n);
-  const sent = await send(w.rpc, cx.keeper, [await B.buildRereadCampaign({ campaign, metricAccount: metric, extraProofs: extra })]);
+  const sent = await send(w.rpc, cx.keeper, [
+    await B.buildRereadCampaign({ campaign, metricAccount: metric, extraProofs: extra }),
+  ]);
   expectOk(sent, "reread_campaign");
-  const after = await readCampaign(cx, campaign);
-  if (after.status !== Status.Settling) throw new Error(`the re-read left the campaign in status ${after.status}`);
+  let after = await readCampaign(cx, campaign);
+  if (after.status === Status.Contested) {
+    // The re-read could not prove the result by itself (a Clock read long after the deadline): stage 2, the admin decides.
+    const decide = await B.buildAdminDecideContest({
+      ...{ admin: w.admin, campaign, decision: ContestDecision.Confirm, noteHash: new Uint8Array(32).fill(9) },
+    });
+    expectOk(await send(w.rpc, w.admin, [decide]), "admin_decide_contest");
+    after = await readCampaign(cx, campaign);
+  }
+  if (after.status !== Status.Settling) throw new Error(`the contest left the campaign in status ${after.status}`);
+  return after.contestStage;
 }

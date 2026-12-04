@@ -24,6 +24,7 @@ import {
   resolvePot,
   review,
   unitOf,
+  type Ending,
   type PotRef,
 } from "./pot-flow";
 import { payPot } from "./pot-pay";

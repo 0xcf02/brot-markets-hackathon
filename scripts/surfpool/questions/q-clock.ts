@@ -13,7 +13,16 @@ import type { Address } from "@solana/kit";
 import { CLOCK_SYSVAR_ID, EPOCH_SCHEDULE_SYSVAR_ID, Outcome, Status, VoidReason } from "@brot/sdk/read";
 
 import { clock, expectOk, send } from "../../validator/rpc";
-import { contestAndReread, newCx, openKind, readCampaign, record, resolve, tallyAndFinalize, twoBakers } from "./campaign-flow";
+import {
+  contestAndReread,
+  newCx,
+  openKind,
+  readCampaign,
+  record,
+  resolve,
+  tallyAndFinalize,
+  twoBakers,
+} from "./campaign-flow";
 import { payAll } from "./campaign-pay";
 import { fresh } from "./prices";
 import type { Scenario } from "./scenarios";
