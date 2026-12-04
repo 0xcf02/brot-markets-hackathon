@@ -24,7 +24,7 @@ export function openRoutes(a: { w: OpeningWorld; wallet: KeyPairSigner }) {
   return {
     "/team-wallet": async ({ on }: Body) => {
       const team = on === "1" ? [w.team.address, wallet.address] : [w.team.address];
-      expectOk(await send(w, [await buildSetTeam({ admin: w.admin, team })]));
+      expectOk(await send(w, [await buildSetTeam({ cluster: "devnet", admin: w.admin, team })]));
       return { ok: true };
     },
     "/sol-price": ({ age }: Body) => {

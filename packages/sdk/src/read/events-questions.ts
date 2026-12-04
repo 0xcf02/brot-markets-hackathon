@@ -17,7 +17,7 @@ export type QuestionEventPayloads = {
   PotOpened: T.PotOpened;
   PotJoined: T.PotJoined;
   PotPrizeAdded: T.PotPrizeAdded;
-  /** Two lengths: 455 bytes (since Sprint 51) with the touch book's close, 447 before it, where `bookClosesAt` is `null`. */
+  /** Three lengths: 495 bytes (since Sprint 55) with an R3 post's data hash and crossing slot, 455 (since Sprint 51) without them (zero), 447 before Sprint 51, where `bookClosesAt` is `null`. */
   CakeRecorded: Omit<T.CakeRecorded, "bookClosesAt"> & { bookClosesAt: bigint | null };
   CakeResolved: T.CakeResolved;
   PotConfirmed: T.PotConfirmed;
@@ -44,11 +44,25 @@ type Row = { [N in keyof QuestionEventPayloads]: readonly [N, number, FixedSizeD
  * generated decoder's, read in the same order, so a layout change of the first 447 bytes is caught by the contract test.
  */
 const CAKE_RECORDED_NEW = T.getCakeRecordedDecoder();
-export const CAKE_RECORDED_OLD_SIZE = CAKE_RECORDED_NEW.fixedSize - 8;
+export const CAKE_RECORDED_OLD_SIZE = CAKE_RECORDED_NEW.fixedSize - 48;
+/** The 455-byte `CakeRecorded` of Sprints 51 to 54: no `data_hash` and `crossing_slot`, read as zero. */
+export const CAKE_RECORDED_MID_SIZE = CAKE_RECORDED_NEW.fixedSize - 40;
+export const CAKE_RECORDED_MID: FixedSizeDecoder<QuestionEventPayloads["CakeRecorded"]> = {
+  fixedSize: CAKE_RECORDED_MID_SIZE,
+  read(bytes, offset) {
+    const padded = new Uint8Array(CAKE_RECORDED_NEW.fixedSize);
+    padded.set(bytes.subarray(offset, offset + CAKE_RECORDED_MID_SIZE));
+    const [value] = CAKE_RECORDED_NEW.read(padded, 0);
+    return [value, offset + CAKE_RECORDED_MID_SIZE];
+  },
+  decode(bytes, offset = 0) {
+    return this.read(bytes, offset)[0];
+  },
+};
 export const CAKE_RECORDED_OLD: FixedSizeDecoder<QuestionEventPayloads["CakeRecorded"]> = {
   fixedSize: CAKE_RECORDED_OLD_SIZE,
   read(bytes, offset) {
-    // The 455-byte decoder over the old bytes plus eight zero bytes: the same fields in the same order, the last unread.
+    // The 495-byte decoder over the old bytes plus zero bytes: the same fields in the same order, the last three unread.
     const padded = new Uint8Array(CAKE_RECORDED_NEW.fixedSize);
     padded.set(bytes.subarray(offset, offset + CAKE_RECORDED_OLD_SIZE));
     const [value] = CAKE_RECORDED_NEW.read(padded, 0);

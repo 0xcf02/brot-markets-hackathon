@@ -72,7 +72,7 @@ describe("the summary of a pot", () => {
       await T.buildHousePotOpen({ opener: who, ask: ASK, questionKey: KEY, expectedParamsVersion: 6, operators: [op] }),
     );
     expect([house.trusted, house.lamportsAtMost]).toEqual([true, 0n]);
-    expect(house.text).toContain(`a house demonstration whose operators ${op} may not join`);
+    expect(house.text).toContain(`a house demonstration whose operator 1 ${op} may not join`);
     // USDC is in the opening's own bytes: units, and no lamports but rents.
     const usdc = one(await T.buildPotOpen({ ...open, tier: R.Tier.Loaf, maxLamports: 500_000_000n, usdc: { mint } }));
     expect([usdc.trusted, usdc.lamportsAtMost, usdc.units]).toEqual([true, 0n, 500_000_000n]);

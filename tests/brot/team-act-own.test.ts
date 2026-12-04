@@ -60,7 +60,7 @@ describe("a team act on the signer's own campaign", () => {
     expectOk(await join(w, yes, campaign, { side: P.Side.Yes, amount: P.SOL }));
     expectOk(await join(w, no, campaign, { side: P.Side.No, amount: 2n * P.SOL }));
     const team = [w.creator.address, w.team.address];
-    expectOk(await send(w, [await buildSetTeam({ admin: w.admin, team })]));
+    expectOk(await send(w, [await buildSetTeam({ cluster: "devnet", admin: w.admin, team })]));
     await resolveNo(w, campaign);
     await refusedOwnActs(w, w.creator, campaign);
     // Every baker tallied, the window ends with no act; finalize takes the snapshot, the Loaf's 1% share its creator's.

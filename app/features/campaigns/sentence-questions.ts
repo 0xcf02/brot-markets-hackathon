@@ -43,7 +43,52 @@ export const QUESTION_KIND_LABEL: Record<string, string> = {
   ClockAtLeast: "Clock",
   StakeShareAtLeast: "Stake share",
   CakeAnswer: CAKE_COPY.kind,
+  DammV2FeesAtLeast: "Pool fees",
+  AmmLockedLpAtLeast: "Locked LP",
+  ClmmFeesAtLeast: "Pool fees",
+  DbcGraduatedWithin: "Fast graduation",
+  PepperGraduated: "Graduation",
+  KaminoVaultFeesAtLeast: "Vault fees",
+  HubBurnedAtLeast: "Buyback burn",
 };
+
+/** Lamports as SOL, exact to the lamport and without trailing zeros: 17,000,000,000n → "17", 17,500,000,000n → "17.5". */
+const sol = (lamports: bigint) => {
+  const cents = (lamports % 1_000_000_000n).toString().padStart(9, "0").replace(/0+$/, "");
+  return `${lamports / 1_000_000_000n}${cents ? `.${cents}` : ""} SOL`;
+};
+
+/** The sentence of a house demonstration by its kind; `null` for any other kind. Never "market", "bet" or "devnet". */
+function counterParts(
+  input: SentenceInput,
+  account: SentencePart,
+  target: (format: (value: bigint) => string) => SentencePart,
+): SentencePart[] | null {
+  switch (input.kind) {
+    case ReaderKind[ReaderKind.DammV2FeesAtLeast]:
+      return ["The pool ", account, " books at least ", target(sol), " in protocol fees"];
+    case ReaderKind[ReaderKind.AmmLockedLpAtLeast]:
+      return ["The pool ", account, " has at least ", target(grouped), " LP units locked"];
+    case ReaderKind[ReaderKind.ClmmFeesAtLeast]:
+      return ["The pool ", account, " collects at least ", target(sol), " in fees"];
+    case ReaderKind[ReaderKind.DbcGraduatedWithin]:
+      return [
+        "The launch curve ",
+        account,
+        " completes within ",
+        target((v) => `${grouped(v)} seconds`),
+        " of its launch",
+      ];
+    case ReaderKind[ReaderKind.PepperGraduated]:
+      return ["The pepper_curve token ", account, " graduates"];
+    case ReaderKind[ReaderKind.KaminoVaultFeesAtLeast]:
+      return ["The vault ", account, " charges at least ", target(grouped), " in performance fees"];
+    case ReaderKind[ReaderKind.HubBurnedAtLeast]:
+      return ["The buyback burns at least ", target(grouped), " tokens"];
+    default:
+      return null;
+  }
+}
 
 /** Template v1's parts for kinds 9 and 10; `null` for any other kind, or a Clock campaign on no Clock sysvar. */
 export function questionParts(input: SentenceInput, account: SentencePart): SentencePart[] | null {
@@ -60,6 +105,9 @@ export function questionParts(input: SentenceInput, account: SentencePart): Sent
   }
   if (input.kind === ReaderKind[ReaderKind.StakeShareAtLeast])
     return ["Validator ", account, " holds at least ", target(percentOfBps), "% of the stake in ", ...epochOf(input)];
+  // Sprint 55 [PROP]: the house demonstrations of kinds 11 to 15, 17 and 18, each by its one counter.
+  const counted = counterParts(input, account, target);
+  if (counted !== null) return counted;
   // Sprint 47: kind 19's sentence is its Cake's (@/features/cake/view.ts), passed as `accountName` once read.
   if (input.kind === ReaderKind[ReaderKind.CakeAnswer])
     return [{ slot: "target", value: input.accountName ?? CAKE_COPY.unread }];

@@ -40,7 +40,9 @@ import { charge, checkHandler, type PotOpenCheckInput, type PotOpenPath } from "
 
 export type { PotOpenCheckInput, PotOpenPath };
 import { isAbsoluteRace, checkRaceBirth, checkStampBounds, checkWhenBirth } from "./pot-birth-new";
+import { counterSubjectsAtBirth } from "./cake-counters";
 import { checkPotFields, checkPotShape } from "./pot-shape";
+import { potOnCounters } from "./pot-shape-counters";
 import { isNewPotFormat } from "./pot-shape-new";
 import { checkCurvesBirth, checkPotShapeStamps, isStampsAsk, potStampHouseDemo } from "./pot-shape-stamps";
 
@@ -74,7 +76,9 @@ async function check(i: PotOpenCheckInput): Promise<Extract<PotOpenCheck, { ok: 
   // Sprint 51: the four new formats check their own shape, on stamps too (`opening_new::check_shape`).
   const source =
     stamps && !isNewPotFormat(ask.format) ? checkPotShapeStamps(ask, formats) : checkPotShape(ask, formats);
-  if (stamps) potStampHouseDemo(i.path, i.operators);
+  // Sprint 54: a counter is cheap to move, so it opens only as a house demonstration that names an operator (as a curve's).
+  const counted = potOnCounters(ask, source);
+  if (stamps || counted) potStampHouseDemo(i.path, i.operators);
   if (i.path !== "house" && ((formats.publicSources >>> source) & 1) === 0) refuse("SourceNotPublic");
   const { payment, minEntry } = charge(i, config, currency, tier);
   if (i.accounts.cake !== null && i.accounts.cake.owner === PROGRAM_ID) refuse("DuplicateQuestion");
@@ -89,13 +93,17 @@ async function check(i: PotOpenCheckInput): Promise<Extract<PotOpenCheck, { ok: 
   if (!windowOk || close - opens < BigInt(formats.cakeMinEntrySecs)) refuse("WindowOutOfRange");
   const review = reviewWindowSecs(now, deadline, config.schedule);
   checkPriceSubjects(ask, cluster, opens, deadline);
-  const subjects = potStoredSubjects(ask, cluster);
+  let subjects = potStoredSubjects(ask, cluster);
+  // The counters' baselines are read at this slot, into each subject's record (`counters_birth::at_birth`, the pools passed first).
+  if (counted) subjects = counterSubjectsAtBirth(ask, formats, i.pools ?? [], subjects).subjects;
   const keyOf = (s: (typeof subjects)[number]) =>
     bytesToHex(s.source === SubjectSource.PythPrice ? s.feedId : keyBytes(s.account));
   checkOrder(subjects, keyOf);
   if (stamps) checkCurvesBirth(ask, i.curves);
   // Sprint 52: a guess on a price is a level as F5's: the feed's live account at birth, no answer decided (it names no bound).
-  if (ask.format === Format.Ranges || ask.format === Format.Guess) {
+  if (counted) {
+    // A counter reads nothing else at birth (`opening_new::birth`: F7 on a counter and F4 and F11 fall to `Ok`).
+  } else if (ask.format === Format.Ranges || ask.format === Format.Guess) {
     if (source === SubjectSource.PythPrice)
       await checkLevelBirth({ ask, subjects, live: i.live ?? null, config, chain });
     else checkClockBirth({ ask, content, chain, pace: i.pace ?? null, projected: projectedStart });

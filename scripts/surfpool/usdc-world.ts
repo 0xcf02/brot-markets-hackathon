@@ -60,7 +60,7 @@ export async function startUsdcWorld(): Promise<UsdcWorld> {
     houseOpener: SYSTEM_PROGRAM_ID,
     voucherAuthority: voucherAuthority.address,
   };
-  expectOk(await send(rpc, admin, [await buildSetRoles({ admin, roles })]), "admin_set_roles");
+  expectOk(await send(rpc, admin, [await buildSetRoles({ admin, roles, cluster: "devnet" })]), "admin_set_roles");
   const read = decodeGlobalConfig((await account(rpc, await configAddress()))!);
   const switches = { ...read.switches, featuresEnabled: read.switches.featuresEnabled | V1_SWITCHES };
   expectOk(await send(rpc, admin, [await buildSetSwitches({ admin, switches })]), "admin_set_switches");

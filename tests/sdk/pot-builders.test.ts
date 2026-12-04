@@ -131,7 +131,7 @@ describe("the pot's builders", () => {
     // so no builder makes a transaction that cannot land (red team L1).
     const priced = [{ source: R.SubjectSource.PythPrice, account: pot }];
     await expect(refused({ ...QUESTION.sdk, subjects: priced })).rejects.toThrow(
-      "only a question on DBC curves passes a subject account",
+      "only a question on DBC curves or on counters passes a subject account",
     );
     await expect(refused({ ...QUESTION.sdk, livePrices: [pot] })).rejects.toThrow("takes no live price list");
     await expect(refused({ ...QUESTION.sdk, values: Array(9).fill(1n) })).rejects.toThrow("at most 8 values");

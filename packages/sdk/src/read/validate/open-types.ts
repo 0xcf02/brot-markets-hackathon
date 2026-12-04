@@ -59,6 +59,8 @@ export type OpenCampaignCheckInput = {
     pools: readonly (RawAccount | null)[];
     pace?: EpochPace;
     operators?: readonly Address[];
+    /** Sprint 55, an R3 question: the `LedgerRules` account read at its PDA, `null` where it does not exist (`ledger_birth::rule_allowed`). */
+    ledgerRules?: RawAccount | null;
   };
 };
 

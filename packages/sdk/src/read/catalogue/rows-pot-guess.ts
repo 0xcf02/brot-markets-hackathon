@@ -47,7 +47,7 @@ export const POT_GUESS_ROWS: readonly CatalogueRow[] = [
     n: 81,
     status: "H",
     devnetBuildOpens: false,
-    why: "a house demonstration waiting for the client's counter subjects: the program reads a pool's fees as a pot's subject since Sprint 54, the SDK's builders and summary do not name them yet, so the guess opens on a Pyth price only through this client",
+    why: "a house demonstration on a counter (the program reads a pool's fees as a pot's subject since Sprint 54, the client's builders and summary since Sprint 55): only the house opens it, with an operator key named; the site shows no page for it yet",
     kind: null,
     format: "F7",
     reads: ["VDF", "S2"],

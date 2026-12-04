@@ -19,12 +19,18 @@
 import { VoidReason } from "@brot/sdk/read";
 
 import { CAKE_COPY, CAKE_VOID, cakeCondition, cakeRule, type CakeTerms } from "@/features/cake/copy";
+import { QUESTION_COUNTER_NAMES } from "./copy-question-kinds";
 import { STATES, VOID_REASON } from "./copy-states";
 
 /** What decides a rule's words: the kind, for the Clock what it counts, and since Sprint 47 kind 19's two answers. */
 type Terms = { name: string; target: string; deadline: string; epoch: string; counts?: "slot" | "epoch" } & CakeTerms;
 
-export const QUESTION_KIND_NAMES = { clock: "Clock", "stake-share": "Stake share", cake: CAKE_COPY.kind } as const;
+export const QUESTION_KIND_NAMES = {
+  clock: "Clock",
+  "stake-share": "Stake share",
+  cake: CAKE_COPY.kind,
+  ...QUESTION_COUNTER_NAMES,
+} as const;
 
 const PACE =
   "Nobody moves the Clock: the network's own pace decides when, and entries lock once the target is reached or once the program's bounds on that pace (200 ms to 1 s a slot) already decide the answer.";

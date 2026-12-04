@@ -87,12 +87,12 @@ export const CAKE_ROWS: readonly CatalogueRow[] = [
   ),
   cakeRow(55, "D", ["VSP", "S2"], Unit.LamportsPerToken, true, {
     en: [
-      "Devnet's JitoSOL pool or azFVdHtA…: whose SOL per token rises more, in %, from one epoch to a later one",
+      "The network's JitoSOL pool or azFVdHtA…: whose SOL per token rises more, in %, from one epoch to a later one",
       "JitoSOL or bSOL: whose SOL per token rises more, in %, from epoch 1098 to epoch 1100?",
       "stake pool A against B, by SOL per token",
     ],
     pt: [
-      "A pool JitoSOL da devnet ou azFVdHtA…: o SOL por token de qual sobe mais, em %, de uma época a outra mais adiante",
+      "A pool JitoSOL da rede ou azFVdHtA…: o SOL por token de qual sobe mais, em %, de uma época a outra mais adiante",
       "JitoSOL ou bSOL: o SOL por token de qual sobe mais, em %, da época 1098 à época 1100?",
       "stake pool A contra B, pelo SOL por token",
     ],
@@ -101,12 +101,12 @@ export const CAKE_ROWS: readonly CatalogueRow[] = [
   {
     ...cakeRow(137, "D", ["VSP", "S2"], Unit.LamportsPerToken, true, {
       en: [
-        "A devnet stake pool's SOL per token, from epoch E0 to epoch E1: Above or Below N%",
+        "A stake pool's SOL per token, from epoch E0 to epoch E1: Above or Below N%",
         "JitoSOL's SOL per token, from epoch 1098 to epoch 1100: Above or Below +0.05%?",
         "a stake pool's SOL per token against a line",
       ],
       pt: [
-        "O SOL por token de uma stake pool da devnet, da época E0 à época E1: acima ou abaixo de N%",
+        "O SOL por token de uma stake pool, da época E0 à época E1: acima ou abaixo de N%",
         "O SOL por token da JitoSOL, da época 1098 à época 1100: acima ou abaixo de +0,05%?",
         "o SOL por token de uma stake pool contra uma linha",
       ],

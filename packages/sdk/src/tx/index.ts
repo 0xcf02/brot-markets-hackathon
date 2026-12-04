@@ -24,6 +24,7 @@ export * from "./builders/review";
 export * from "./builders/sections";
 export * from "./builders/formats";
 export * from "./builders/cake";
+export * from "./builders/ledger";
 // Sprint 49: the pot (its openings, joins, prize, cancel, review and contest).
 export * from "./builders/pot";
 export * from "./builders/pot-question";
@@ -49,6 +50,7 @@ export * from "./summary";
 export * from "./summary-budget";
 export * from "./message";
 export * from "./prepare";
+export { cakesFor } from "./summary-sides";
 export * from "./prepare-open";
 export * from "./prepare-open-cake";
 export * from "./cake-landing";

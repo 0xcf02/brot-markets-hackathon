@@ -26,7 +26,15 @@ import { Currency, Origin } from "../../idl/generated/types";
 import { SOL_USD_ACCOUNT, Tier } from "../../read/constants";
 import { configAddress, creditsAddress, questionAddress } from "../../read/pdas";
 import { potAddress, potCakeAddress, potVaultAddress } from "../../read/pdas-questions";
-import { curvesOf, levelAccountOf, potAskShape, potQuestionArgs, raceAccountsOf, type PotAsk } from "./pot-question";
+import {
+  countersOf,
+  curvesOf,
+  levelAccountOf,
+  potAskShape,
+  potQuestionArgs,
+  raceAccountsOf,
+  type PotAsk,
+} from "./pot-question";
 import { ataAddress, campaignTail, withAccounts, type Usdc } from "./token-tail";
 
 const ZERO = "11111111111111111111111111111111" as Address;
@@ -57,7 +65,7 @@ async function openingTail(pot: Address, payer: Address | null, usdc?: Usdc) {
 async function openingExtras(ask: PotAsk, pot: Address, payer: Address | null, usdc?: Usdc) {
   const live = await levelAccountOf(ask);
   const first = live === null ? [] : [{ address: live, role: AccountRole.READONLY }];
-  const curves = curvesOf(ask).map((address) => ({ address, role: AccountRole.READONLY }));
+  const curves = [...curvesOf(ask), ...countersOf(ask)].map((address) => ({ address, role: AccountRole.READONLY }));
   // Sprint 51: a race on absolute targets reads each subject's own price account at birth.
   const race = (await raceAccountsOf(ask)).map((address) => ({ address, role: AccountRole.READONLY }));
   return [...first, ...curves, ...race, ...(await openingTail(pot, payer, usdc))];

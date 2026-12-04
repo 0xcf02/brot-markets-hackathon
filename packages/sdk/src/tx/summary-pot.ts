@@ -24,6 +24,7 @@ import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import { Format, Origin, SubjectSource } from "../idl/generated/types";
 import { Currency, PYTH_PUSH_ORACLE_ID, PYTH_SHARD, SEEDS, SPL_TOKEN_PROGRAM_ID } from "../read/constants";
 import { ATA_PROGRAM_ID } from "../read/constants-v1";
+import { isCounterSource } from "../read/chain/counters";
 import { leadingAccounts, raceJoinLead, raceOpeningAccounts } from "./summary-pot-race";
 import { joinGuessProblem } from "./summary-pot-guess";
 import { POT_SETTLE, settleExtras } from "./summary-pot-settle";
@@ -107,6 +108,16 @@ function openingExtras(
     if (new Set(curves.map((m) => m.address)).size !== curves.length)
       return "a question on DBC curves names each curve once";
     return openingTail(type, d, a, extra.slice(asked.length), " after the curves");
+  }
+  // A question on counters (Sprint 54: F4, F11 and F7 on a pool's or a vault's fees) passes one pool or vault a subject in the same place; the
+  // bytes name none, so the summary says each is read and trusts only that.
+  if (asked[0] !== undefined && isCounterSource(asked[0].source)) {
+    const pools = extra.slice(0, asked.length);
+    if (pools.length !== asked.length || pools.some((m) => m.role !== AccountRole.READONLY))
+      return `a question on counters takes one pool or vault a subject (${asked.length}), read-only, first after the listed accounts`;
+    if (new Set(pools.map((m) => m.address)).size !== pools.length)
+      return "a question on counters names each pool or vault once";
+    return openingTail(type, d, a, extra.slice(asked.length), " after the pools and vaults");
   }
   // A race on absolute targets passes each subject's own sponsored price account (Sprint 51), read-only, in subject order.
   const race = raceOpeningAccounts(d, asked, cluster);

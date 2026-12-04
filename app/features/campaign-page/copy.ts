@@ -11,6 +11,7 @@
 import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
 import { checkinAround, checkinCondition, checkinShort } from "./copy-checkins";
 import { QUESTION_KIND_NAMES, questionConditions, questionRules } from "./copy-clock-stake";
+import { COUNTER_BY, counterConditions, counterRules } from "./copy-question-kinds";
 import type { CakeTerms } from "@/features/cake/copy";
 import type { KindName } from "./proof";
 
@@ -57,6 +58,8 @@ export function ruleText(a: {
 } & CakeTerms): string {
   const rules: Record<KindName, string> = {
     ...questionRules(a),
+    // Sprint 55 [PROP]: the house demonstrations of kinds 11 to 15, 17 and 18 (they say Brot controls the account, so they are not `questionRules`).
+    ...counterRules(a),
     price: `YES if the ${a.name} price on-chain reaches ${a.target} ${a.below ? "or less" : "or more"}, with its whole confidence band past it, at any moment before ${a.deadline}; that resolves YES at once and locks entries. It counts once a signed price update showing it is posted on-chain within 60 seconds of publication, so a touch of a few seconds may not count. NO if the deadline passes without one; a touch after it does not count. If the price feed stops updating before the deadline, the campaign is voided and every entry is refunded.`,
     burn: `YES if the total supply of the mint ${a.name} is at or below ${a.target} raw units (the token's smallest unit) before ${a.deadline}. Its mint authority is revoked, so the supply cannot grow back; entries lock the moment the target is reached. ${BEFORE}`,
     lock: `YES if the Meteora pool ${a.name} has at least ${a.target} liquidity units locked for good before ${a.deadline}. Locked liquidity only grows; entries lock the moment the target is reached. ${BEFORE}`,
@@ -87,6 +90,7 @@ export type ShortTerms = {
 function condition(a: ShortTerms): string {
   const rules: Record<KindName, string> = {
     ...questionConditions(a),
+    ...counterConditions(a),
     price: `YES if ${a.name} ${a.below ? `falls to ${a.target} or less` : `reaches ${a.target} or more`}`,
     burn: `YES if the supply of ${a.name} falls to ${a.target} raw units or less`,
     lock: `YES if the Meteora pool ${a.name} has at least ${a.target} liquidity units locked for good`,
@@ -102,6 +106,7 @@ function condition(a: ShortTerms): string {
 
 /** The word before a kind's deadline, for the kinds that have one. */
 const BY: Partial<Record<KindName, string>> = {
+  ...COUNTER_BY,
   price: "before",
   burn: "before",
   lock: "before",

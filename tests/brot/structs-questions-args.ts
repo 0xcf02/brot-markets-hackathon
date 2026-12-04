@@ -63,10 +63,11 @@ export const LEDGER_POST_ARGS: Layout = [
   ["rule_hash", { bytes: 32 }],
   ["from_slot", "u64"],
   ["to_slot", "u64"],
-  ["total", "i128"],
+  ["totals", { array: "i128", len: 2 }],
   ["crossed", "bool"],
   ["crossing_slot", "u64"],
   ["crossing_time", "i64"],
+  ["data_hash", { bytes: 32 }],
 ];
 
 export const POT_OPEN_ARGS: Layout = [

@@ -14,7 +14,6 @@
 import { useContext, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 
-import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AnswerNamesProvider } from "@/features/cake/answer-names";
 import { answersFor, cakeOf, cakeSentence } from "@/features/cake/view";
@@ -40,6 +39,7 @@ import { curvePoolOf, sentenceInput } from "./page-sentence";
 import { PayoutPanel } from "./payout-panel";
 import { PotPanel } from "./pot-panel";
 import { proofOf } from "./proof";
+import { unavailableOf } from "./unavailable";
 import { ProofPanel } from "./proof-panel";
 import { RecheckPanel } from "./recheck-panel";
 import { StatePanel } from "./state-panel";
@@ -87,9 +87,8 @@ export function CampaignPage({
   if (state.status === "missing") {
     return <MissingCampaign closed={state.closed} idParam={idParam} id={id} wallet={wallet} unlisted={unlisted} />;
   }
-  if (state.status === "error") {
-    return <EmptyState title={PAGE.loadFailed}>{PAGE.loadFailedText}</EmptyState>;
-  }
+  // A failed load, or (Sprint 55) a kind the site does not draw: say so instead of throwing in `proofOf`.
+  if (state.status === "error" || unavailableOf(state) !== null) return unavailableOf(state);
 
   const data = unit ? withPoolUnit(state.data, unit, token?.ticker ?? null) : state.data;
   const proof = proofOf(data.campaign, data.metric, data.chain);

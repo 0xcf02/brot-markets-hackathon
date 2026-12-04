@@ -131,6 +131,10 @@
     "services/ledger-count": {
       "name": "@brot/ledger-count",
       "version": "0.1.0",
+      "dependencies": {
+        "@brot/sdk": "workspace:*",
+        "@solana/kit": "~8.4.0",
+      },
     },
     "services/pretzel": {
       "name": "@brot/pretzel",

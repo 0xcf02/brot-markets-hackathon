@@ -11,7 +11,7 @@
  *          Since Sprint 47, kind 19 re-reads with its price records' proofs after the six slots (`cakeProofs`); since its
  *          fix round [ORCH 2026-11-24, decision 21], without every proof it re-reads with none (stage 2) and alerts once;
  *          kind 19 goes last, and each campaign has its own try and back-off.
- * Version: 0.3.0 (Sprint 47's fix round; 0.2.0, Sprint 47: kind 19's proofs; 0.1.0, Sprint 14)
+ * Version: 0.4.0 (Sprint 55: the contested pots, pot-contest.ts; 0.3.0, Sprint 47's fix round; 0.2.0, Sprint 47: kind 19's proofs; 0.1.0, Sprint 14)
  * Sprint:  14 (lane L14K: the keeper learns the contest's exits); 47 (lane qs)
  */
 import type { Address, TransactionSigner } from "@solana/kit";
@@ -24,6 +24,7 @@ import { CAKE_KIND } from "./cake-rules";
 import type { ChainView } from "./chain";
 import { landItems, type LandingContext } from "./landing";
 import { log as journal } from "./log";
+import { potContestTask, type PotContestDeps } from "./pot-contest";
 import { simulationMessage } from "./send";
 
 export type ContestDeps = {
@@ -43,7 +44,7 @@ export type ContestReport = { simulated: number; waiting: number; differs: numbe
 
 /** The stage-1 re-reads of one cycle; `send` is KEEPER_SETTLE (off: simulate and alert, send nothing). */
 export async function contestTask(
-  deps: ContestDeps,
+  deps: PotContestDeps,
   landing: LandingContext,
   view: ChainView,
   send: boolean,
@@ -72,6 +73,7 @@ export async function contestTask(
       log("reread-error", { campaign: address, tries, detail: error instanceof Error ? error.message : String(error) });
     }
   }
+  await potContestTask(deps, landing, view, send, report, log); // Sprint 55: the contested pots' pages (pot-contest.ts)
   return report;
 }
 

@@ -13,6 +13,7 @@
 import { describe, expect, test } from "bun:test";
 import { AccountRole, generateKeyPairSigner, getAddressEncoder, type Address, type Instruction } from "@solana/kit";
 
+import * as R from "@brot/sdk/read";
 import { ReaderKind } from "@brot/sdk/read";
 import * as T from "@brot/sdk/tx";
 
@@ -95,9 +96,9 @@ describe("kinds 11, 13 and 14 in the builders", () => {
     const named = await T.buildHouseOpenCampaign({ opener, args, metricAccount: pool, operators: [a, b] });
     const item = itemOf(named);
     expect(item.trusted).toBe(true);
-    expect(item.text).toContain(`names the operator keys ${a} and ${b}, refused at every entry`);
+    expect(item.text).toContain(`names operator 1 ${a} and operator 2 ${b}, refused at every entry`);
     const alone = itemOf(await T.buildHouseOpenCampaign({ opener, args, metricAccount: pool, operators: [a] }));
-    expect(alone.text).toContain(`names the operator key ${a}, refused`);
+    expect(alone.text).toContain(`names operator 1 ${a}, refused`);
     const zero = withData(plain, Uint8Array.from([...plain.data!, ...new Uint8Array(64)]));
     expect(itemOf(zero)).toMatchObject({ trusted: true });
     expect(itemOf(zero).text).toContain("names no operator key");

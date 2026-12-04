@@ -17,16 +17,17 @@
  * lists them). The join's own sentence is left for Sprint 50's page.
  */
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
-import { Direction, Format, Origin, SubjectSource } from "../idl/generated/types";
+import { Format, Origin } from "../idl/generated/types";
 import { TOKEN_ACCOUNT_LEN } from "../read/chain/token-account";
 import type { Cluster } from "../read/clusters";
 import { ACCOUNT_LEN, Tier } from "../read/constants";
 import { ACCOUNT_LEN_QUESTIONS } from "../read/constants-questions";
+import { operatorSlotsText } from "../read/demo-operators";
 import { formatBps, formatSol, formatUtc } from "../read/format";
 import { POT_FLAGS } from "../read/accounts-questions";
-import { feedName } from "./summary-cake";
 import { reviewText } from "./summary-pot-review";
 import { POT_SETTLE, settleText } from "./summary-pot-settle";
+import { subjectWords } from "./summary-pot-subject";
 import { raceJoinLead } from "./summary-pot-race";
 import { askedSubjects, potInUsdc, type PotCtx } from "./summary-pot";
 import type { OpeningTerms } from "./summary-open";
@@ -45,7 +46,6 @@ export const DEFAULT_POT_OPENING_RENTS =
   rentOf(ACCOUNT_LEN.questionMarker) +
   rentOf(ACCOUNT_LEN.vault);
 
-const ZERO = "11111111111111111111111111111111";
 const money = (v: bigint, usdc: boolean) => (usdc ? `${formatUsdc(v)} USDC` : `${formatSol(v)} SOL`);
 const said = (text: string, most: bigint, usdc: boolean): PotSaid =>
   usdc ? { text, lamports: 0n, units: most } : { text, lamports: most };
@@ -54,18 +54,6 @@ const said = (text: string, most: bigint, usdc: boolean): PotSaid =>
 function questionText(d: Record<string, any>, cluster: Cluster | undefined): string {
   const q = d.asked;
   const subjects = askedSubjects(d);
-  const one = (s: (typeof subjects)[number], i: number) => {
-    const source = SubjectSource[s.source] ?? `source ${s.source}`;
-    const on =
-      s.source === SubjectSource.PythPrice
-        ? feedName(s.feedIndex, cluster)
-        : s.source === SubjectSource.DbcGraduation
-          ? `the Meteora DBC curve passed as read-only account ${i + 1} after the listed ones`
-          : "an account this build does not read";
-    const field = s.field === 0 ? "" : `, field ${s.field}`;
-    const way = s.direction === 0 ? "" : `, direction ${Direction[s.direction] ?? s.direction}`;
-    return `${i}: ${source} of ${on} (group ${s.group}${field}${way})`;
-  };
   const unused = (q.subjects as any[])
     .slice(Math.min(q.subjectCount, 10))
     .some((s) => s.source !== 0 || s.field !== 0 || s.group !== 0 || s.direction !== 0 || s.feedIndex !== 0);
@@ -73,7 +61,7 @@ function questionText(d: Record<string, any>, cluster: Cluster | undefined): str
   const epochs = c.epochStart === 0n && c.epochEnd === 0n ? "" : `, epochs ${c.epochStart} to ${c.epochEnd}`;
   const values = (c.values as bigint[]).map(String).join(", ");
   const spare = unused ? "; a subject slot past the count is not zero, which the program refuses" : "";
-  const head = `a ${Format[q.format] ?? `format ${q.format}`} question with ${q.answerCount === 0 ? "a typed guess" : `${q.answerCount} answers`} over ${q.subjectCount} subject${q.subjectCount === 1 ? "" : "s"} (${subjects.map(one).join("; ")}${spare}), deadline ${formatUtc(c.deadlineAt)}${epochs}`;
+  const head = `a ${Format[q.format] ?? `format ${q.format}`} question with ${q.answerCount === 0 ? "a typed guess" : `${q.answerCount} answers`} over ${q.subjectCount} subject${q.subjectCount === 1 ? "" : "s"} (${subjects.map((s, i) => subjectWords(s, i, cluster)).join("; ")}${spare}), deadline ${formatUtc(c.deadlineAt)}${epochs}`;
   // A typed guess's first three values are its grid: the least guess, the greatest and the step, in the feed's own scale.
   if (q.format === Format.Guess) {
     const [min, max, step] = c.values as bigint[];
@@ -99,8 +87,8 @@ function describeOpening(type: B, a: Slots, d: Record<string, any>, ctx: Ctx): P
   const what = `${usdc ? "USDC pot" : "pot"} ${a.pot.address} on ${questionText(d, ctx.cluster)}`;
   const rules = `under creation rules version ${d.expectedParamsVersion}`;
   if (type === B.HousePotOpen) {
-    const ops = (d.operators as string[]).filter((k) => k !== ZERO);
-    const demo = ops.length > 0 ? `; a house demonstration whose operators ${ops.join(" and ")} may not join` : "";
+    const ops = operatorSlotsText(d.operators as string[]);
+    const demo = ops !== "" ? `; a house demonstration whose ${ops} may not join` : "";
     return {
       text: `Open the house ${what}; opened free by ${a.opener.address} (the house opener or a team key), who pays only ${rents}${demo}; ${rules}`,
       lamports: 0n,

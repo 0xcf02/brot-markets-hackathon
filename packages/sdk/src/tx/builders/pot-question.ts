@@ -12,6 +12,7 @@
 import type { Address } from "@solana/kit";
 
 import { Direction, Format, SubjectSource, type PotQuestionArgs } from "../../idl/generated/types";
+import { isCounterSource } from "../../read/chain/counters";
 import { feedsOf } from "../../read/feeds";
 import { sponsoredPriceAddress } from "../../read/pdas";
 import { POT_VALUES, type PotAsk } from "../../read/pot-ask";
@@ -83,14 +84,18 @@ export function potAskShape(ask: PotAsk, questionKey: Uint8Array) {
   if (questionKey.length !== 32) throw new RangeError("a question key is 32 bytes");
   if ((ask.values?.length ?? 0) > POT_VALUES)
     throw new RangeError(`a pot's content holds at most ${POT_VALUES} values`);
-  // The program takes no account after the listed ones but a level format's price and a stamp question's curves (below).
+  // The program takes no account after the listed ones but a level format's price, a stamp question's curves and a counter question's
+  // pools or vaults (below).
   if ((ask.livePrices?.length ?? 0) > 0)
     throw new RangeError("this build's program takes no live price list at an opening");
   const stamps = ask.subjects.every((s) => s.source === SubjectSource.DbcGraduation);
-  if (ask.subjects.some((s) => s.account !== undefined) && !stamps)
-    throw new RangeError("only a question on DBC curves passes a subject account at an opening");
+  const counters = ask.subjects.every((s) => isCounterSource(s.source));
+  if (ask.subjects.some((s) => s.account !== undefined) && !stamps && !counters)
+    throw new RangeError("only a question on DBC curves or on counters passes a subject account at an opening");
   if (stamps && ask.subjects.some((s) => s.account === undefined))
     throw new RangeError("a question on DBC curves names each curve by its account");
+  if (counters && ask.subjects.some((s) => s.account === undefined))
+    throw new RangeError("a question on counters names each pool or vault by its account");
 }
 
 /**
@@ -99,3 +104,11 @@ export function potAskShape(ask: PotAsk, questionKey: Uint8Array) {
  */
 export const curvesOf = (ask: PotAsk): Address[] =>
   ask.subjects[0]?.source === SubjectSource.DbcGraduation ? ask.subjects.map((s) => s.account!) : [];
+
+/**
+ * A question on counters (Sprint 54: F4, F11 and F7 on a DAMM v2 or CLMM pool's fee counters or a Kamino vault's) passes one pool or vault a
+ * subject, in subject order, read-only, in the same place as a curve (`opening_level::live_len`: after the listed slots, before a USDC tail);
+ * empty for any other question.
+ */
+export const countersOf = (ask: PotAsk): Address[] =>
+  ask.subjects[0] !== undefined && isCounterSource(ask.subjects[0].source) ? ask.subjects.map((s) => s.account!) : [];

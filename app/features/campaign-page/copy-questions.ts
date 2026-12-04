@@ -31,3 +31,9 @@ export const EXPONENT_CHANGED: Words & { proposed: true; confirmed: boolean } = 
  * `MANIPULABLE_KINDS`).
  */
 export const manipulableNotice = (kind: ReaderKind): string | null => manipulableSentence(kind)?.en ?? null;
+
+/** [PROP] What a campaign of a kind the site does not draw shows, in place of its page (kind 16 is closed in the program and never opens). */
+export const NO_PAGE = {
+  title: "This campaign has no page here",
+  text: "This site does not draw this kind of campaign.",
+} as const;

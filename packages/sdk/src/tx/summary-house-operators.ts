@@ -4,14 +4,15 @@
  *          (the program refuses any other length, and a trailer on any other kind, even all zero, as `BadInstructionData`), and
  *          the two keys it names are said in words, from the bytes. Mirrors programs/brot-markets/src/instructions/campaigns/
  *          house_operators.rs; ./builders/house-operators.ts writes the trailer.
- * Version: 0.1.0
- * Sprint:  54 (lane qw)
+ * Version: 0.2.0 (Sprint 55's fix round: the keys by slot, no role beside them; 0.1.0)
+ * Sprint:  54 (lane qw); 55
  */
 import { getAddressDecoder } from "@solana/kit";
 
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
-import { SYSTEM_PROGRAM_ID } from "../read/constants";
+import { operatorSlotsText } from "../read/demo-operators";
 import { OPERATORS_TRAILER_LEN, kindMayNameOperators } from "./builders/house-operators";
+import { ledgerPostFormProblem } from "./summary-cake-ledger";
 import { DATA_SIZE } from "./summary-sizes";
 
 /**
@@ -25,7 +26,7 @@ export function dataSizeProblem(
   data: ArrayLike<number> | undefined,
 ): string | null {
   const length = data?.length;
-  if (length === size) return null;
+  if (length === size) return type === B.LedgerPost ? ledgerPostFormProblem(data) : null;
   if (type === B.HouseOpenCampaign && length === size + OPERATORS_TRAILER_LEN) {
     const may = kindMayNameOperators(Number(d.kind));
     return may ? null : "an operator trailer rides only a house opening of kinds 9 to 18 (BadInstructionData)";
@@ -33,16 +34,14 @@ export function dataSizeProblem(
   return "the data is not the instruction's size";
 }
 
-/** The operator keys a house opening's trailer names, in words; empty without one. They are refused at every entry. */
+/** The operator keys a house opening's trailer names, in words, by slot; empty without one. They are refused at every entry. */
 export function operatorsText(data: ArrayLike<number> | undefined): string {
   const size = DATA_SIZE[B.HouseOpenCampaign]!;
   if (!data || data.length !== size + OPERATORS_TRAILER_LEN) return "";
   const decoder = getAddressDecoder();
   const bytes = Uint8Array.from(data).slice(size);
-  const keys = [decoder.decode(bytes.slice(0, 32)), decoder.decode(bytes.slice(32))].filter(
-    (k) => k !== SYSTEM_PROGRAM_ID,
-  );
-  return keys.length === 0
+  const said = operatorSlotsText([decoder.decode(bytes.slice(0, 32)), decoder.decode(bytes.slice(32))]);
+  return said === ""
     ? "; names no operator key"
-    : `; names the operator key${keys.length > 1 ? "s" : ""} ${keys.join(" and ")}, refused at every entry together with the house opener, the opener, the admin and the team`;
+    : `; names ${said}, refused at every entry together with the house opener, the opener, the admin and the team`;
 }

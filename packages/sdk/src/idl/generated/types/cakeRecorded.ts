@@ -8,10 +8,14 @@
 
 import {
   combineCodec,
+  fixDecoderSize,
+  fixEncoderSize,
   getAddressDecoder,
   getAddressEncoder,
   getArrayDecoder,
   getArrayEncoder,
+  getBytesDecoder,
+  getBytesEncoder,
   getI128Decoder,
   getI128Encoder,
   getI32Decoder,
@@ -32,6 +36,7 @@ import {
   type FixedSizeCodec,
   type FixedSizeDecoder,
   type FixedSizeEncoder,
+  type ReadonlyUint8Array,
 } from "@solana/kit";
 
 export type CakeRecorded = {
@@ -47,6 +52,8 @@ export type CakeRecorded = {
   exponents: Array<number>;
   infoAt: bigint;
   bookClosesAt: bigint;
+  dataHash: ReadonlyUint8Array;
+  crossingSlot: bigint;
 };
 
 export type CakeRecordedArgs = {
@@ -62,6 +69,8 @@ export type CakeRecordedArgs = {
   exponents: Array<number>;
   infoAt: number | bigint;
   bookClosesAt: number | bigint;
+  dataHash: ReadonlyUint8Array;
+  crossingSlot: number | bigint;
 };
 
 export function getCakeRecordedEncoder(): FixedSizeEncoder<CakeRecordedArgs> {
@@ -78,6 +87,8 @@ export function getCakeRecordedEncoder(): FixedSizeEncoder<CakeRecordedArgs> {
     ["exponents", getArrayEncoder(getI32Encoder(), { size: 10 })],
     ["infoAt", getI64Encoder()],
     ["bookClosesAt", getI64Encoder()],
+    ["dataHash", fixEncoderSize(getBytesEncoder(), 32)],
+    ["crossingSlot", getU64Encoder()],
   ]);
 }
 
@@ -95,6 +106,8 @@ export function getCakeRecordedDecoder(): FixedSizeDecoder<CakeRecorded> {
     ["exponents", getArrayDecoder(getI32Decoder(), { size: 10 })],
     ["infoAt", getI64Decoder()],
     ["bookClosesAt", getI64Decoder()],
+    ["dataHash", fixDecoderSize(getBytesDecoder(), 32)],
+    ["crossingSlot", getU64Decoder()],
   ]);
 }
 

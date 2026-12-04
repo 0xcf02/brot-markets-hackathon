@@ -39,7 +39,11 @@ describe("the summary of the config's sections", () => {
       "a rollover cap of 5.000000000 SOL",
     );
     const roles = { creditsAuthority: other.address, houseOpener: admin.address, voucherAuthority: other.address };
-    expect(await words(T.buildSetRoles({ admin, roles }))).toContain(`house opener ${admin.address}`);
+    expect(
+      T.summarizeInstructions([await T.buildSetRoles({ cluster: "devnet", admin, roles })], {
+        context: { cluster: "devnet" },
+      }).lines[0],
+    ).toContain(`house opener ${admin.address}`);
     expect(await words(T.buildSetSwitches({ admin, switches: sections.switches }))).toContain("DbcGraduated");
     const slots = [0n, 0n, 0n, 7n, 0n, 0n, 0n, 0n];
     expect(await words(T.buildSetKindParams({ admin, kindParams: { slots } }))).toContain(

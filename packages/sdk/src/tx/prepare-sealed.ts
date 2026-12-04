@@ -5,7 +5,7 @@
  *          bound to the creation rules' version (read, or a retry's saved one); summarise the signed bytes; simulate;
  *          and show the whole debit (the charge, the rents, the network fee) before the wallet. `ok` only when all of
  *          it passed.
- * Version: 0.1.1 (second red-team pass: a retry keeps the terms approved; SOL/USD read once when it is the metric)
+ * Version: 0.1.2 (Sprint 55 train fix: `cluster`, required on an R3 campaign; 0.1.1, second red-team pass: a retry keeps the terms approved; SOL/USD read once when it is the metric)
  * Sprint:  15 (lane L15)
  *
  * The retry guard (A-9), as for a join: save `expectedEntryTotal`, `expectedParamsVersion` and `maxLamports` before
@@ -18,19 +18,24 @@
 import { compileTransaction, type Address, type Transaction, type TransactionSigner } from "@solana/kit";
 
 import { ACCOUNT_LEN, SOL_USD_ACCOUNT, SYSTEM_PROGRAM_ID, type Side } from "../read/constants";
+import type { Cluster } from "../read/clusters";
 import { decodeCampaign, decodeEntry, decodeGlobalConfig, sealedParams, signedTerms } from "../read/accounts";
 import { isRefusal } from "../read/errors";
 import { U32_MAX, U64_MAX } from "../read/math/integers";
 import { configAddress, entryAddress, sealedFeeAddress } from "../read/pdas";
+import { ledgerRulesAddress } from "../read/pdas-questions";
 import { assertDeploy } from "../read/program-data";
 import { fetchRaw, readChainTime, rentExemptMinimum, type SolanaRpc } from "../read/rpc";
 import { sealedEntryQuote, type SealedEntryQuote } from "../read/sealed-quote";
+import { isR3Campaign } from "../read/validate/demo-join";
 import { checkSealedEntry, type SealedEntryCheck } from "../read/validate/sealed-entry";
 import { messageFor } from "./message";
+import { clusterContext, requireR3Cluster } from "./prepare-r3";
 import { MAX_SLIPPAGE_BPS } from "./prepare";
 import { simulate, type ReadyMessage, type Simulation } from "./simulate";
 import { buildSponsorJoinCampaign } from "./sponsor-join";
 import { summarizeMessage, type MessageSummary } from "./summary";
+import { cakesFor } from "./summary-sides";
 
 type CheckedSealedEntry = Extract<SealedEntryCheck, { ok: true }>;
 
@@ -94,6 +99,8 @@ export async function prepareSealedEntry(a: {
   maxLamports?: bigint;
   /** A-8: the program deploy this client was built for (`null`: none known); checked first when given. */
   deploySlot?: bigint | null;
+  /** The cluster this client talks to: REQUIRED (`"devnet"`) for a sealed entry on an R3 campaign (D-3), as `prepareJoin`'s. */
+  cluster?: Cluster;
 }): Promise<PreparedSealedEntry> {
   const slippageBps = a.slippageBps ?? 100;
   if (!Number.isInteger(slippageBps) || slippageBps < 0 || slippageBps > MAX_SLIPPAGE_BPS) {
@@ -121,6 +128,10 @@ export async function prepareSealedEntry(a: {
   if (!metric) throw new Error(`the metric account ${campaign.metricAccount} does not exist`);
   const solUsd = solUsdRaw ?? { address: SOL_USD_ACCOUNT, owner: SYSTEM_PROGRAM_ID, data: new Uint8Array() };
   const chain = await readChainTime(a.rpc);
+  // Sprint 55's fix round: an R3 campaign's join reads `LedgerRules` and refuses the poster (null when the account does not exist).
+  const r3 = isR3Campaign(campaign, metric);
+  requireR3Cluster(r3, a.cluster, "sealed entry");
+  const ledgerRules = r3 ? await fetchRaw(a.rpc, await ledgerRulesAddress()) : undefined;
   const params = sealedParams(config);
   const quote = quoteOrNull(() =>
     sealedEntryQuote({ params, entryUsd: a.entryUsd, solUsd, clock: chain, marginBps: a.marginBps }),
@@ -142,6 +153,7 @@ export async function prepareSealedEntry(a: {
     maxLamports,
     expectedEntryTotal: a.expectedEntryTotal,
     expectedParamsVersion: signedVersion,
+    ledgerRules,
   });
   if (!check.ok) return { ok: false, stage: "check", check };
   if (!quote) throw new Error("the quote refused a sealed entry the checks accept: nothing was built");
@@ -158,11 +170,15 @@ export async function prepareSealedEntry(a: {
     expectedEntryTotal: check.expectedEntryTotal,
     expectedParamsVersion: signedVersion,
     joinIndex: check.joinIndex,
+    r3,
   });
   const message = await messageFor(a.rpc, a.sponsor, ix);
   const transaction = compileTransaction(message);
   const terms = signedTerms(config);
-  const context = { campaigns: new Map([[a.campaign as string, campaign]]), terms };
+  const context = {
+    ...{ campaigns: new Map([[a.campaign as string, campaign]]), cakes: cakesFor(campaign, metric), terms },
+    ...clusterContext(a.cluster),
+  };
   const summary = summarizeMessage(transaction.messageBytes, { signer: a.sponsor.address, context });
   if (!summary.trusted)
     throw new Error(`the SDK built a sealed entry its summary does not trust: ${summary.lines.join(" | ")}`);

@@ -29,6 +29,8 @@ import { setCallBudget, type CallBudget } from "./call-budget";
 import { setPerDay, perDayFromEnv } from "./guess-budget";
 import { capFromEnv } from "./race-cap";
 import { loadRaceState, saveRaceState } from "./race-state";
+import type { PotAt } from "./pot-chain";
+import { planPage } from "./pot-reread-page";
 import { rereadProofs } from "./stage1-proofs";
 
 export function cakeSetup(o: {
@@ -111,11 +113,15 @@ export function cakeSetup(o: {
     const deps = price ? { ...price, landing: o.landingFor() } : null;
     return rereadProofs(deps, wRpc, o.payer.address, cakeAt, decodeCake(raw), mayPost);
   };
+  // Sprint 55: a contested pot's page of proofs (pot-reread-page.ts), from the keeper's own posted accounts and memory.
+  const potPage = async (at: PotAt, mayPost: boolean) =>
+    planPage({ deps: price ? { ...price, landing: o.landingFor() } : null, rpc: wRpc, writer: o.payer.address, memory, mayPost }, at);
   const prices = o.off ? "off (KEEPER_CAKE)" : "settings" in setup ? "on" : "refused" in setup ? setup.refused : "off";
   return {
     runner: createCakeRunner(duty),
     crossings: duty.crossings ?? null,
     cakeProofs,
+    potPage,
     hermesOrigin: "settings" in setup ? new URL(setup.settings.url).origin : null,
     prices,
   };

@@ -31,7 +31,8 @@ import { Status, type Cluster } from "@brot/sdk/read";
 import type { CakeRunReport, CakeRunner } from "./cake-runner";
 import type { ChainWatch } from "./chain-watch";
 import type { ClockDuties } from "./clock-duty";
-import type { ContestDeps, ContestReport } from "./contest";
+import type { ContestReport } from "./contest";
+import type { PotContestDeps } from "./pot-contest";
 import { readChainView, type ChainView } from "./chain";
 import type { Day } from "./day-wire";
 import type { Directory } from "./directory";
@@ -55,7 +56,7 @@ export type CycleContext = {
   watch: ChainWatch | null;
   pyth: PythWatch | null;
   /** The stage-1 re-read, only with RPC B configured (the standby's independent read); absent: none. */
-  contest?: ContestDeps | null;
+  contest?: PotContestDeps | null;
   /** Sprint 43: the pool-price windows' memory (the last track of each); absent: the pool task is off. */
   pool?: PoolMemory | null;
   /** Sprint 46: the program build the keeper reads (event-watch.ts's `keeperBuild`); devnet's when absent. */
