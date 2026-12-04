@@ -18,6 +18,8 @@
  */
 import { CakeState, Format, Status, type ChainTime } from "@brot/sdk/read";
 
+import { isCounterSource } from "./cake-counters";
+import { counterKey } from "./cake-counter-duty";
 import type { CakeDutyDeps } from "./cake-duty";
 import {
   cakeDecidable,
@@ -42,6 +44,7 @@ function recordKey(at: PotAt, m: Missing): string | null {
   if (isPriceSource(m.source)) return `price:${cake}:${tail}`; // cake-moments.ts's itemKey, a liveness record's too
   if (isStampSource(m.source)) return at.cake!.format === Format.Race ? null : `stamprec:${cake}:${m.subject}`;
   if (isClockSource(m.source)) return `clockrec:${cake}:${tail}`;
+  if (isCounterSource(m.source)) return counterKey(cake); // Sprint 55: one record of every counter subject
   return isPoolSource(m.source) ? `poolrec:${cake}:${tail}` : null;
 }
 

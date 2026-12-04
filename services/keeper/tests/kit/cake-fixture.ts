@@ -29,6 +29,7 @@ export type CakeOver = Partial<{
   exp: number;
   state: CakeState;
   format: Format;
+  counterGraceSecs: number;
 }>;
 export function cake(o: CakeOver = {}) {
   const sources = o.sources ?? [SubjectSource.PythPrice, SubjectSource.PythPrice];
@@ -43,6 +44,7 @@ export function cake(o: CakeOver = {}) {
     recorded: o.recorded ?? 0,
     content: { opensAt: O, deadlineAt: D, epochStart: 10n, epochEnd: 12n },
     priceGraceSecs: G,
+    counterGraceSecs: o.counterGraceSecs ?? 300,
     flags: 0,
     reserved,
     ownerTag: 2,

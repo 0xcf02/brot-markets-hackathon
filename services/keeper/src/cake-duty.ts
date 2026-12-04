@@ -8,7 +8,7 @@
  *          Since Sprint 50 the open pots' Cakes are in the same run (`openCakes`), a pot's resolution being `cake_resolve`. Since Sprint 51 a
  *          pot's Cake that is a race is also scanned for its touches (race-duty.ts); one that is F9 on the Clock has its crossing recorded by
  *          crossing-duty.ts, planned by the runner (cake-runner.ts), which times it.
- * Version: 0.4.1 (Sprint 53: the no-key marks, the claim's slot; 0.4.0, Sprint 51: touches; 0.3.0, Sprint 50: the pots' Cakes; 0.2.0, the fix
+ * Version: 0.4.2 (Sprint 55: recordTasks, the counters' measure; 0.4.1, Sprint 53: the no-key marks, the claim's slot; 0.4.0, Sprint 51: touches; 0.3.0, Sprint 50: the pots' Cakes; 0.2.0, the fix
  *          round: the time budget, a try per Cake, the moments, the backstop-only mode, dry runs as tries, the spent resolution's alert; 0.1.0)
  * Sprint:  47 (lane qs: the Cake and kind 19); 50; 51; 53
  */
@@ -16,8 +16,6 @@ import { address, type Address } from "@solana/kit";
 import { CakeState, QUESTION_CONSTANTS, Status, decodeCake, type Cake } from "@brot/sdk/read";
 
 import type { AlertKind, Alerter } from "./alert";
-import { clockTasks } from "./cake-clock-duty";
-import { stampTasks } from "./cake-stamp-duty";
 import { watchSkew } from "./clock-skew";
 import { closedRace, racePass, watchRaces } from "./race-pass";
 import { bookOpen, isRace } from "./race-rules";
@@ -26,7 +24,7 @@ import { liveMissing } from "./race-live";
 import type { CakeMemory } from "./cake-memory";
 import { gather, recordMoments, type Moment } from "./cake-moments";
 import { noKeyMarks } from "./cake-nokey";
-import { poolTasks } from "./cake-pool-duty";
+import { recordTasks } from "./cake-record-tasks";
 import type { postProofs, PriceDeps } from "./cake-price";
 import {
   CAKE_KIND,
@@ -169,7 +167,7 @@ export async function cakeDuties(
         alert("cake_feed_unfetchable", `${cakeAt}:${due[0]!.at}`, { campaign, why: "no Pyth service key" });
         noKeyMarks(task, due, now); // Sprint 53 (L4): the grace's own marks
       } else gather(moments, task, due, deps.recordable ?? null);
-      report.recorded += (await poolTasks(task)) + (await clockTasks(task)) + (await stampTasks(task));
+      report.recorded += await recordTasks(task);
       if (race) raceTasks.push(task); // Sprint 51: its touches run in the races' pass, after the other duties
       deps.memory.done(key);
     } catch (error) {
