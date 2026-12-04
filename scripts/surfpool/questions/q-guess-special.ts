@@ -32,7 +32,7 @@ const GRID = { min: 50n * E8, max: 150n * E8, step: E8 };
 type Baker = { address: string };
 
 /** Every entry of the pot counted once more in the pass the last `pot_guess_recount` opened. */
-async function countAgain(cx: Cx, p: PotRef, bakers: Baker[], only = bakers.length) {
+export async function countAgain(cx: Cx, p: PotRef, bakers: Baker[], only = bakers.length) {
   for (const b of bakers.slice(0, only)) {
     const ix = await B.buildPotTally({
       pot: p.pot,
@@ -47,7 +47,7 @@ async function countAgain(cx: Cx, p: PotRef, bakers: Baker[], only = bakers.leng
 }
 
 /** The first pass: each entry's joins read. */
-async function firstPass(cx: Cx, p: PotRef, bakers: Baker[], only = bakers.length) {
+export async function firstPass(cx: Cx, p: PotRef, bakers: Baker[], only = bakers.length) {
   for (const b of bakers.slice(0, only)) {
     const e = decodePotEntry((await account(cx.w.rpc, await potEntryAddress(p.pot, b.address as never, 0)))!);
     const ix = await B.buildPotTally({ pot: p.pot, baker: e.baker, answer: 0, from: 0, to: e.joinCount });

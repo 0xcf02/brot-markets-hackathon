@@ -51,9 +51,15 @@ export type Ask = {
 };
 
 /** A paid Loaf opening of `a` by a fresh creator (50 SOL, or 2,000 USDC with it); returns the campaign. */
-export async function openKind(cx: Cx, a: Ask, label: string) {
+export async function openKind(
+  cx: Cx,
+  a: Ask,
+  label: string,
+  o: { house?: boolean; operators?: Address[]; curveConfig?: Address } = {},
+) {
   const { w } = cx;
-  const creator = await wallet(w, 50n, cx.usdc ? 2_000n * USD : undefined);
+  // A house opening is free and by the house opener (a role key of the config), a demonstration's operators named in its trailer.
+  const creator = o.house ? w.houseOpener : await wallet(w, 50n, cx.usdc ? 2_000n * USD : undefined);
   await fresh(w);
   const config = await readConfigOf(w.rpc);
   const args = {
@@ -70,7 +76,12 @@ export async function openKind(cx: Cx, a: Ask, label: string) {
     maxLamports: cx.usdc ? 500n * USD : 100n * SOL,
   };
   const usdc = cx.usdc ? { mint: w.mint } : undefined;
-  const ix = await B.buildOpenCampaign({ creator, args, metricAccount: a.metric, usdc });
+  const ix = o.house
+    ? await B.buildHouseOpenCampaign({
+        ...{ opener: creator, args, metricAccount: a.metric, usdc, curveConfig: o.curveConfig },
+        operators: o.operators,
+      })
+    : await B.buildOpenCampaign({ creator, args, metricAccount: a.metric, usdc, curveConfig: o.curveConfig });
   return { creator, args, ix, campaign: await P.campaignPda(args.id), label };
 }
 

@@ -17,7 +17,9 @@ import { setAccount } from "../../validator/surfnet";
 import type { QWorld } from "./world";
 
 const STAKE_POOL_PROGRAM = "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy";
-const index: Record<string, { address: string }> = JSON.parse(readFileSync("tests/fixtures/index.json", "utf8"));
+const index: Record<string, { address: string; owner: string }> = JSON.parse(
+  readFileSync("tests/fixtures/index.json", "utf8"),
+);
 export type Pool = { fixture: string; at: Address };
 export const POOLS: [Pool, Pool] = [
   { fixture: "stakepool-jitosol", at: address(index["stakepool-jitosol"]!.address) },
@@ -46,4 +48,23 @@ export async function writePool(w: QWorld, pool: Pool, epoch: bigint, bps: bigin
   view.setBigUint64(o.lastTotal, grown, true);
   view.setBigUint64(o.total, grown, true);
   await setAccount(w.rpc, pool.at, { lamports: await rentFor(w.rpc, data.length), data, owner: STAKE_POOL_PROGRAM });
+}
+
+const ledger = index;
+
+/**
+ * A captured account put on the surfnet at its own address (or at `at`), its bytes edited by `mutate` and its owner replaced by `owner`
+ * when given: the third-party programs are not on an offline surfnet, so a counter that "moves" is a write.
+ */
+export async function putFixture(
+  w: QWorld,
+  name: string,
+  o: { at?: Address; owner?: string; mutate?: (data: Uint8Array, view: DataView) => void } = {},
+) {
+  const data = new Uint8Array(readFileSync(`tests/fixtures/${name}.bin`));
+  o.mutate?.(data, new DataView(data.buffer));
+  const entry = ledger[name]!;
+  const at = o.at ?? (entry.address as Address);
+  await setAccount(w.rpc, at, { lamports: await rentFor(w.rpc, data.length), data, owner: o.owner ?? entry.owner });
+  return at;
 }

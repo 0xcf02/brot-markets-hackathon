@@ -48,21 +48,28 @@ export type PotRef = {
 };
 
 /** Opens `ask` by a fresh paying creator (50 SOL, or 2,000 USDC with it); the opening is checked. */
-export async function openPot(cx: Cx, ask: PotAsk, label: string): Promise<PotRef> {
+export async function openPot(
+  cx: Cx,
+  ask: PotAsk,
+  label: string,
+  o: { house?: boolean; operators?: Address[] } = {},
+): Promise<PotRef> {
   const { w } = cx;
-  const creator = await wallet(w, 50n, cx.usdc ? 2_000n * USD : undefined);
+  // A house demonstration is free and the house opener's, its operator keys named in its Cake (QUESTION-FORMATS-SPEC 7.9).
+  const creator = o.house ? w.houseOpener : await wallet(w, 50n, cx.usdc ? 2_000n * USD : undefined);
   await fresh(w);
   const config = await readConfigOf(w.rpc);
   const key = potKeyOf(ask, cx.usdc ? 1 : 0, await nowOf(w), "devnet");
-  const ix = await B.buildPotOpen({
-    creator,
-    ask,
-    questionKey: key,
-    tier: Tier.Loaf,
-    maxLamports: cx.usdc ? 500n * USD : 100n * SOL,
-    expectedParamsVersion: config.paramsVersion,
-    usdc: cx.usdc ? { mint: w.mint } : undefined,
-  });
+  const usdc = cx.usdc ? { mint: w.mint } : undefined;
+  const ix = o.house
+    ? await B.buildHousePotOpen({
+        ...{ opener: creator, ask, questionKey: key, usdc, operators: o.operators },
+        expectedParamsVersion: config.paramsVersion,
+      })
+    : await B.buildPotOpen({
+        ...{ creator, ask, questionKey: key, tier: Tier.Loaf, usdc },
+        ...{ maxLamports: cx.usdc ? 500n * USD : 100n * SOL, expectedParamsVersion: config.paramsVersion },
+      });
   expectOk(await send(w.rpc, creator, [ix]), `${label}: pot_open`);
   const pot = await potAddress(key);
   const ref = {
