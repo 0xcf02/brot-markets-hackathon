@@ -10,6 +10,7 @@ import { clockPotRuns } from "./q-clock-pot";
 import { countRuns } from "./q-count";
 import { counterRuns } from "./q-counters";
 import { houseRuns } from "./q-house";
+import { kindRuns } from "./q-kinds";
 import { ledgerRuns } from "./q-ledger";
 import { guessRuns } from "./q-guess";
 import { guessSpecialRuns } from "./q-guess-special";
@@ -34,6 +35,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     ...stakeRuns,
     ...houseRuns,
     ...counterRuns,
+    ...kindRuns,
   },
 };
 export const SLOT_MS: Record<string, number> = { ...SLOT_MS_OF, "76": 450, "90": 400, "93": 400 };
