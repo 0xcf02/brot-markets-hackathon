@@ -57,7 +57,7 @@ await initializeConfig(rpc, keys["upgrade-authority"]!, {
   ...{ ...plan, feeRecipient: keys["fee-recipient"]!.address, params: readInitParams(INIT_FILE), sections },
 });
 const team = [keys["team-1"]!.address, keys["team-2"]!.address, keys["team-3"]!.address];
-await setTeam(rpc, keys.admin!, keys.admin!, team);
+await setTeam(rpc, keys.admin!, keys.admin!, team, "local");
 const roles = {
   creditsAuthority: keys["credits-authority"]!.address,
   houseOpener: keys["house-opener"]!.address,

@@ -77,7 +77,7 @@ async function localSession(): Promise<Session> {
     sections,
   };
   await initializeConfig(rpc, world.upgradeAuthority, plan);
-  await setTeam(rpc, admin, admin, [team.address]);
+  await setTeam(rpc, admin, admin, [team.address], "local");
   const roles = {
     creditsAuthority: SYSTEM_PROGRAM_ID,
     houseOpener: opener.address,

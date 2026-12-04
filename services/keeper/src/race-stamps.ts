@@ -90,8 +90,10 @@ export async function raceStamps(t: CakeTask): Promise<number> {
           deps.memory.done(`stamprec:${cakeAt}:${i}`);
         } else if (r.ok === "wouldSend")
           scan.pending = null; // a dry run is no failed try
-        else if (r.refusal === "RecordOutOfWindow") scan.late = { subject: i, minute: first! };
-        else {
+        else if (r.refusal === "RecordOutOfWindow") {
+          scan.late = { subject: i, minute: first! };
+          deps.memory.persistRace?.(); // a restart must not forget it (Sprint 56): this route is outside touchTasks' write
+        } else {
           const count = scan.tries.count + 1;
           scan.tries = {
             count,

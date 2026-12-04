@@ -5,7 +5,7 @@
  *          bound to the creation rules' version (read, or a retry's saved one); summarise the signed bytes; simulate;
  *          and show the whole debit (the charge, the rents, the network fee) before the wallet. `ok` only when all of
  *          it passed.
- * Version: 0.1.2 (Sprint 55 train fix: `cluster`, required on an R3 campaign; 0.1.1, second red-team pass: a retry keeps the terms approved; SOL/USD read once when it is the metric)
+ * Version: 0.1.3 (Sprint 56: the types moved to ./prepare-sealed-types.ts, no change; 0.1.2, Sprint 55 train fix: `cluster`, required on an R3 campaign; 0.1.1, second red-team pass: a retry keeps the terms approved; SOL/USD read once when it is the metric)
  * Sprint:  15 (lane L15)
  *
  * The retry guard (A-9), as for a join: save `expectedEntryTotal`, `expectedParamsVersion` and `maxLamports` before
@@ -15,7 +15,7 @@
  * approved. A screen must show the summary again on every retry. A quote the price refuses does not stop the checks:
  * they run with no bound and return the program's first refusal in its order (the pause, say, before the price).
  */
-import { compileTransaction, type Address, type Transaction, type TransactionSigner } from "@solana/kit";
+import { compileTransaction, type Address, type TransactionSigner } from "@solana/kit";
 
 import { ACCOUNT_LEN, SOL_USD_ACCOUNT, SYSTEM_PROGRAM_ID, type Side } from "../read/constants";
 import type { Cluster } from "../read/clusters";
@@ -28,48 +28,17 @@ import { assertDeploy } from "../read/program-data";
 import { fetchRaw, readChainTime, rentExemptMinimum, type SolanaRpc } from "../read/rpc";
 import { sealedEntryQuote, type SealedEntryQuote } from "../read/sealed-quote";
 import { isR3Campaign } from "../read/validate/demo-join";
-import { checkSealedEntry, type SealedEntryCheck } from "../read/validate/sealed-entry";
+import { checkSealedEntry } from "../read/validate/sealed-entry";
 import { messageFor } from "./message";
 import { clusterContext, requireR3Cluster } from "./prepare-r3";
 import { MAX_SLIPPAGE_BPS } from "./prepare";
-import { simulate, type ReadyMessage, type Simulation } from "./simulate";
+import type { PreparedSealedEntry } from "./prepare-sealed-types";
+import { simulate } from "./simulate";
 import { buildSponsorJoinCampaign } from "./sponsor-join";
-import { summarizeMessage, type MessageSummary } from "./summary";
+import { summarizeMessage } from "./summary";
 import { cakesFor } from "./summary-sides";
 
-type CheckedSealedEntry = Extract<SealedEntryCheck, { ok: true }>;
-
-/** What leaves the sponsor's wallet: the charge now and at most, the rents (back at settlement), the network fee. */
-export type SealedEntryDebit = {
-  payment: bigint;
-  maxPayment: bigint;
-  rents: bigint;
-  networkFee: bigint;
-  total: bigint;
-  maxTotal: bigint;
-};
-
-export type PreparedSealedEntry =
-  | { ok: false; stage: "check"; check: Extract<SealedEntryCheck, { ok: false }> }
-  | { ok: false; stage: "simulation"; check: CheckedSealedEntry; simulation: Simulation; summary: MessageSummary }
-  | {
-      ok: true;
-      stage: "ready";
-      check: CheckedSealedEntry;
-      /** The entry total the sealed entry is signed against: save it before signing, pass it back on a retry. */
-      expectedEntryTotal: bigint;
-      /** The creation rules' version it is signed under: the split and the floor the summary shows. */
-      expectedParamsVersion: number;
-      minReturnBps: number;
-      maxLamports: bigint;
-      message: ReadyMessage;
-      /** The compiled, unsigned transaction: exactly the bytes `summary` describes. */
-      transaction: Transaction;
-      simulation: Simulation;
-      summary: MessageSummary;
-      /** The rents are at most these: an address someone funded in advance needs less. */
-      debit: SealedEntryDebit;
-    };
+export type { PreparedSealedEntry, SealedEntryDebit } from "./prepare-sealed-types";
 
 /** The quote now, or `null` when the price refuses it (the checks then name the program's first refusal). */
 function quoteOrNull(quote: () => SealedEntryQuote): SealedEntryQuote | null {

@@ -50,6 +50,7 @@ describe("stage 1 never stops on a kind 19 contest", () => {
     await contestTask(deps as never, landing, view, false);
     // Kind 19 goes last: the kind 0 contest is re-read (simulated, not sent: KEEPER_SETTLE off) before it throws.
     expect([asked, fake.simulated.length, events]).toEqual([1, 1, ["reread-not-sent", "reread-error"]]);
+    deps.waits.clear(); // the kind 0 contest's ten-minute wait after a page it did not send (Sprint 56) over: contest-not-sent-wait.test.ts
     await contestTask(deps as never, landing, view, false);
     expect([asked, fake.simulated.length]).toEqual([1, 2]); // backed off; the kind 0 contest re-read again
     throws = false;

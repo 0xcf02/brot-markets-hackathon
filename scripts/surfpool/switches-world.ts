@@ -83,7 +83,7 @@ export async function startSwitchWorld(): Promise<SwitchWorld> {
   const sections = { ...file, switches: { kindsEnabled: 0, featuresEnabled: 0 } };
   const plan = { authority: world.upgradeAuthority, admin: admin!.address, feeRecipient: feeRecipient!.address };
   await initializeConfig(rpc, world.upgradeAuthority, { ...plan, params, sections });
-  await setTeam(rpc, admin!, admin!, [team!.address, team2!.address]);
+  await setTeam(rpc, admin!, admin!, [team!.address, team2!.address], "local");
   const roles = {
     creditsAuthority: creditsAuthority!.address,
     houseOpener: houseOpener!.address,

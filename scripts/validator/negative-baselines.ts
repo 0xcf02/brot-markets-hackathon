@@ -6,7 +6,9 @@
  * Version: 0.1.0
  * Sprint:  05 (SDK and the devnet cycle), lane OPS
  */
-import { address, generateKeyPairSigner, type Instruction, type KeyPairSigner } from "@solana/kit";
+import { address, generateKeyPairSigner, type Address, type Instruction, type KeyPairSigner } from "@solana/kit";
+
+import { buildAcceptAdmin, buildSetTeam, buildTransferAdmin } from "@brot/sdk/tx";
 
 import { injectCampaign } from "../../tests/brot/campaigns";
 import { BTC_PRICE, DEFAULT_PARAMS } from "../../tests/brot/flows";
@@ -40,6 +42,12 @@ export async function funded(rpc: Rpc, sol = 20n): Promise<KeyPairSigner> {
 const sendOk = async (env: Env, ix: Instruction, label: string) =>
   void expectOk(await send(env.rpc, env.payer, [ix]), label);
 const ZERO = address("11111111111111111111111111111111");
+/**
+ * The surfnet runs the program's default build, the devnet one, in which `LedgerRules` is the REQUIRED fifth account of the four role
+ * instructions (Sprint 55): their baselines are the SDK's builders told "devnet", never the kit's raw four-account ones (the kit's
+ * `send` adds the account, this script's does not). A case mutates slots 0 and 1 only, so the fifth account is carried unchanged.
+ */
+const CLUSTER = "devnet" as const;
 
 /** The default paid opening of the kit: BTC/USD above 110% of the captured price, seven days, US$500. */
 export async function btcOpening(env: Env, creator: KeyPairSigner, id: bigint) {
@@ -74,10 +82,7 @@ export const CONFIG_BASELINES: [string, Build][] = [
   [
     "AdminSetTeam",
     async (env) => {
-      const ix = await I.setTeamIx(
-        env.admin,
-        env.team.map((t) => t.address),
-      );
+      const ix = await buildSetTeam({ admin: env.admin, team: env.team.map((t) => t.address), cluster: CLUSTER });
       return { ix, after: () => sendOk(env, ix, "set team") };
     },
   ],
@@ -86,14 +91,20 @@ export const CONFIG_BASELINES: [string, Build][] = [
     "AdminSetFeeRecipient",
     async (env) => ({ ix: await I.setFeeRecipientIx(env.admin, (await funded(env.rpc)).address) }),
   ],
-  ["AdminTransferAdmin", async (env) => ({ ix: await I.transferAdminIx(env.admin, (await funded(env.rpc)).address) })],
+  [
+    "AdminTransferAdmin",
+    async (env) => ({
+      ix: await buildTransferAdmin({ admin: env.admin, newAdmin: (await funded(env.rpc)).address, cluster: CLUSTER }),
+    }),
+  ],
   [
     "AdminAcceptAdmin",
     async (env) => {
       const next = await funded(env.rpc);
-      await sendOk(env, await I.transferAdminIx(env.admin, next.address), "transfer admin");
-      const cancel = async () => sendOk(env, await I.transferAdminIx(env.admin, ZERO), "cancel the pending admin");
-      return { ix: await I.acceptAdminIx(next), after: cancel };
+      const transfer = (newAdmin: Address) => buildTransferAdmin({ admin: env.admin, newAdmin, cluster: CLUSTER });
+      await sendOk(env, await transfer(next.address), "transfer admin");
+      const cancel = async () => sendOk(env, await transfer(ZERO), "cancel the pending admin");
+      return { ix: await buildAcceptAdmin({ newAdmin: next, cluster: CLUSTER }), after: cancel };
     },
   ],
   ["TeamPauseEntries", async (env) => ({ ix: await I.pauseEntriesIx(env.team[0]) })],
