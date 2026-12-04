@@ -1,19 +1,18 @@
 /**
- * Purpose: a kind 19 Cake as the keeper reads it (QUESTION-FORMATS-SPEC 1.0.3 sections 3.4 and 4.1), pure, held line
- *          by line to the program: which records are missing and where each one's window stands
- *          (`instructions/cakes/record_sources.rs`: a price's `[T, T + price_grace_secs]`, its measure after its
- *          baseline; a stake pool's value only in its epoch, E0 or E1), the two marks in the Cake's reserve (a stale
- *          proof, a changed exponent: `state/cake/access.rs`), and whether `cake_resolve` would decide now
- *          (`instructions/cakes/outcome.rs`'s `judge`, without its money: the backstop, a mark, a lapsed record, or
- *          every record made). The keeper's duties (cake-duty.ts) act only on what these say.
- *          Since Sprint 51, a race's records (a baseline for a percent target, no measure) and its book, and F9's Clock crossing
- *          (race-rules.ts, crossing-rules.ts) shape what is missing and when the Cake is decidable; a no-touch race also needs its liveness (Sprint 52).
- * Version: 0.6.0 (Sprint 55: a counter's measure window, cake-counters.ts; 0.5.0, Sprint 52: liveness; 0.4.0, Sprint 51: a race, F9; 0.3.0, a curve's stamp; 0.2.0, a level price has no baseline; 0.1.1)
+ * Purpose: a kind 19 Cake as the keeper reads it (QUESTION-FORMATS-SPEC 1.0.3 sections 3.4 and 4.1), pure, held line by line to the program:
+ *          which records are missing and where each one's window stands (`instructions/cakes/record_sources.rs`: a price's
+ *          `[T, T + price_grace_secs]`, its measure after its baseline; a stake pool's value only in its epoch, E0 or E1), the two marks in
+ *          the Cake's reserve (`state/cake/access.rs`), and whether `cake_resolve` would decide now (`outcome.rs`'s `judge`, without its
+ *          money: the backstop, a mark, a lapsed record, or every record made). The keeper's duties (cake-duty.ts) act only on what these say.
+ *          A race's records and book, F9's Clock crossing (race-rules.ts, crossing-rules.ts), a no-touch race's liveness and, since Sprint 56,
+ *          an R3 Cake's deadline Clock record (cake-ledger.ts) shape what is missing and when the Cake is decidable.
+ * Version: 0.7.0 (Sprint 56: the ledger Cake; 0.6.0, Sprint 55: a counter's measure window, cake-counters.ts; 0.5.0, Sprint 52: liveness; 0.4.0, Sprint 51: a race, F9; 0.3.0, a curve's stamp; 0.2.0, a level price has no baseline; 0.1.1)
  * Sprint:  47 (lane qs: the Cake and kind 19); 50; 51
  */
 import { CakeState, Format, QUESTION_CONSTANTS, SubjectSource, type Cake } from "@brot/sdk/read";
 
 import { isCounterSource, measureWindow } from "./cake-counters";
+import { isLedgerCake, ledgerMissing } from "./cake-ledger";
 import { liveKnown } from "./race-live";
 /** A record's kind, as `cake_record`'s `what`: the baseline (0), the measure (1) or a race's liveness at its deadline (5, race-live.ts). */
 export type What = 0 | 1 | 5;
@@ -68,6 +67,7 @@ const notARecord = (cake: Cake, s: Cake["subjects"][number], what: What): boolea
 
 /** Every record the Cake still lacks, in subject order, each baseline before its measure. */
 export function missingRecords(cake: Cake, now: bigint, epoch: bigint, pot = false): Missing[] {
+  if (isLedgerCake(cake)) return ledgerMissing(cake, now); // Sprint 56: R3's Clock record, then its post
   const out: Missing[] = [];
   const count = Math.min(cake.subjectCount, cake.subjects.length);
   for (let i = 0; i < count; i++) {

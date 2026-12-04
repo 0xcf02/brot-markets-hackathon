@@ -151,6 +151,13 @@ the Cake's records and its resolution do not. `KEEPER_POTS=off` reads no pot.
   account (`src/cake-clock-duty.ts`: one transaction a record, bounded and retried like the other duties), only inside its
   epoch (the program refuses a record outside it), and a baseline nobody recorded in E is resolved as a missed window,
   never recorded late. A counter or a curve (`what` 2 to 4) is still never due and waits for the 30-day limit.
+- **R3's deadline Clock record** (Sprint 56; Ronaldo, 2026-12-04; `src/cake-ledger.ts`, `src/cake-ledger-duty.ts`, QUESTION-FORMATS-SPEC 1.0.8
+  section 8.3): an R3 Cake (kind 19, ledger subjects; questions 107, 108, 112 and 121) lacks, in order, the deadline's Clock record and the poster's
+  post. The keeper makes the first and never the second (the post is the poster's word). `cake_record` `what` 1 takes no account and names every
+  subject in one record, inside `[deadline, deadline + counter_grace_secs)` (300 s by default) and once; the keeper sends it from the deadline's own
+  second, lane W, simulated first, a failed try backed off (1 minute doubling) and told once (`cake_grace_ending`, key `<cake>:ledgerclock:ending`).
+  With no record by the window's end, or no post by `deadline + price_grace_secs`, the Cake is `MissedWindow` (the SDK's `ledgerLapsed`), which the
+  keeper resolves like any lapsed record. It acts only on a Cake that exists: idle until R3 is used, and it switches nothing.
 - **The plan** (`src/pot-plan.ts`, pure): after the Cake is resolved, `pot_tally` over every join in pages of 20; then
   `pot_finalize` once the question is final (an act wrote `final_at`, the window ended, or a contest lapsed) and every
   join is tallied (a void reads no weight and needs none), or, 30 days after it became final, the backstop as a `Refund`
