@@ -9,13 +9,17 @@
  *          accounts with their signer and writable flags, data in base64 and base58), simulated with the authority as
  *          a signer that cannot sign, never signed or sent here. No new dependency: the Squads app is fed this JSON.
  *          Since the fix round a proposal carries the summary of its own message's bytes and its data's SHA-256 too.
- * Version: 0.2.0 (the fix round: no proposal voted blind)
+ *          Train fix round (D-1): both summaries are told the site's cluster (`SITE_CLUSTER`), as the four role
+ *          instructions' accounts differ by build (the devnet build requires `LedgerRules`, the mainnet one has none).
+ * Version: 0.2.1 (Sprint 55 train fix: the summary told the cluster; 0.2.0, the fix round: no proposal voted blind)
  * Sprint:  33 (the team panel for v5)
  */
 import { address, compileTransaction, createNoopSigner, type Address, type Instruction } from "@solana/kit";
 import { VersionedMessage, VersionedTransaction } from "@solana/web3.js";
-import type { SolanaRpc } from "@brot/sdk/read";
+import type { Cluster, SolanaRpc } from "@brot/sdk/read";
 import { messageFor, simulate, summarizeMessage, type ReadyMessage, type Simulation } from "@brot/sdk/tx";
+
+import { SITE_CLUSTER } from "@/lib/config";
 
 import { describe, type Prepared as ProposalShape } from "../wallets/proposal";
 
@@ -43,11 +47,16 @@ const errorOf = (s: Simulation) =>
     : (s.errorMessage ?? s.errorName ?? JSON.stringify(s.err, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
 
 /** `ix`, built with `signer` as a no-op signer, in its message: summarized from its bytes and simulated. */
-export async function prepareAct(rpc: SolanaRpc, ix: Instruction, signer: string): Promise<PreparedAct> {
+export async function prepareAct(
+  rpc: SolanaRpc,
+  ix: Instruction,
+  signer: string,
+  cluster: Cluster = SITE_CLUSTER,
+): Promise<PreparedAct> {
   const payer = createNoopSigner(address(signer));
   const message = await messageFor(rpc, payer, ix);
   const messageBytes = new Uint8Array(compileTransaction(message).messageBytes);
-  const summary = summarizeMessage(messageBytes, { signer: payer.address });
+  const summary = summarizeMessage(messageBytes, { signer: payer.address, context: { cluster } });
   const simulation = await simulate(rpc, message);
   const sim = { ok: simulation.ok, error: errorOf(simulation), logs: simulation.logs };
   return {
@@ -73,9 +82,14 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
  * What a voter reads of a proposal, all from one message (the fix round: no proposal is voted blind): the instruction
  * as JSON, the summary of the message's own bytes with `authority` paying, and the SHA-256 of the instruction's data.
  */
-export async function describeProposal(ix: Instruction, message: ReadyMessage, authority: Address) {
+export async function describeProposal(
+  ix: Instruction,
+  message: ReadyMessage,
+  authority: Address,
+  cluster: Cluster = SITE_CLUSTER,
+) {
   const bytes = new Uint8Array(compileTransaction(message).messageBytes);
-  const summary = summarizeMessage(bytes, { signer: authority });
+  const summary = summarizeMessage(bytes, { signer: authority, context: { cluster } });
   return {
     instruction: describe(ix),
     lines: summary.lines,
@@ -85,13 +99,18 @@ export async function describeProposal(ix: Instruction, message: ReadyMessage, a
 }
 
 /** `ix` for the multisig: its instruction as a transaction builder imports it, summarized and simulated. */
-export async function proposalOf(rpc: SolanaRpc, ix: Instruction, authority: string): Promise<PreparedProposal> {
+export async function proposalOf(
+  rpc: SolanaRpc,
+  ix: Instruction,
+  authority: string,
+  cluster: Cluster = SITE_CLUSTER,
+): Promise<PreparedProposal> {
   const signer = createNoopSigner(address(authority));
   const message = await messageFor(rpc, signer, ix);
   const simulation = await simulate(rpc, message);
   return {
     authority: signer.address,
-    ...(await describeProposal(ix, message, signer.address)),
+    ...(await describeProposal(ix, message, signer.address, cluster)),
     simulation: { ok: simulation.ok, error: errorOf(simulation), logs: simulation.logs },
   };
 }
