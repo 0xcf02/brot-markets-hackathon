@@ -111,7 +111,7 @@ const handle = createHandler(store, {
     ? createKeyedHandler({
         ...{ store, labels, ledger: createKeyLedger(config.ledgerUrl, keyed.secret) },
         ...{
-          prepare: sdkPrepare(config.rpcUrl, calls),
+          prepare: sdkPrepare(config.rpcUrl, calls, config.build),
           trustCf: config.trustCfConnectingIp,
           tunnelSecret: config.tunnelSecret,
         },

@@ -16,7 +16,7 @@
  * Sprint:  38 (the open API with keys, built switched off); RPC round 3
  */
 import { prepareJoin, type PreparedJoin } from "@brot/sdk/tx";
-import { Side, withCallCount, type RpcCalls, type SolanaRpc } from "@brot/sdk/read";
+import { Side, withCallCount, type Cluster, type RpcCalls, type SolanaRpc } from "@brot/sdk/read";
 import {
   address,
   createDefaultRpcTransport,
@@ -107,13 +107,15 @@ export function abortableRpc(rpcUrl: string, signal: AbortSignal, calls?: RpcCal
 
 /** The SDK's preparation through the API's own RPC (API_RPC_URL), the wallet a no-op signer: nothing here can sign. */
 export const sdkPrepare =
-  (rpcUrl: string, calls?: RpcCalls): Prepare =>
+  (rpcUrl: string, calls?: RpcCalls, cluster?: Cluster): Prepare =>
   (t, o) =>
     prepareJoin({
       ...{ rpc: abortableRpc(rpcUrl, o.signal, calls), baker: createNoopSigner(t.wallet), campaign: t.campaign },
       ...{ side: t.side === "yes" ? Side.Yes : Side.No, amount: t.amount, turbo: t.turbo },
       ...{ slippageBps: t.slippageBps, expectedEntryTotal: t.expectedEntryTotal },
       ...(o.deploySlot === undefined ? {} : { deploySlot: o.deploySlot }),
+      // D-3: an R3 campaign's join is prepared only when told the cluster (the API's own build, `config.build`).
+      ...(cluster === undefined ? {} : { cluster }),
     });
 
 const summaryOf = (s: Extract<PreparedJoin, { summary: unknown }>["summary"]) => ({

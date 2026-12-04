@@ -3,7 +3,7 @@
  *          chain's clock through the RPC; check them with the SDK's mirror of the program's rules; build the
  *          instruction from the checked inputs; summarise the very bytes the wallet signs; simulate; and show
  *          the whole debit (amount, rents, network fee) before the wallet. `ok` only when all of it passed.
- * Version: 0.5.1 (Sprint 47: the baker checked against a kind 19 house demonstration's operators; 0.5.0, Sprint 37b: a USDC campaign's join, its mint read from its token vault, the baker's USDC account read
+ * Version: 0.5.2 (Sprint 55 train fix: `cluster`, required on an R3 campaign; 0.5.1, Sprint 47: the baker checked against a kind 19 house demonstration's operators; 0.5.0, Sprint 37b: a USDC campaign's join, its mint read from its token vault, the baker's USDC account read
  *          first, the units apart in the debit; 0.4.1, Sprint 28's review: a Turbo of 0 refused at the check; 0.4.0,
  *          Sprint 28: the Turbo; 0.3.0, Sprint 11: A-8)
  * Sprint:  05 (SDK); 28; 37b; 47
@@ -17,6 +17,7 @@
 import { compileTransaction, type Address, type Transaction, type TransactionSigner } from "@solana/kit";
 
 import { ACCOUNT_LEN, Currency, Side } from "../read/constants";
+import type { Cluster } from "../read/clusters";
 import { decodeCampaign, decodeEntry, decodeGlobalConfig } from "../read/accounts";
 import { decodeTokenAccount } from "../read/chain/token-account";
 import { U32_MAX } from "../read/math/integers";
@@ -28,6 +29,7 @@ import { isR3Campaign } from "../read/validate/demo-join";
 import { checkJoin, type JoinCheck } from "../read/validate/join";
 import { buildJoinCampaign } from "./builders/campaign";
 import { messageFor } from "./message";
+import { clusterContext, requireR3Cluster } from "./prepare-r3";
 import { usdcFunds, type FundsShort } from "./prepare-open-v1";
 import { simulate, type ReadyMessage, type Simulation } from "./simulate";
 import { summarizeMessage, type MessageSummary } from "./summary";
@@ -90,6 +92,8 @@ export async function prepareJoin(a: {
   /** A-8: the program deploy (ProgramData's slot) this client was built for; `null` when it knows none. Given, the
    * preparation throws `ProgramUpgraded` unless the program's last deploy is that one. Left out, nothing is checked. */
   deploySlot?: bigint | null;
+  /** The cluster this client talks to: REQUIRED (`"devnet"`) for a join on an R3 campaign, which the summary trusts there alone (D-3); else passed to the summary when given. */
+  cluster?: Cluster;
 }): Promise<PreparedJoin> {
   const slippageBps = a.slippageBps ?? 100;
   if (!Number.isInteger(slippageBps) || slippageBps < 0 || slippageBps > MAX_SLIPPAGE_BPS) {
@@ -110,6 +114,7 @@ export async function prepareJoin(a: {
   const config = decodeGlobalConfig(configRaw);
   // Sprint 55's fix round: an R3 campaign's join reads `LedgerRules` and refuses the poster; the account is fetched here (null when it does not exist).
   const r3 = isR3Campaign(campaign, metric);
+  requireR3Cluster(r3, a.cluster, "join");
   const ledgerRules = r3 ? await fetchRaw(a.rpc, await ledgerRulesAddress()) : undefined;
   // Sprint 47: the baker, so a kind 19 house demonstration refuses its operators here as the join would.
   const input = {
@@ -150,7 +155,10 @@ export async function prepareJoin(a: {
   const message = await messageFor(a.rpc, a.baker, ix);
   const transaction = compileTransaction(message);
   // Sprint 47's fix round: a kind 19 join names the answer its side backs, from the Cake read above.
-  const context = { campaigns: new Map([[a.campaign as string, campaign]]), cakes: cakesFor(campaign, metric) };
+  const context = {
+    ...{ campaigns: new Map([[a.campaign as string, campaign]]), cakes: cakesFor(campaign, metric) },
+    ...clusterContext(a.cluster),
+  };
   const summary = summarizeMessage(transaction.messageBytes, { signer: a.baker.address, context });
   if (!summary.trusted)
     throw new Error(`the SDK built a join its summary does not trust: ${summary.lines.join(" | ")}`);

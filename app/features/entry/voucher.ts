@@ -11,7 +11,7 @@
  *          (its retry guard's record, handed and unsettled), no voucher join is prepared: it would move the entry
  *          total, which that guard reads as its own join landing.
  *          A voucher fits only a campaign of its own currency (2026-11-11: the USDC scope guard).
- * Version: 0.2.1 (the currency; 0.2.0, the review round: A-9 beside the regular join's guard, the rents)
+ * Version: 0.2.2 (the train fix round: the summary told the cluster and the Cake; 0.2.1, the currency; 0.2.0, the review round: A-9 beside the regular join's guard, the rents)
  * Sprint:  34 (the site for v5)
  */
 import { address } from "@solana/kit";
@@ -33,8 +33,9 @@ import {
   type SolanaRpc,
   type Voucher,
 } from "@brot/sdk/read";
-import { buildJoinWithVoucher } from "@brot/sdk/tx";
+import { buildJoinWithVoucher, cakesFor } from "@brot/sdk/tx";
 
+import { SITE_CLUSTER } from "@/lib/config";
 import { prepareSiteAct, refusalWords, type PreparedAct } from "../act/site-act";
 import { VOUCHER } from "./copy-voucher";
 import { sideOf, type EntrySide } from "./estimate";
@@ -103,6 +104,8 @@ export async function prepareVoucherEntry(a: {
     wallet: a.wallet,
     deploySlot: a.deploySlot,
     campaign: { address: a.campaign, account: campaign },
+    // D-3: an R3 campaign's join is trusted only where the summary is told the cluster, and it needs the Cake to find the rules account.
+    summary: { cluster: SITE_CLUSTER, cakes: cakesFor(campaign, metric) },
     rentSizes: entry ? [ACCOUNT_LEN.join] : [ACCOUNT_LEN.join, ACCOUNT_LEN.entry],
     build: (signer) =>
       buildJoinWithVoucher({

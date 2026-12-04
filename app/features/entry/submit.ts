@@ -6,14 +6,16 @@
  *          gives the wallet the very message bytes the summary read, and watches the result by polling (watch.ts). The
  *          wallet signs and sends (`sendTransaction`, which maps to MWA's `sign_and_send_transactions`, TP §3.6 S1 rule
  *          4); the site never holds a key.
- * Version: 0.3.0 (2026-10-10, the founder's answers: the 1% floor, A-8; 0.2.0, the Sprint 11 review: records per
+ * Version: 0.3.1 (the train fix round: the site's cluster told to the preparation; 0.3.0, 2026-10-10, the founder's answers: the 1% floor, A-8; 0.2.0, the Sprint 11 review: records per
  *          attempt, a deadline raised for a late answer, errors by program)
  * Sprint:  11 (site: campaign page and entry)
  */
 import { address, createNoopSigner } from "@solana/kit";
 import { VersionedMessage, VersionedTransaction } from "@solana/web3.js";
-import type { SolanaRpc } from "@brot/sdk/read";
+import type { Cluster, SolanaRpc } from "@brot/sdk/read";
 import { prepareJoin, type PreparedJoin } from "@brot/sdk/tx";
+
+import { SITE_CLUSTER } from "@/lib/config";
 
 import { sideOf, type EntrySide } from "./estimate";
 import { fromChainError, fromError, nothingSent, notLanded, type Failure } from "./failures";
@@ -44,7 +46,7 @@ export const FLOOR_BPS = 100;
  * program's last deploy.
  */
 export function prepareEntry(
-  a: EntryChoice & { rpc: SolanaRpc; expectedEntryTotal?: bigint; deploySlot?: bigint | null },
+  a: EntryChoice & { rpc: SolanaRpc; expectedEntryTotal?: bigint; deploySlot?: bigint | null; cluster?: Cluster },
 ): Promise<PreparedJoin> {
   return prepareJoin({
     rpc: a.rpc,
@@ -57,6 +59,8 @@ export function prepareEntry(
     expectedEntryTotal: a.expectedEntryTotal,
     slippageBps: FLOOR_BPS,
     deploySlot: a.deploySlot,
+    // D-3: an R3 campaign's join is trusted only where the summary is told the cluster (the site's own, never the campaign's guess).
+    cluster: a.cluster ?? SITE_CLUSTER,
   });
 }
 

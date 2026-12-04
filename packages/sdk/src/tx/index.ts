@@ -50,6 +50,7 @@ export * from "./summary";
 export * from "./summary-budget";
 export * from "./message";
 export * from "./prepare";
+export { cakesFor } from "./summary-sides";
 export * from "./prepare-open";
 export * from "./prepare-open-cake";
 export * from "./cake-landing";

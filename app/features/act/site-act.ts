@@ -9,7 +9,7 @@
  *          exactly those bytes (`walletTransactionOf`). The site never holds a key and never sends but through it.
  *          The most it can take counts the rents of the accounts the act creates for the wallet (the review round),
  *          and the act keeps its deploy and its blockhash's last height, which the sheet checks again at sign.
- * Version: 0.2.0 (the review round: the rents in the most, the deploy and the last valid height kept; 0.1.0, built)
+ * Version: 0.2.1 (the train fix round: the summary told the cluster and the Cake of a join; 0.2.0, the review round: the rents in the most, the deploy and the last valid height kept; 0.1.0, built)
  * Sprint:  34 (the site for v5)
  */
 import { address, compileTransaction, createNoopSigner, type Instruction, type TransactionSigner } from "@solana/kit";
@@ -30,6 +30,7 @@ import {
   type MessageSummary,
   type Allow,
   type PreparedSponsorPrize,
+  type SummaryContext,
   type Simulation,
 } from "@brot/sdk/tx";
 
@@ -82,6 +83,8 @@ export async function prepareSiteAct(a: {
   rentSizes?: readonly number[];
   /** 37b's fix round: another program's instruction this act asks the summary to trust (the SDK's `Allow`). */
   allow?: Allow;
+  /** D-3 (the train fix round): what the summary needs of a join on an R3 campaign: the site's cluster and the campaign's Cake (`cakesFor`). */
+  summary?: Pick<SummaryContext, "cluster" | "cakes">;
 }): Promise<PreparedAct> {
   if (a.deploySlot === null) throw new NoDeployKnown("this build of the site names no program deploy: it never signs");
   if (a.deploySlot !== undefined) await assertDeploy(a.rpc, a.deploySlot);
@@ -89,7 +92,10 @@ export async function prepareSiteAct(a: {
   const ix = await a.build(signer);
   const message = await messageFor(a.rpc, signer, ix);
   const messageBytes = new Uint8Array(compileTransaction(message).messageBytes);
-  const context = a.campaign ? { campaigns: new Map([[a.campaign.address, a.campaign.account]]) } : {};
+  const context = {
+    ...(a.campaign ? { campaigns: new Map([[a.campaign.address, a.campaign.account]]) } : {}),
+    ...a.summary,
+  };
   const summary = summarizeMessage(messageBytes, { signer: signer.address, context, allow: a.allow });
   const simulation = await simulate(a.rpc, message);
   const rents = await rentsOf(a.rpc, a.rentSizes ?? []);
