@@ -10,8 +10,10 @@
  *          fact: it carries the program, the cluster and each scan's Cake creation, a file of another program or cluster, of an
  *          older format or that does not parse is ignored with a log line, and what is loaded is checked against the Cake before
  *          its first use (race-vet.ts). A minute is never "scanned" by being skipped: a hole is unread, and counts.
- * Version: 0.2.0 (the delta round; 0.1.0, the fix round)
- * Sprint:  51 (lane qs: the delta round)
+ *          Since Sprint 56 the file also keeps `late` (a record the program refused because the book had closed: the alert and the search
+ *          proof of the completing page both read it, and a restart used to forget it); an older file, with no `late`, loads as none.
+ * Version: 0.3.0 (Sprint 56: `late` kept; 0.2.0, the delta round; 0.1.0, the fix round)
+ * Sprint:  51 (lane qs: the delta round); 56 (lane qc)
  */
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
@@ -91,11 +93,32 @@ export function unreadHoles(scan: RaceScan, limit: bigint) {
   return { count: Number(count), first, last };
 }
 
-type Stored = { frontier: string | null; holes: [string, string][]; createdAt: string | null };
+/** `late` (Sprint 56 [PROP]): optional, so a file written before it loads as no late touch and the format version stays 2. */
+type Stored = {
+  frontier: string | null;
+  holes: [string, string][];
+  createdAt: string | null;
+  late?: [number, string] | null;
+};
+/** What is kept across a restart, as one string: a run that changes it writes the file (race-duty.ts). */
+export const keptOf = (s: RaceScan) =>
+  JSON.stringify([
+    ...[String(s.frontier), String(s.createdAt), s.holes.map((h) => [String(h.from), String(h.to)])],
+    s.late ? [s.late.subject, String(s.late.minute)] : null,
+  ]);
 type Log = (event: string, f: Record<string, unknown>) => void;
 /** Whose file it is: the program and the cluster the scans were made on. */
 export type RaceStateMeta = { program: string; cluster: string };
 const VERSION = 2;
+
+/** A stored late touch (a subject and a minute), or null for none or anything that is not one: a hint is never a throw. */
+function lateOf(stored: unknown): RaceScan["late"] {
+  if (!Array.isArray(stored) || stored.length !== 2) return null;
+  const [subject, minute] = stored as [unknown, unknown];
+  if (!Number.isInteger(subject) || (subject as number) < 0 || typeof minute !== "string" || !/^\d+$/.test(minute))
+    return null;
+  return { subject: subject as number, minute: BigInt(minute) };
+}
 
 /** Reads the state file (absent, of another program or cluster, of an older format or unreadable: nothing known, never a throw). */
 export function loadRaceState(path: string, log: Log, meta: RaceStateMeta): RaceScans {
@@ -115,6 +138,7 @@ export function loadRaceState(path: string, log: Log, meta: RaceStateMeta): Race
       scan.frontier = s.frontier === null ? null : BigInt(s.frontier);
       scan.holes = s.holes.map(([a, b]) => ({ from: BigInt(a), to: BigInt(b) }));
       [scan.createdAt, scan.unvetted] = [s.createdAt === null ? null : BigInt(s.createdAt), true];
+      scan.late = lateOf(s.late);
       out.set(at, scan);
     }
   } catch (error) {
@@ -132,6 +156,7 @@ export function saveRaceState(path: string, scans: RaceScans, log: Log, meta: Ra
       frontier: s.frontier === null ? null : String(s.frontier),
       holes: s.holes.map((h) => [String(h.from), String(h.to)]),
       createdAt: s.createdAt === null ? null : String(s.createdAt),
+      late: s.late === null ? null : [s.late.subject, String(s.late.minute)],
     };
   try {
     writeFileSync(`${path}.tmp`, JSON.stringify({ version: VERSION, ...meta, scans: stored }), { mode: 0o600 });

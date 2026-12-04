@@ -36,7 +36,7 @@ import { raceWarn, RACE_SETTLE_SECS, SCAN_MINUTES_PER_RUN } from "./race-alerts"
 import { readMinute, type MinuteRead } from "./race-read";
 import { checkTouches } from "./race-rollback";
 import { decisiveMinute, isRace, MINUTE, minuteOf, priceSubjects, scanSpan, touchOf } from "./race-rules";
-import { addHole, scanOf, type RaceScan } from "./race-state";
+import { addHole, keptOf, scanOf, type RaceScan } from "./race-state";
 import { vetScan } from "./race-vet";
 
 export { RACE_SETTLE_SECS, SCAN_MINUTES_PER_RUN };
@@ -50,15 +50,13 @@ export const HOLE_PROBES_PER_RUN = 20;
 /** `capped`: the race scan's request cap or a pause after a 429 (race-cap.ts) refused the request: nothing failed, the run stops. */
 type Outcome = { kind: "read"; read: MinuteRead } | { kind: "error"; why: string } | { kind: "capped" };
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const mark = (s: RaceScan) =>
-  JSON.stringify([String(s.frontier), String(s.createdAt), s.holes.map((h) => [String(h.from), String(h.to)])]);
 
 /** Reads the race's next minutes and records what it finds; returns how many touches landed. Never throws. */
 export async function touchTasks(t: CakeTask, until = t.nowMs + (t.deps.budgetMs ?? 40_000)): Promise<number> {
   if (!isRace(t.cake)) return 0;
   const now = t.view.chain.unixTimestamp;
   const scan = scanOf(t.deps.memory.race, t.cakeAt);
-  const was = mark(scan);
+  const was = keptOf(scan);
   let recorded = 0;
   try {
     vetScan(t, scan, now); // a scan loaded from the file is believed no further than the chain allows (race-vet.ts)
@@ -71,7 +69,7 @@ export async function touchTasks(t: CakeTask, until = t.nowMs + (t.deps.budgetMs
     t.deps.log("race-error", { campaign: t.campaign, detail: text(error) });
   }
   raceWarn(t, scan, now, "touch", t.landing.dryRun);
-  if (mark(scan) !== was) t.deps.memory.persistRace?.();
+  if (keptOf(scan) !== was) t.deps.memory.persistRace?.();
   return recorded;
 }
 

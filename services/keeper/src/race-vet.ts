@@ -34,8 +34,10 @@ export function vetScan(t: Vetted, scan: RaceScan, now: bigint): boolean {
       });
     [scan.frontier, scan.holes] = [null, []];
   };
-  if (scan.createdAt !== made) discard("the file's scan is of another creation of this Cake");
-  else if (scan.frontier !== null) {
+  if (scan.createdAt !== made) {
+    discard("the file's scan is of another creation of this Cake");
+    scan.late = null; // a refused record of another creation of the address is no fact of this one (Sprint 56)
+  } else if (scan.frontier !== null) {
     const deadline = minuteOf(cake.content.deadlineAt);
     const high = [minuteOf(now - RACE_SETTLE_SECS), minuteOf(decisiveMinute(cake)), deadline].reduce((a, b) =>
       a < b ? a : b,
