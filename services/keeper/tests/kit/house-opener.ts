@@ -96,6 +96,7 @@ export async function opener(
   const sent: bigint[] = [];
   const alerts: { kind: string; detail: unknown }[] = [];
   const ctx: HouseContext = {
+    cluster: "devnet",
     landing: { rpc, payer, dryRun: false, fees: { floor: 0n, ceiling: 1n, maxLamports: 1n }, batchMax: 1 },
     ...{ schedulePath: join(dirname(statePath), "schedule.json"), statePath, now: () => clock.ms },
     builders: {
