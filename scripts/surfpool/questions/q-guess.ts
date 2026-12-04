@@ -50,14 +50,14 @@ export async function guessToMeasure(w: QWorld, usdc: boolean, topUp = false) {
     bakers.push(baker);
   }
   await advance(w, ask.deadlineAt + 30n - (await nowOf(w)));
-  await recordAll(cx, p, "measure", ["SOL"], [MEASURED]);
-  return { cx, p, bakers };
+  const proofs = await recordAll(cx, p, "measure", ["SOL"], [MEASURED]);
+  return { cx, p, bakers, proofs };
 }
 
 async function q79(w: QWorld, usdc: boolean) {
-  const { cx, p } = await guessToMeasure(w, usdc);
+  const { cx, p, proofs } = await guessToMeasure(w, usdc);
   await resolvePot(cx, p, RIGHT);
-  return finish(cx, p, 0b1, usdc ? "window" : "confirm");
+  return finish(cx, p, 0b1, usdc ? "window" : { contest: proofs });
 }
 
 export const guessRuns: Record<string, Scenario> = { "79": q79 };

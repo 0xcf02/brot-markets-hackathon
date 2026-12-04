@@ -38,11 +38,12 @@ async function run(
   const unit = unitOf(cx);
   for (const [i, answer] of answers.entries())
     expectOk(await joinPot(cx, await newBaker(cx, p), p, answer, BigInt(i + 1) * unit), `join answer ${answer}`);
-  await recordAll(cx, p, "baseline", SYMBOLS, FROM);
+  const bases = await recordAll(cx, p, "baseline", SYMBOLS, FROM);
   await advance(w, ask.deadlineAt + 30n - (await nowOf(w)));
-  await recordAll(cx, p, "measure", SYMBOLS, to);
+  const measures = await recordAll(cx, p, "measure", SYMBOLS, to);
   await resolvePot(cx, p);
-  return finish(cx, p, winners, usdc ? "window" : "confirm");
+  const contest = [0, 1, 2].flatMap((i) => [bases[i]!, measures[i]!]);
+  return finish(cx, p, winners, usdc ? "window" : { contest });
 }
 
 export const countRuns: Record<string, Scenario> = {

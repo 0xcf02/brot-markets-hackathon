@@ -49,7 +49,8 @@ async function q76(w: QWorld, usdc: boolean) {
     cake.records[0]!.measure >= 449n && cake.records[0]!.measure <= 450n,
     `question 76: the average slot time is ${cake.records[0]!.measure} ms (surfnet slot time ${w.slotMs} ms)`,
   );
-  return finish(cx, p, 0b0010, usdc ? "window" : "confirm");
+  // The Clock has nothing a later read can prove: the empty page goes to stage 2 and the admin confirms.
+  return finish(cx, p, 0b0010, usdc ? "window" : { contest: [], escalate: true });
 }
 
 export const clockPotRuns: Record<string, Scenario> = { "76": q76 };

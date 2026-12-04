@@ -14,12 +14,22 @@ import { guessSpecialRuns } from "./q-guess-special";
 import { potRuns } from "./q-pot";
 import { raceRuns } from "./q-race";
 import { raceSpecialRuns } from "./q-race-special";
+import { stakeRuns } from "./q-stake";
 import { whenRuns } from "./q-when";
 import type { QWorld } from "./world";
 
 export type Scenario = (w: QWorld, usdc: boolean) => Promise<string>;
 export const SCENARIOS: Record<string, Scenario> = {
   ...{ ...clockRuns, ...duelRuns, ...potRuns, ...clockPotRuns },
-  ...{ ...raceRuns, ...whenRuns, ...countRuns, ...guessRuns, ...guessSpecialRuns, ...raceSpecialRuns, ...ledgerRuns },
+  ...{
+    ...raceRuns,
+    ...whenRuns,
+    ...countRuns,
+    ...guessRuns,
+    ...guessSpecialRuns,
+    ...raceSpecialRuns,
+    ...ledgerRuns,
+    ...stakeRuns,
+  },
 };
 export const SLOT_MS: Record<string, number> = { ...SLOT_MS_OF, "76": 450, "90": 400, "93": 400 };

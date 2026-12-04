@@ -124,7 +124,9 @@ async function q55(w: QWorld, usdc: boolean) {
   check(cake.winners === 1, "the Cake's winner is answer 0: pool A grew 20 bps, pool B 5");
   const c = await readCampaign(cx, opening.campaign);
   check(c.status === Status.InReview && c.outcome === Outcome.Yes, "question 55: YES, in review");
-  await tallyAndFinalize(cx);
+  // The SOL run is contested: a pool has nothing a later read can prove, so the re-read goes to stage 2 and the admin confirms.
+  if (usdc) await tallyAndFinalize(cx);
+  else await contestAndReread(cx, opening.campaign, opening.cake);
   const paid = await payAll(cx);
   return `YES by pool A +20 bps over B +5; ${paid.parties} wallets paid as owed; ${paid.left} program accounts left`;
 }

@@ -9,6 +9,8 @@
  * Version: 0.1.0
  * Sprint:  56 (lane qp, Part A)
  */
+import type { Address } from "@solana/kit";
+
 import { Direction, Format, SubjectSource, type PotAsk } from "@brot/sdk/read";
 
 import { expectOk, expectRefusal } from "../../validator/rpc";
@@ -55,7 +57,7 @@ async function touchAndClose(
   check(cake.infoAt === minute, `${p.label}: the book remembers the touch's minute`);
   await joiner();
   await advance(w, cake.bookClosesAt - (await nowOf(w)));
-  return cake;
+  return { cake, proof: proofs[0]! };
 }
 
 async function run(w: QWorld, usdc: boolean, label: string, symbols: string[], percent: boolean, targets: bigint[]) {
@@ -70,6 +72,7 @@ async function run(w: QWorld, usdc: boolean, label: string, symbols: string[], p
   };
   const p = await openPot(cx, ask, label);
   const live = await Promise.all(symbols.map(sponsoredOf));
+  const bases: Address[] = [];
   if (percent) {
     const opens = minuteOf((await readPot(cx, p.pot)).opensAt);
     const proofs = await proofsAt(
@@ -78,6 +81,7 @@ async function run(w: QWorld, usdc: boolean, label: string, symbols: string[], p
       symbols.map((s) => [s, LIVE[s]!]),
     );
     expectOk(await recordPot(cx, p, "baseline", { proofs }), `${label}: the baselines`);
+    bases.push(...proofs);
   }
   const unit = unitOf(cx);
   const [b0, b1] = [await newBaker(cx, p), await newBaker(cx, p)];
@@ -85,7 +89,7 @@ async function run(w: QWorld, usdc: boolean, label: string, symbols: string[], p
   expectOk(await joinPot(cx, b1, p, 1, 2n * unit, { lock: live }), "join the second subject");
   const late = await newBaker(cx, p);
   const hit = percent ? (LIVE.SOL! * 110n) / 100n + 1n : targets[1]! + E8;
-  await touchAndClose(cx, p, symbols, 1, hit, async () => {
+  const touched = await touchAndClose(cx, p, symbols, 1, hit, async () => {
     expectRefusal(
       await joinPot(cx, late, p, 0, unit, { lock: live }),
       "PotLocked",
@@ -94,7 +98,9 @@ async function run(w: QWorld, usdc: boolean, label: string, symbols: string[], p
   });
   const pot = await resolvePot(cx, p);
   check(pot.resolvedAt < pot.deadlineAt, `${label}: decided before the deadline`);
-  return finish(cx, p, 0b010, usdc ? "window" : "confirm");
+  // The re-proof, subject by subject (a baseline before its measure): a percent race's three baselines and SOL's touch, or SOL's touch alone.
+  const contest = percent ? [bases[0]!, bases[1]!, touched.proof, bases[2]!] : [touched.proof];
+  return finish(cx, p, 0b010, usdc ? "window" : { contest });
 }
 
 export const raceRuns: Record<string, Scenario> = {

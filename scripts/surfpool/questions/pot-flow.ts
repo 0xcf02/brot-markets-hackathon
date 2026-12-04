@@ -19,9 +19,11 @@ import {
   potKeyOf,
   potVaultAddress,
   questionAddress,
+  ContestDecision,
   ContestStage,
   Status,
   Tier,
+  VoidReason,
   type Cake,
   type Pot,
   type PotAsk,
@@ -127,7 +129,7 @@ export async function resolvePot(cx: Cx, p: PotRef, radius?: bigint) {
 }
 
 /** How a pot's review ends: the team's confirm, the 12-hour window crossed, or a contest at stage 1 re-proven by `proofs`. */
-export type Ending = "confirm" | "window" | { contest: Address[] };
+export type Ending = "confirm" | "window" | { contest: Address[]; escalate?: boolean };
 
 /** The review (QUESTION-FORMATS-SPEC 7.8) and its ending. */
 export async function review(cx: Cx, p: PotRef, ending: Ending) {
@@ -142,11 +144,22 @@ export async function review(cx: Cx, p: PotRef, ending: Ending) {
   } else {
     const open = await B.buildTeamPotOpenContest({ teamMember: w.team, pot: p.pot, stage: ContestStage.Stage1 });
     expectOk(await send(w.rpc, w.team, [open]), `${p.label}: team_pot_open_contest`);
-    const stage = await readPot(cx, p.pot);
-    await advance(w, stage.contestStageEndsAt - (await nowOf(w)) + 5n);
+    // A Cake no later read can prove (the Clock, a pool) sends its empty page to stage 2 at once; a price Cake waits stage 1's 24 hours.
+    if (!ending.escalate) {
+      const stage = await readPot(cx, p.pot);
+      await advance(w, stage.contestStageEndsAt - (await nowOf(w)) + 5n);
+    }
     const reread = await B.buildPotReread({ pot: p.pot, proofs: ending.contest });
     expectOk(await send(w.rpc, cx.keeper, [reread]), `${p.label}: pot_reread`);
-    const done = await readPot(cx, p.pot);
-    if (done.finalAt === 0n) throw new Error(`${p.label}: the re-read did not end the question`);
+    let done = await readPot(cx, p.pot);
+    if (ending.escalate) {
+      const decide = await B.buildAdminPotDecide({
+        ...{ admin: w.admin, pot: p.pot, decision: ContestDecision.Confirm, voidReason: VoidReason.None },
+        noteHash: new Uint8Array(32).fill(9),
+      });
+      expectOk(await send(w.rpc, w.admin, [decide]), `${p.label}: admin_pot_decide`);
+      done = await readPot(cx, p.pot);
+    }
+    if (done.finalAt === 0n) throw new Error(`${p.label}: the contest did not end the question`);
   }
 }

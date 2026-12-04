@@ -44,7 +44,7 @@ async function run(w: QWorld, usdc: boolean, label: string, epoch: boolean) {
   check(at.unixTimestamp < ask.deadlineAt, `${label}: the crossing is read before the deadline`);
   expectOk(await recordPot(cx, p, "crossing", { subjects: [0] }), `${label}: the crossing`);
   await resolvePot(cx, p);
-  return finish(cx, p, 0b0010, usdc ? "window" : "confirm");
+  return finish(cx, p, 0b0010, usdc ? "window" : { contest: [], escalate: true });
 }
 
 export const whenRuns: Record<string, Scenario> = {

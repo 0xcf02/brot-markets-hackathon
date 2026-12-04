@@ -114,9 +114,9 @@ async function q71(w: QWorld, usdc: boolean) {
   for (let i = 0; i < 4; i++)
     expectOk(await joinPot(cx, await newBaker(cx, p), p, i, BigInt(i + 1) * unit), `join range ${i}`);
   await advance(w, ask.deadlineAt + 30n - (await nowOf(w)));
-  await recordAll(cx, p, "measure", ["SOL"], [100n * E8]);
+  const measure = await recordAll(cx, p, "measure", ["SOL"], [100n * E8]);
   await resolvePot(cx, p);
-  return finish(cx, p, 0b0010, usdc ? "window" : "confirm");
+  return finish(cx, p, 0b0010, usdc ? "window" : { contest: measure });
 }
 
 export const potRuns: Record<string, Scenario> = { "63": q63, "71": q71 };
