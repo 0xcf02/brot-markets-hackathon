@@ -156,7 +156,7 @@ describe("a co-created opening", () => {
     expect(cancelled.summary.lines[1]).toBe("This message's act is CreatorCancelCampaign, not an opening: do not sign");
     const team = await review(await sign([await T.buildPauseEntries({ teamMember: kol })]));
     expect(team).toMatchObject({ ok: false, opening: null });
-    const opening = prepared.message.instructions[1];
+    const opening = prepared.message.instructions.find((i) => i.programAddress === P.PROGRAM_ID)!;
     const extra = await review(await sign([opening, cancel]));
     expect(extra.summary.lines[1]).toBe(
       "This message holds something besides one opening of this program: do not sign",
@@ -178,7 +178,7 @@ describe("a co-created opening", () => {
     expect(late).toMatchObject({ ok: false, timely: false, simulation: null });
   });
 
-  test("a gold proposal reviewed in the window's last minute is untimely on the devnet build (Sprint 45, I-1)", async () => {
+  test("a gold proposal reviewed in the window's last minute is untimely on every cluster (Sprint 45, I-1; Sprint 56: the mainnet cluster too)", async () => {
     const w = await usdcWorld();
     rpc = startFakeRpc(w);
     const gold = { feedId: XAU_FEED_ID };
@@ -193,6 +193,6 @@ describe("a co-created opening", () => {
     expect((await T.reviewCoSign(a)).timely).toBe(true);
     await clockAt(utc(1, 19, 59, 30));
     expect(await T.reviewCoSign(a)).toMatchObject({ ok: false, timely: false, chainNow: utc(1, 19, 59, 30) });
-    expect((await T.reviewCoSign({ ...a, cluster: "mainnet" })).timely).toBe(true); // no window on that build
+    expect((await T.reviewCoSign({ ...a, cluster: "mainnet" })).timely).toBe(false); // the SDK holds the window on every cluster [FD 2026-12-04]
   });
 });

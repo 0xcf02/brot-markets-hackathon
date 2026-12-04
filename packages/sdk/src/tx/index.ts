@@ -49,6 +49,7 @@ export * from "./simulate";
 export * from "./summary";
 export * from "./summary-budget";
 export * from "./message";
+export * from "./opening-budget";
 export * from "./prepare";
 export { cakesFor } from "./summary-sides";
 export * from "./prepare-open";
