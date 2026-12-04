@@ -29,6 +29,7 @@ import * as B from "@brot/sdk/tx";
 
 import { account, airdrop, expectOk, send } from "../../validator/rpc";
 import { newCx, readCampaign, record, tallyAndFinalize, twoBakers } from "./campaign-flow";
+import { contestAndReread, type Plan } from "./campaign-contest";
 import { payAll } from "./campaign-pay";
 import { openCakeCampaign, readCake, resolveCake } from "./cake-flow";
 import type { Scenario } from "./scenarios";
@@ -127,7 +128,7 @@ async function toClockRecord(w: QWorld, usdc: boolean, n: Q) {
   return { cx, poster, q, opening, deadlineAt };
 }
 
-async function run(w: QWorld, usdc: boolean, n: Q) {
+export async function run(w: QWorld, usdc: boolean, n: Q, end?: Plan) {
   const { cx, poster, q, opening } = await toClockRecord(w, usdc, n);
   const cake = await readCake(cx, opening.cake);
   const [fromSlot, toSlot, clockTime] = [cake.createdSlot, cake.records[0]!.measureSlot, cake.records[0]!.eventAt];
@@ -148,7 +149,9 @@ async function run(w: QWorld, usdc: boolean, n: Q) {
   check(c.reviewWindowSecs >= 86_400, `question ${n}: R3's review is at least 24 hours (${c.reviewWindowSecs} s)`);
   // The kind 19 arm's cut-off waits 60 s past the crossing's time before a late join is read.
   await advance(w, 61n);
-  await tallyAndFinalize(cx);
+  // R3's post cannot be re-read: a contest goes to the admin (stage 2), who confirms.
+  if (end) await contestAndReread(cx, opening.campaign, opening.cake, [], end);
+  else await tallyAndFinalize(cx);
   const paid = await payAll(cx, { outcome: "Yes" });
   return `posted ${totals.join(" and ")}${crossed ? " crossed" : ""}, YES; ${paid.parties} wallets paid as owed`;
 }

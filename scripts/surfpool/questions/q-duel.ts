@@ -9,10 +9,10 @@
  * Version: 0.1.0
  * Sprint:  56 (lane qp, Part A)
  */
-import { Format, Outcome, SubjectSource, Status } from "@brot/sdk/read";
+import { Format, Outcome, SubjectSource, Status, VoidReason } from "@brot/sdk/read";
 
 import { expectRefusal, expectOk, clock } from "../../validator/rpc";
-import { newCx, readCampaign, record as recordCampaign, tallyAndFinalize, twoBakers } from "./campaign-flow";
+import { newCx, readCampaign, record as recordCampaign, twoBakers } from "./campaign-flow";
 import { contestAndReread } from "./campaign-contest";
 import { payAll } from "./campaign-pay";
 import { openCakeCampaign, record, resolveCake } from "./cake-flow";
@@ -33,7 +33,8 @@ async function start(w: QWorld, usdc: boolean, sources: number[]) {
 }
 
 /** Question 53: SOL against ETH on K8's proofs, both baselines at the opening's minute, both measures at the deadline. */
-async function q53(w: QWorld, usdc: boolean) {
+/** `voided`: the same duel, the contest sent to the admin who voids it (`TeamOutsideCause`): everything back, to the unit. */
+async function q53(w: QWorld, usdc: boolean, voided = false) {
   const cx = await start(w, usdc, [SubjectSource.PythPrice]);
   const deadlineAt = onGrid((await nowOf(w)) + WEEK);
   const sol = feedOf("SOL");
@@ -60,10 +61,19 @@ async function q53(w: QWorld, usdc: boolean) {
   const c = await readCampaign(cx, opening.campaign);
   check(c.status === Status.InReview && c.outcome === Outcome.Yes, "question 53: YES, in review");
   // The SOL run is contested and re-proven in subject order (each baseline, then its measure); the USDC run waits its window out.
-  if (usdc) await tallyAndFinalize(cx);
-  else await contestAndReread(cx, opening.campaign, opening.cake, [bases[0]!, measures[0]!, bases[1]!, measures[1]!]);
-  const paid = await payAll(cx, { outcome: "Yes" });
-  return `YES by SOL +10% over ETH +5%; ${paid.parties} wallets paid as owed; ${paid.left} program accounts left`;
+  const proofs = [bases[0]!, measures[0]!, bases[1]!, measures[1]!];
+  await contestAndReread(
+    cx,
+    opening.campaign,
+    opening.cake,
+    voided ? [] : proofs,
+    voided ? { stage: 2, void: true } : { stage: 1 },
+  );
+  const paid = await payAll(
+    cx,
+    voided ? { outcome: "Void", voidReason: VoidReason.TeamOutsideCause } : { outcome: "Yes" },
+  );
+  return `${voided ? "VOID by the admin after a contest" : "YES by SOL +10% over ETH +5%"}; ${paid.parties} wallets paid as owed; ${paid.left} program accounts left`;
 }
 
 /** Question 54: refused by the devnet build (BONK and WIF are not feeds Brot records). */
@@ -119,11 +129,15 @@ async function q55(w: QWorld, usdc: boolean) {
   const c = await readCampaign(cx, opening.campaign);
   check(c.status === Status.InReview && c.outcome === Outcome.Yes, "question 55: YES, in review");
   // The SOL run is contested: a pool has nothing a later read can prove, so the re-read goes to stage 2 and the admin confirms.
-  if (usdc) await tallyAndFinalize(cx);
-  else await contestAndReread(cx, opening.campaign, opening.cake);
+  await contestAndReread(cx, opening.campaign, opening.cake, [], { stage: 2 });
   const paid = await payAll(cx, { outcome: "Yes" });
   return `YES by pool A +20 bps over B +5; ${paid.parties} wallets paid as owed; ${paid.left} program accounts left`;
 }
 
-export const duelRuns: Record<string, Scenario> = { "53": q53, "54": q54, "55": q55 };
+export const duelRuns: Record<string, Scenario> = {
+  "53": (w, u) => q53(w, u),
+  "53x": (w, u) => q53(w, u, true),
+  "54": q54,
+  "55": q55,
+};
 export const SLOT_MS_OF: Record<string, number> = { "55": 400 };

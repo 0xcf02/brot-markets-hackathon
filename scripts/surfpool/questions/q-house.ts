@@ -15,11 +15,12 @@ import { Outcome, ReaderKind, Status, VoidReason } from "@brot/sdk/read";
 
 import { expectOk, send } from "../../validator/rpc";
 import { newCx, openKind, readCampaign, record, resolve, tallyAndFinalize, twoBakers } from "./campaign-flow";
+import { contestAndReread, type Plan } from "./campaign-contest";
 import { payAll } from "./campaign-pay";
 import { putFixture } from "./pools";
 import type { Scenario } from "./scenarios";
 import { fresh } from "./prices";
-import { check, houseKindsOn, nowOf, SOL, switchOn, type QWorld } from "./world";
+import { advance, check, houseKindsOn, nowOf, SOL, switchOn, type QWorld } from "./world";
 
 const RAYDIUM_CLMM_DEVNET = "devi51mZmdwUJGU9hjN27vEz64Gps7uUefqxg27EAtH";
 const HOUSE = 32;
@@ -83,7 +84,7 @@ const CASES: Record<string, Case> = {
   },
 };
 
-async function run(w: QWorld, usdc: boolean, q: string) {
+export async function run(w: QWorld, usdc: boolean, q: string, end?: Plan) {
   const c = CASES[q]!;
   await switchOn(w, `kind ${c.kind} and its source`, {
     ...{ features: (usdc ? 256 : 0) | HOUSE, kinds: [c.kind], formats: [], publicKinds: [c.kind], sources: [c.source] },
@@ -110,9 +111,12 @@ async function run(w: QWorld, usdc: boolean, q: string) {
     k.status === Status.InReview && k.outcome === Outcome.Yes && k.voidReason === VoidReason.None,
     `question ${q}: YES, in review`,
   );
-  await tallyAndFinalize(cx);
+  if (end) {
+    await advance(w, 61n);
+    await contestAndReread(cx, opening.campaign, at, [], end);
+  } else await tallyAndFinalize(cx);
   const paid = await payAll(cx, { outcome: "Yes" });
-  return `house campaign on kind ${c.kind} reached its target, YES; ${paid.parties} wallets paid as owed`;
+  return `house campaign on kind ${c.kind} reached its target, YES${end ? `, contested at stage ${end.stage}` : ""}; ${paid.parties} wallets paid as owed`;
 }
 
 export const houseRuns: Record<string, Scenario> = Object.fromEntries(

@@ -12,6 +12,7 @@ import { ROWS_B } from "./matrix-rows-b";
 import { ROWS_C } from "./matrix-rows-c";
 import { ROWS_D } from "./matrix-rows-d";
 import { ROWS_E } from "./matrix-rows-e";
+import { ROWS_F } from "./matrix-rows-f";
 
 export type Row = {
   q: string;
@@ -33,21 +34,33 @@ export type Row = {
 };
 
 const CONTEST_PRICE =
-  "SOL: a stage 1 contest re-proven by the records' proofs in order; USDC: the 12-hour window crossed";
+  "a stage 1 contest re-proven by the records' proofs in order, in both currencies (asserted at stage 1)";
 const CONTEST_STAGE2 =
-  "SOL: a contest sent to stage 2 (nothing a later read can prove), the admin confirms; USDC: the 12-hour window crossed";
+  "SOL: a contest sent to stage 2 (nothing a later read can prove, asserted), the admin confirms; USDC: the 12-hour window crossed";
 /** What each row adds to its table line: its run names and what it stands for or leaves out. */
 const NOTES: Record<string, Pick<Row, "run" | "note">> = {
+  "4": {
+    run: "`4` `4c` `4x`",
+    note: "the mainnet binary runs it too (`--binary mainnet`); `4c`: a stage 1 contest re-proven by a fresh proof, asserted at stage 1; `4x`: the contest goes to the admin who voids it (TeamOutsideCause), every wallet paid back",
+  },
+  "21": { run: "`21` `21c`", note: "`21c`: a stage 1 contest of the stake pool kind, asserted at stage 1" },
+  "26": {
+    run: "`26` `26c`",
+    note: "stands for 26 and 27 (the same reader, a target from the opening); `26c`: a house contest at stage 1",
+  },
   "50": { note: CONTEST_STAGE2 },
   "51": { note: CONTEST_STAGE2 },
   "52": {
     note: "Surfpool answers 0 to epoch stake: the NO path runs here (SOL: contest); the YES, a lamport short, past the epoch and a closed vote account are Mollusk's (programs/brot-markets/tests/stake_share_mollusk.rs)",
   },
-  "53": { note: "SOL: a stage 1 contest re-proven by the duel's four proofs; USDC: window" },
+  "53": {
+    run: "`53` `53x`",
+    note: "a stage 1 contest re-proven by the duel's four proofs, in both currencies (asserted at stage 1); `53x`: the team sends it to the admin who VOIDS it (TeamOutsideCause), every wallet paid back to the unit",
+  },
   "54": {
     note: "EXCEPTION: the devnet build refuses BONK and WIF in a Cake (`FeedNotOnList`); the run checks the refusal, the settlement is the host test values_cake_bounds.rs on mainnet bytes",
   },
-  "55": { note: "SOL: contest to stage 2, the admin confirms; USDC: window" },
+  "55": { note: "a contest to stage 2 (asserted), the admin confirms, in both currencies" },
   "63": { note: CONTEST_PRICE },
   "71": { note: CONTEST_PRICE },
   "76": { note: CONTEST_STAGE2 },
@@ -72,11 +85,11 @@ const NOTES: Record<string, Pick<Row, "run" | "note">> = {
   "108": { note: "as 107" },
   "112": { note: "as 107, crossed at the line" },
   "121": {
-    run: "`121` `121v`",
-    note: "as 112; `121v`: nobody posts, the Cake voids MissedWindow and everyone is paid back",
+    run: "`121` `121m` `121v` `121c`",
+    note: "as 112; `121m`: the LiteSVM reference's absolute numbers (SOL); `121c`: a contest of a ledger post goes to the admin (stage 2, asserted); `121v`: nobody posts, the Cake voids MissedWindow and everyone is paid back",
   },
 };
-export const MATRIX: Row[] = [...ROWS_A, ...ROWS_B, ...ROWS_C, ...ROWS_D, ...ROWS_E].map((r) => ({
+export const MATRIX: Row[] = [...ROWS_A, ...ROWS_B, ...ROWS_C, ...ROWS_D, ...ROWS_E, ...ROWS_F].map((r) => ({
   ...r,
   ...NOTES[r.q],
 }));

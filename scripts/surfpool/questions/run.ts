@@ -13,7 +13,7 @@ import { isolateOrExit } from "../../validator/isolate";
 import { MATRIX, matrixMarkdown } from "./matrix";
 import { openWorld, say } from "./world";
 import { setRun } from "./golden";
-import { SCENARIOS, SOL_ONLY, slotMsOf } from "./scenarios";
+import { MAINNET_RUNS, SCENARIOS, SOL_ONLY, slotMsOf } from "./scenarios";
 
 const args = process.argv.slice(2);
 if (args.includes("--list") || args.includes("--markdown")) {
@@ -24,7 +24,15 @@ isolateOrExit(import.meta.path);
 
 const pick = (flag: string) => args[args.indexOf(flag) + 1];
 const everyRun = Object.keys(SCENARIOS).sort((a, b) => parseInt(a) - parseInt(b) || a.localeCompare(b));
-const only = args.includes("--all") ? everyRun : args.includes("--only") ? pick("--only")!.split(",") : [];
+const mainnet = pick("--binary") === "mainnet";
+if (mainnet) process.env.QP_BINARY = "mainnet";
+const only = args.includes("--all")
+  ? mainnet
+    ? MAINNET_RUNS
+    : everyRun
+  : args.includes("--only")
+    ? pick("--only")!.split(",")
+    : [];
 const currencies = args.includes("--currency") ? [pick("--currency")!] : ["sol", "usdc"];
 if (only.length === 0) {
   console.error("name the questions: --only 50,51, or --all (or --list)");

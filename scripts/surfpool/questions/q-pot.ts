@@ -94,9 +94,9 @@ async function q63(w: QWorld, usdc: boolean) {
   await advance(w, ask.deadlineAt + 30n - (await nowOf(w)));
   const measures = await recordAll(cx, p, "measure", symbols, [63_000n * E8, 110n * E8, 2_940n * E8]);
   await resolvePot(cx, p);
-  // The SOL run is contested and re-proven in the records' order (each baseline, then its measure); the USDC run waits its window.
+  // Contested in both currencies and re-proven in the records' order (each baseline, then its measure), at stage 1.
   const contest = [0, 1, 2].flatMap((i) => [bases[i]!, measures[i]!]);
-  return finish(cx, p, 0b010, usdc ? "window" : { contest });
+  return finish(cx, p, 0b010, { contest });
 }
 
 /** Question 71: where SOL closes, four ranges (below 60, 60 to 120, 120 to 240, 240 and above); US$100 is in the second. */

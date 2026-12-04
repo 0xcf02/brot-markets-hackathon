@@ -64,7 +64,7 @@ async function q52(w: QWorld, usdc: boolean) {
     "question 52: NO in E (Surfpool's epoch stake is 0)",
   );
   if (usdc) await tallyAndFinalize(cx);
-  else await contestAndReread(cx, opening.campaign, vote);
+  else await contestAndReread(cx, opening.campaign, vote, [], { stage: 1 });
   const paid = await payAll(cx, { outcome: "No" });
   return `NO in epoch ${epoch} (epoch stake 0; the YES is Mollusk's); ${paid.parties} wallets paid as owed`;
 }

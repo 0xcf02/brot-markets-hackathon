@@ -28,7 +28,7 @@ import { account, balance, clock, expectOk, rentFor, send, type Sent } from "../
 import { readConfigOf } from "../switches-world";
 import { units } from "../usdc-world";
 import type { Cx } from "./campaign-flow";
-import { check } from "./world";
+import { check, say } from "./world";
 
 const U64_MAX = (1n << 64n) - 1n;
 export type Money = { sol: bigint; usdc: bigint };
@@ -113,8 +113,9 @@ export async function chargedSend(
   label: string,
 ): Promise<Sent> {
   const before = await purse(cx, payer.address);
-  const sent = await send(cx.w.rpc, payer, ixs);
+  const sent = await send(cx.w.rpc, payer, [BUDGET, ...ixs]);
   if (!sent.ok) return sent;
+  if (label.endsWith("the opening")) say("cu", `${label}: ${sent.computeUnits} compute units`);
   const after = await purse(cx, payer.address);
   check(
     before.sol - after.sol === owes.sol + sent.fee && before.usdc - after.usdc === owes.usdc,
@@ -122,6 +123,17 @@ export async function chargedSend(
   );
   return sent;
 }
+
+/**
+ * A compute-unit limit above the default 200,000 an instruction gets: the opening's feed check decodes the feed list's hex entries until it
+ * finds the id, so a feed deep in the MAINNET list (gold, the last of 63) needs more than the default (the SDK's preparation simulates and
+ * sets it, A-3); the run reports each opening's units (`[cu]`).
+ */
+export const BUDGET: Instruction = {
+  programAddress: "ComputeBudget111111111111111111111111111111" as Address,
+  accounts: [],
+  data: Uint8Array.of(2, ...new Uint8Array(Uint32Array.of(1_400_000).buffer)),
+};
 
 /** The rent of an account of `size` bytes, from the cluster. */
 export const rent = (cx: Cx, size: number) => rentFor(cx.w.rpc, size);

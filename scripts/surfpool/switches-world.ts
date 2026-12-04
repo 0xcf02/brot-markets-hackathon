@@ -71,14 +71,17 @@ export async function wallet(w: SwitchWorld, sol: bigint, usdc?: bigint): Promis
   return signer;
 }
 
-export async function startSwitchWorld(slotMs?: number): Promise<SwitchWorld> {
-  const world = await startLocalWorld(undefined, slotMs);
+/** `binary`: the devnet build (target/deploy, deploy/devnet's file) or the `mainnet` feature build (target/mainnet, deploy/mainnet's file). */
+export async function startSwitchWorld(slotMs?: number, binary: "devnet" | "mainnet" = "devnet"): Promise<SwitchWorld> {
+  const main = binary === "mainnet";
+  const world = await startLocalWorld(main ? "target/mainnet/brot_markets.so" : undefined, slotMs);
   const { rpc } = world;
   const keys = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => generateKeyPairSigner()));
   const [admin, feeRecipient, team, team2, creditsAuthority, houseOpener, voucherAuthority] = keys as KeyPairSigner[];
   for (const s of keys) await airdrop(rpc, s.address, 100n * SOL);
-  const params = readInitParams("deploy/devnet/init-params.json");
-  const file = readInitSections("deploy/devnet/init-params.json");
+  const file0 = main ? "deploy/mainnet/init-params.mainnet.json" : "deploy/devnet/init-params.json";
+  const params = readInitParams(file0);
+  const file = readInitSections(file0);
   // Every switch off, as the mainnet deploy session ends; vouchers valid for a day (the floor), so one expires here.
   const sections = { ...file, switches: { kindsEnabled: 0, featuresEnabled: 0 } };
   const plan = { authority: world.upgradeAuthority, admin: admin!.address, feeRecipient: feeRecipient!.address };
@@ -90,7 +93,7 @@ export async function startSwitchWorld(slotMs?: number): Promise<SwitchWorld> {
     voucherAuthority: voucherAuthority!.address,
   };
   expectOk(
-    await send(rpc, admin!, [await buildSetRoles({ admin: admin!, roles, cluster: "devnet" })]),
+    await send(rpc, admin!, [await buildSetRoles({ admin: admin!, roles, cluster: binary })]),
     "admin_set_roles",
   );
   const limits = { ...file.limits, voucherValiditySecs: 86_400 };

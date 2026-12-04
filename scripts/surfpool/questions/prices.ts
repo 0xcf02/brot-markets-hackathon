@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 
 import { generateKeyPairSigner, type Address } from "@solana/kit";
 
-import { DEVNET_FEEDS } from "@brot/sdk/read";
+import { DEVNET_FEEDS, MAINNET_FEEDS } from "@brot/sdk/read";
 
 import * as P from "../../../tests/brot/program";
 import { clock, rentFor } from "../../validator/rpc";
@@ -43,11 +43,12 @@ export const LIVE = new Proxy(CAPTURED, { get: (all, symbol: string) => all[symb
   bigint
 >;
 
-/** A feed's index in the devnet list, its id in hex and its sponsored account. */
+/** A feed's index in the list of the binary under test (QP_BINARY), its id in hex and its sponsored account. */
 export function feedOf(symbol: string) {
-  const index = DEVNET_FEEDS.findIndex(([, s]) => s === `Crypto.${symbol}/USD` || s === `Metal.${symbol}/USD`);
-  if (index < 0) throw new Error(`${symbol} is not on the devnet feed list`);
-  return { symbol, index, hex: DEVNET_FEEDS[index]![0] };
+  const list = process.env.QP_BINARY === "mainnet" ? MAINNET_FEEDS : DEVNET_FEEDS;
+  const index = list.findIndex(([, s]) => s === `Crypto.${symbol}/USD` || s === `Metal.${symbol}/USD`);
+  if (index < 0) throw new Error(`${symbol} is not on the feed list of this build`);
+  return { symbol, index, hex: list[index]![0] };
 }
 export const sponsoredOf = (symbol: string): Promise<Address> =>
   P.sponsoredPriceAccount(Uint8Array.from(Buffer.from(feedOf(symbol).hex, "hex")));

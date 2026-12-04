@@ -177,6 +177,8 @@ export async function review(cx: Cx, p: PotRef, ending: Ending) {
     const reread = await B.buildPotReread({ pot: p.pot, proofs: ending.contest });
     expectOk(await send(w.rpc, cx.keeper, [reread]), `${p.label}: pot_reread`);
     let done = await readPot(cx, p.pot);
+    if (!ending.escalate && done.finalAt !== 0n && done.contestState !== ContestStage.Stage1)
+      throw new Error(`${p.label}: the contest ended at stage ${done.contestState}, a re-proof ends it at stage 1`);
     if (ending.escalate) {
       const decide = await B.buildAdminPotDecide({
         ...{ admin: w.admin, pot: p.pot, decision: ContestDecision.Confirm, voidReason: VoidReason.None },

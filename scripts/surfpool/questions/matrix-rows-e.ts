@@ -34,7 +34,6 @@ const touch = (q: string, name: string, feed: string, bytes: string, note?: stri
   );
 const house = (q: string, name: string, on: string, source: string, bytes: string, note: string, reference: string) =>
   row(q, name, on, source, bytes, NO_QF, reference, note);
-const NOT_BUILT = "NOT RUN: not built in the program (QUESTION-FORMATS-SPEC 7.9); nothing to run";
 const DBC =
   "dbc-pool-stage0 (+ dbc-config-85sol) (mainnet), the stage and the stamp written as Meteora's swap writes them";
 
@@ -188,41 +187,5 @@ export const ROWS_E: Row[] = [
     DBC,
     "two of four stamped: the range 1 to 3",
     "questions-new-stamps.test.ts",
-  ),
-  house(
-    "73",
-    "ranges on a house pool's fees",
-    "pot F5",
-    "counters",
-    "-",
-    `${NOT_BUILT}: F5 on counters needs the counters read at every join`,
-    "questions-counters-pots.test.ts",
-  ),
-  house(
-    "88",
-    "a house race between two DAMM v2 pools' counters",
-    "pot F8",
-    "counters",
-    "-",
-    `${NOT_BUILT}: F8 on counters needs the counters read at every join, to lock the pot at a crossing`,
-    "-",
-  ),
-  house(
-    "92",
-    "how long a house DBC curve takes to graduate",
-    "pot F9",
-    "DBC graduation stamps",
-    "-",
-    `${NOT_BUILT}: a reader change of the stamp's interval`,
-    "-",
-  ),
-  house(
-    "96",
-    "which house pool earns most, by a ten-pool race",
-    "pot F10",
-    "counters",
-    "-",
-    `${NOT_BUILT}: the ten-pool pot`,
-    "-",
   ),
 ];

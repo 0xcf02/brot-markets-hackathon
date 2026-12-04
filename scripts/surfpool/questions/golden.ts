@@ -19,7 +19,7 @@ export const setRun = (name: string) => (run = name);
 
 /** Holds the run's dues, wallet by wallet in the run's order, to the pinned ones (or prints them). */
 export function holdGolden(cx: Cx, owed: Map<string, Due>) {
-  const label = `${run}|${cx.usdc ? "usdc" : "sol"}`;
+  const label = `${process.env.QP_BINARY === "mainnet" ? "mainnet " : ""}${run}|${cx.usdc ? "usdc" : "sol"}`;
   const line = [...new Set(cx.made.parties)]
     .map((who) => owed.get(who) ?? { sol: 0n, usdc: 0n })
     .map((d) => `${d.sol}:${d.usdc}`)

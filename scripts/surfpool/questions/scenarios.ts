@@ -20,11 +20,37 @@ import { raceRuns } from "./q-race";
 import { raceSpecialRuns } from "./q-race-special";
 import { stakeRuns } from "./q-stake";
 import { closeRuns } from "./q-close";
+import { contestRuns } from "./q-contest";
 import { dbcRuns } from "./q-dbc";
 import { dbcCampaignRuns } from "./q-dbc-campaign";
 import { touchRuns } from "./q-touch";
 import { whenRuns } from "./q-when";
 import type { QWorld } from "./world";
+
+/**
+ * The runs of kinds 0 to 3 (the kinds the mainnet build compiles without `question-formats`): `--binary mainnet` runs these on
+ * target/mainnet/brot_markets.so with the mainnet init file. 15 to 17 (USDE, TRUMP, HYPE) are on the mainnet feed list only, 9 is gold's window.
+ */
+export const MAINNET_RUNS = [
+  "1",
+  "2",
+  "3",
+  "4",
+  "9",
+  "9s",
+  "10",
+  "11",
+  "12",
+  "13",
+  "14",
+  "15",
+  "16",
+  "17",
+  "19",
+  "20",
+  "21",
+  "75",
+];
 
 /** Runs whose money is SOL by the LiteSVM reference they reproduce (121m: its numbers are lamports). */
 export const SOL_ONLY = new Set(["121m"]);
@@ -43,6 +69,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     ...ledgerMoneyRuns,
     ...touchRuns,
     ...closeRuns,
+    ...contestRuns,
     ...dbcRuns,
     ...dbcCampaignRuns,
     ...stakeRuns,

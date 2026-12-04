@@ -18,6 +18,7 @@ import { Outcome, ReaderKind, Status, VoidReason } from "@brot/sdk/read";
 
 import { expectOk, send } from "../../validator/rpc";
 import { newCx, openKind, readCampaign, record, resolve, tallyAndFinalize, twoBakers, type Cx } from "./campaign-flow";
+import { contestAndReread, type Plan } from "./campaign-contest";
 import { payAll } from "./campaign-pay";
 import { feedOf, fresh, LIVE, sponsoredOf, writeSponsored } from "./prices";
 import { putFixture } from "./pools";
@@ -47,6 +48,7 @@ export async function yes(
     open?: { curveConfig?: Address };
     reach: () => Promise<Address | void>;
   }>,
+  end?: Plan,
 ) {
   const sections = kind.sources ? { formats: [], publicKinds: [kind.kind], sources: kind.sources } : {};
   await switchOn(w, label, { features: (usdc ? 256 : 0) | (kind.house ? 32 : 0), kinds: [kind.kind], ...sections });
@@ -69,9 +71,15 @@ export async function yes(
   );
   // A YES proof's cut-off is final 60 s past its minute: the late joins are read after that.
   await advance(w, 61n);
-  await tallyAndFinalize(cx);
-  const paid = await payAll(cx, { outcome: "Yes" });
-  return `kind ${kind.kind} YES; ${paid.parties} wallets paid as owed`;
+  // A contest (stage 1: the re-read of the same account proves YES again; `void`: the admin's decision at stage 2) or the window.
+  if (end) await contestAndReread(cx, opening.campaign, ask.metric, [], end);
+  else await tallyAndFinalize(cx);
+  const voided = end?.void === true;
+  const paid = await payAll(
+    cx,
+    voided ? { outcome: "Void", voidReason: VoidReason.TeamOutsideCause } : { outcome: "Yes" },
+  );
+  return `kind ${kind.kind} ${voided ? "VOID by the admin" : end ? `YES, contested at stage ${end.stage}` : "YES"}; ${paid.parties} wallets paid as owed`;
 }
 
 /** Question 4: SOL touches a price 2% above the capture's (kind 0, the sponsored SOL/USD account, mainnet bytes). */
@@ -118,33 +126,40 @@ const q20: Scenario = (w, usdc) =>
   });
 
 /** Question 21: the JitoSOL pool holds 2% more than its higher total in epoch E (kind 3): the pool's update of E is a write. */
-const jito =
-  (q: string): Scenario =>
+export const jito =
+  (q: string, end?: Plan): Scenario =>
   (w, usdc) =>
-    yes(w, usdc, `question ${q}`, { kind: ReaderKind.StakePoolTvlAtLeast }, async () => {
-      // The kind reads the pool's epoch, not the Clock's epoch start: no pin (its opening check uses the slowest pace, 500 ms a slot).
-      const c = await travel(w, { slot: 523_000_000n });
-      const high = [u64At("stakepool-jitosol", AT.poolTotal), u64At("stakepool-jitosol", AT.poolSnapshot)].reduce(
-        (a, b) => (a > b ? a : b),
-      );
-      const goal = high + high / 50n;
-      const epoch = c.epoch + 1n;
-      const write = (updated: bigint, snapshot?: bigint) =>
-        putFixture(w, "stakepool-jitosol", {
-          mutate: (_d, v) => {
-            v.setBigUint64(AT.poolEpoch, updated, true);
-            if (snapshot !== undefined) v.setBigUint64(AT.poolSnapshot, snapshot, true);
-          },
-        });
-      const metric = await write(c.epoch);
-      await fresh(w);
-      const deadlineAt = onGrid((await nowOf(w)) + 7n * 86_400n);
-      const reach = async () => {
-        await travel(w, { slot: epoch * 432_000n + 100_000n });
-        await write(epoch, goal);
+    yes(
+      w,
+      usdc,
+      `question ${q}`,
+      { kind: ReaderKind.StakePoolTvlAtLeast },
+      async () => {
+        // The kind reads the pool's epoch, not the Clock's epoch start: no pin (its opening check uses the slowest pace, 500 ms a slot).
+        const c = await travel(w, { slot: 523_000_000n });
+        const high = [u64At("stakepool-jitosol", AT.poolTotal), u64At("stakepool-jitosol", AT.poolSnapshot)].reduce(
+          (a, b) => (a > b ? a : b),
+        );
+        const goal = high + high / 50n;
+        const epoch = c.epoch + 1n;
+        const write = (updated: bigint, snapshot?: bigint) =>
+          putFixture(w, "stakepool-jitosol", {
+            mutate: (_d, v) => {
+              v.setBigUint64(AT.poolEpoch, updated, true);
+              if (snapshot !== undefined) v.setBigUint64(AT.poolSnapshot, snapshot, true);
+            },
+          });
+        const metric = await write(c.epoch);
         await fresh(w);
-      };
-      return { ask: { kind: ReaderKind.StakePoolTvlAtLeast, metric, target: goal, deadlineAt, epoch }, reach };
-    });
+        const deadlineAt = onGrid((await nowOf(w)) + 7n * 86_400n);
+        const reach = async () => {
+          await travel(w, { slot: epoch * 432_000n + 100_000n });
+          await write(epoch, goal);
+          await fresh(w);
+        };
+        return { ask: { kind: ReaderKind.StakePoolTvlAtLeast, metric, target: goal, deadlineAt, epoch }, reach };
+      },
+      end,
+    );
 
 export const kindRuns: Record<string, Scenario> = { "4": q4, "19": q19, "20": q20, "21": jito("21"), "75": jito("75") };

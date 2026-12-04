@@ -12,53 +12,64 @@
 import { ReaderKind } from "@brot/sdk/read";
 
 import * as P from "../../../tests/brot/program";
-import { expectRefusal, send } from "../../validator/rpc";
+import { expectOk, expectRefusal, send } from "../../validator/rpc";
 import { newCx, openKind } from "./campaign-flow";
-import { feedOf, fresh, LIVE, sponsoredOf, track, writeSponsored } from "./prices";
+import { BUDGET } from "./facts";
+import { feedOf, fresh, LIVE, postProof, sponsoredOf, track, writeSponsored } from "./prices";
+import type { Plan } from "./campaign-contest";
 import { yes } from "./q-kinds";
 import type { Scenario } from "./scenarios";
-import { advance, nowOf, switchOn, travel, type QWorld } from "./world";
+import { advance, binary, nowOf, switchOn, travel, type QWorld } from "./world";
 
 const onGrid = (at: bigint, grid = 300n) => at - (((at % grid) + grid) % grid);
 const WEDNESDAY_10 = 1_796_810_400n;
 const SATURDAY_10 = 1_797_069_600n;
 
 /** One touch question: `pct` percent past the feed's price in its direction, a proof written a little further past it. */
-const touch =
-  (q: string, symbol: string, below: boolean, pct: bigint, gold = false): Scenario =>
-  (w: QWorld, usdc: boolean) =>
-    yes(w, usdc, `question ${q}`, { kind: ReaderKind.PriceTouch }, async (cx) => {
-      if (gold) await travel(w, { timestamp: WEDNESDAY_10 });
-      track(symbol);
-      await fresh(w);
-      const price = LIVE[symbol]!;
-      const target = below ? (price * (100n - pct)) / 100n : (price * (100n + pct)) / 100n;
-      const beyond = below ? target - target / 100n : target + target / 100n;
-      const metric = await sponsoredOf(symbol);
-      const feedId = Uint8Array.from(Buffer.from(feedOf(symbol).hex, "hex"));
-      const direction = below ? P.Direction.Below : P.Direction.Above;
-      const deadlineAt = gold ? WEDNESDAY_10 + 5n * 3_600n : onGrid((await nowOf(w)) + 7n * 86_400n);
-      if (gold) {
-        // P-1c: a deadline at 20:00 (the window's end is excluded) and an opening on a Saturday are refused.
-        const late = await openKind(
-          cx,
-          { kind: ReaderKind.PriceTouch, metric, target, deadlineAt: deadlineAt + 5n * 3_600n, feedId, direction },
-          "gold at 20:00",
-        );
-        expectRefusal(
-          await send(w.rpc, late.creator, [late.ix]),
-          "OutsideMarketWindow",
-          "a gold deadline at 20:00 UTC",
-        );
-      }
-      return {
-        ask: { kind: ReaderKind.PriceTouch, metric, target, deadlineAt, feedId, direction },
-        reach: async () => {
-          if (gold) await advance(w, WEDNESDAY_10 + 2n * 3_600n - (await nowOf(w)));
-          await writeSponsored(w, symbol, { price: beyond, conf: 1n, publishTime: await nowOf(w) });
-        },
-      };
-    });
+export const touch =
+  (q: string, symbol: string, below: boolean, pct: bigint, gold = false, end?: Plan): Scenario =>
+  (w: QWorld, usdc: boolean) => {
+    const price = LIVE[symbol]!;
+    const target = below ? (price * (100n - pct)) / 100n : (price * (100n + pct)) / 100n;
+    const beyond = below ? target - target / 100n : target + target / 100n;
+    return yes(
+      w,
+      usdc,
+      `question ${q}`,
+      { kind: ReaderKind.PriceTouch },
+      async (cx) => {
+        if (gold) await travel(w, { timestamp: WEDNESDAY_10 });
+        track(symbol);
+        await fresh(w);
+        const metric = await sponsoredOf(symbol);
+        const feedId = Uint8Array.from(Buffer.from(feedOf(symbol).hex, "hex"));
+        const direction = below ? P.Direction.Below : P.Direction.Above;
+        const deadlineAt = gold ? WEDNESDAY_10 + 5n * 3_600n : onGrid((await nowOf(w)) + 7n * 86_400n);
+        if (gold && binary() === "devnet") {
+          // P-1c: a deadline at 20:00 (the window's end is excluded) and an opening on a Saturday are refused.
+          const late = await openKind(
+            cx,
+            { kind: ReaderKind.PriceTouch, metric, target, deadlineAt: deadlineAt + 5n * 3_600n, feedId, direction },
+            "gold at 20:00",
+          );
+          expectRefusal(
+            await send(w.rpc, late.creator, [BUDGET, late.ix]),
+            "OutsideMarketWindow",
+            "a gold deadline at 20:00 UTC",
+          );
+        }
+        return {
+          ask: { kind: ReaderKind.PriceTouch, metric, target, deadlineAt, feedId, direction },
+          reach: async () => {
+            if (gold) await advance(w, WEDNESDAY_10 + 2n * 3_600n - (await nowOf(w)));
+            const at = await nowOf(w);
+            await writeSponsored(w, symbol, { price: beyond, conf: 1n, publishTime: at });
+          },
+        };
+      },
+      end && { ...end, proof: async () => postProof(w, symbol, beyond, await nowOf(w), (await nowOf(w)) - 1n) },
+    );
+  };
 
 /** Gold's other refusal: the same question opened on a Saturday (outside Monday to Friday). */
 const goldSaturday: Scenario = async (w, usdc) => {
@@ -77,8 +88,14 @@ const goldSaturday: Scenario = async (w, usdc) => {
     feedId,
   };
   const o = await openKind(cx, ask, "gold on a Saturday");
-  expectRefusal(await send(w.rpc, o.creator, [o.ix]), "OutsideMarketWindow", "a gold opening on a Saturday");
-  return "EXCEPTION-FREE REFUSAL: a gold opening on a Saturday is OutsideMarketWindow";
+  const sent = await send(w.rpc, o.creator, [BUDGET, o.ix]);
+  if (binary() === "mainnet") {
+    // MEASURED: P-1c's window check is behind `question-formats`, which the mainnet build refuses, so gold opens on a Saturday there.
+    expectOk(sent, "a gold opening on a Saturday, mainnet build");
+    return "the MAINNET build opens gold on a Saturday (P-1c is behind question-formats): the window is not enforced there";
+  }
+  expectRefusal(sent, "OutsideMarketWindow", "a gold opening on a Saturday");
+  return "a gold opening on a Saturday is OutsideMarketWindow";
 };
 
 export const touchRuns: Record<string, Scenario> = {
@@ -89,6 +106,9 @@ export const touchRuns: Record<string, Scenario> = {
   "11": touch("11", "PUMP", false, 2n),
   "12": touch("12", "FARTCOIN", true, 2n),
   "13": touch("13", "JUP", false, 2n),
+  "15": touch("15", "USDE", false, 2n),
+  "16": touch("16", "TRUMP", false, 2n),
+  "17": touch("17", "HYPE", false, 2n),
   "14": touch("14", "JITOSOL", false, 2n),
   "9": touch("9", "XAU", false, 2n, true),
   "9s": goldSaturday,

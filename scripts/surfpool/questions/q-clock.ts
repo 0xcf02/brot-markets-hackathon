@@ -71,7 +71,7 @@ async function run(
   );
   // The SOL run is contested: the team opens stage 1 and a re-read of the Clock agrees; the USDC run waits out its window.
   if (usdc) await tallyAndFinalize(cx);
-  else await contestAndReread(cx, opening.campaign, metric);
+  else await contestAndReread(cx, opening.campaign, metric, [], { stage: 2 });
   const paid = await payAll(cx, { outcome: "Yes" });
   return `YES at slot ${at.slot} epoch ${at.epoch}; ${paid.parties} wallets paid as owed; ${paid.left} program accounts left`;
 }
@@ -111,7 +111,7 @@ async function runEpoch(w: QWorld, usdc: boolean, label: string, yes: boolean) {
   );
   check(c.metLate === !yes, `${label}: met late is ${!yes}`);
   if (usdc) await tallyAndFinalize(cx);
-  else await contestAndReread(cx, opening.campaign, EPOCH_SCHEDULE_SYSVAR_ID);
+  else await contestAndReread(cx, opening.campaign, EPOCH_SCHEDULE_SYSVAR_ID, [], { stage: 2 });
   const paid = await payAll(cx, { outcome: yes ? "Yes" : "No" });
   return `${yes ? "YES" : "NO"} by the epoch's own start; ${paid.parties} wallets paid as owed`;
 }

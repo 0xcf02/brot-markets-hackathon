@@ -24,8 +24,11 @@ export type QWorld = SwitchWorld & { slotMs: number; pinned?: boolean };
 /** The slot time of a run: devnet's own (about 235 ms), so a slot target is reached inside a week of seconds. */
 export const DEVNET_SLOT_MS = 235;
 
+/** The binary under test: `--binary mainnet` sets QP_BINARY (run.ts), and the feed list, the config file and the program follow it. */
+export const binary = (): "devnet" | "mainnet" => (process.env.QP_BINARY === "mainnet" ? "mainnet" : "devnet");
+
 export async function openWorld(slotMs = DEVNET_SLOT_MS): Promise<QWorld> {
-  return { ...(await startSwitchWorld(slotMs)), slotMs };
+  return { ...(await startSwitchWorld(slotMs, binary())), slotMs };
 }
 
 /** What one step of a switch plan turns on: bit numbers (a feature's bit, a kind's number, a format's index, a source's). */
