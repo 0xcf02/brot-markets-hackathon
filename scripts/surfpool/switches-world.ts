@@ -71,8 +71,8 @@ export async function wallet(w: SwitchWorld, sol: bigint, usdc?: bigint): Promis
   return signer;
 }
 
-export async function startSwitchWorld(): Promise<SwitchWorld> {
-  const world = await startLocalWorld();
+export async function startSwitchWorld(slotMs?: number): Promise<SwitchWorld> {
+  const world = await startLocalWorld(undefined, slotMs);
   const { rpc } = world;
   const keys = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => generateKeyPairSigner()));
   const [admin, feeRecipient, team, team2, creditsAuthority, houseOpener, voucherAuthority] = keys as KeyPairSigner[];

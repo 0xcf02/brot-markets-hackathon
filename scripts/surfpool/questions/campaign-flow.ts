@@ -1,0 +1,170 @@
+/**
+ * Purpose: a campaign's whole life on the surfnet for the question runs (Sprint 56, lane qp), through the SDK's builders as
+ *          the site and the keeper build them: the opening of a kind by a paying wallet, two bakers (YES and NO), the
+ *          resolution by any wallet, the review window crossed by a time travel, the tallies, the snapshot, every payment and
+ *          the close, with every wallet's change set against what the SDK's own math says it is owed (../switches-check.ts)
+ *          and the lamports and units counted before and after (../switches-ledger.ts). A kind 19 campaign's Cake is released
+ *          at the end, its rent back to the wallet that paid it.
+ * Version: 0.1.0
+ * Sprint:  56 (lane qp, Part A)
+ */
+import type { Address, KeyPairSigner } from "@solana/kit";
+import { generateKeyPairSigner } from "@solana/kit";
+
+import { ContestStage, decodeCampaign, decodeEntry, PROGRAM_ID, Status, Tier, type Campaign } from "@brot/sdk/read";
+import * as B from "@brot/sdk/tx";
+
+import * as P from "../../../tests/brot/program";
+import { account, airdrop, expectOk, send } from "../../validator/rpc";
+import type { Made } from "../switches-acts";
+import { programAccounts } from "../switches-ledger";
+import { readConfigOf } from "../switches-world";
+import { fresh } from "./prices";
+import { advance, nowOf, SOL, USD, wallet, type QWorld } from "./world";
+
+export type Cx = { w: QWorld; usdc: boolean; made: Made; keeper: KeyPairSigner };
+
+export async function newCx(w: QWorld, usdc: boolean): Promise<Cx> {
+  const keeper = await generateKeyPairSigner();
+  await airdrop(w.rpc, keeper.address, 100n * SOL);
+  return { w, usdc, made: { campaigns: [], vouchers: [], parties: [] }, keeper };
+}
+
+/** The opening's arguments of a kind: the question as the SDK takes it, the price bound of a Loaf in the currency. */
+export type Ask = {
+  kind: number;
+  metric: Address;
+  target: bigint;
+  deadlineAt: bigint;
+  epoch?: bigint;
+  /** A price kind names its feed; a kind that reads none leaves it zero. */
+  feedId?: Uint8Array;
+};
+
+/** A paid Loaf opening of `a` by a fresh creator (50 SOL, or 2,000 USDC with it); returns the campaign. */
+export async function openKind(cx: Cx, a: Ask, label: string) {
+  const { w } = cx;
+  const creator = await wallet(w, 50n, cx.usdc ? 2_000n * USD : undefined);
+  await fresh(w);
+  const config = await readConfigOf(w.rpc);
+  const args = {
+    id: B.randomCampaignId(),
+    kind: a.kind,
+    direction: P.Direction.Above,
+    feedId: a.feedId ?? new Uint8Array(32),
+    target: a.target,
+    deadlineAt: a.deadlineAt,
+    epoch: a.epoch ?? 0n,
+    expectedParamsVersion: config.paramsVersion,
+    currency: cx.usdc ? 1 : 0,
+    tier: Tier.Loaf,
+    maxLamports: cx.usdc ? 500n * USD : 100n * SOL,
+  };
+  const usdc = cx.usdc ? { mint: w.mint } : undefined;
+  const ix = await B.buildOpenCampaign({ creator, args, metricAccount: a.metric, usdc });
+  return { creator, args, ix, campaign: await P.campaignPda(args.id), label };
+}
+
+/** The ordinary join of the runs: `amount` of the campaign's currency, no Turbo, the first join of this baker. */
+export async function joinOne(
+  cx: Cx,
+  baker: KeyPairSigner,
+  campaign: Address,
+  metric: Address,
+  side: number,
+  amount: bigint,
+) {
+  await fresh(cx.w);
+  const ix = await B.buildJoinCampaign({
+    ...{ baker, campaign, metricAccount: metric, side, amount, minReturnBps: 0, expectedEntryTotal: 0n, joinIndex: 0 },
+    usdc: cx.usdc ? { mint: cx.w.mint } : undefined,
+  });
+  return send(cx.w.rpc, baker, [ix]);
+}
+
+/** Two bakers, YES with `stake` and NO with twice it; returns their wallets. */
+export async function twoBakers(cx: Cx, campaign: Address, metric: Address) {
+  const stake = cx.usdc ? 50n * USD : SOL;
+  const bakers: KeyPairSigner[] = [];
+  for (const side of [P.Side.Yes, P.Side.No]) {
+    const baker = await wallet(cx.w, 5n, cx.usdc ? 200n * USD : undefined);
+    expectOk(
+      await joinOne(cx, baker, campaign, metric, side, side === P.Side.Yes ? stake : 2n * stake),
+      `join ${side}`,
+    );
+    bakers.push(baker);
+  }
+  return bakers;
+}
+
+/** Records a campaign the run made, with the wallets that may be paid (the creator, the bakers). */
+export function record(cx: Cx, label: string, campaign: Address, parties: Address[]) {
+  cx.made.campaigns.push({ label, campaign, usdc: cx.usdc, parties });
+  cx.made.parties.push(...parties);
+}
+
+export const readCampaign = async (cx: Cx, campaign: Address): Promise<Campaign> =>
+  decodeCampaign((await account(cx.w.rpc, campaign))!);
+
+/** `resolve_campaign` by the keeper's wallet. */
+export async function resolve(cx: Cx, campaign: Address, metric: Address, proof?: Address) {
+  const ix = B.buildResolveCampaign({ campaign, metricAccount: metric, proofAccount: proof });
+  return send(cx.w.rpc, cx.keeper, [ix]);
+}
+
+/** Every entry of the program with joins still to tally, tallied; then the clock past each review window and the snapshot. */
+export async function tallyAndFinalize(cx: Cx) {
+  await tallyAll(cx);
+  await finalizeAll(cx);
+}
+
+/** Every entry of the program with joins still to tally, tallied (the contest's exits need it too). */
+export async function tallyAll(cx: Cx) {
+  const { w } = cx;
+  for (const a of (await programAccounts(w)).filter((a) => a.tag === "entry")) {
+    const e = decodeEntry({ owner: PROGRAM_ID, data: a.data });
+    if (e.joinsTallied >= e.joinCount) continue;
+    const ix = await B.buildTallyLateJoins({
+      campaign: e.campaign,
+      baker: e.baker,
+      from: e.joinsTallied,
+      to: e.joinCount,
+    });
+    expectOk(await send(w.rpc, cx.keeper, [ix]), "tally_late_joins");
+  }
+}
+
+/** The clock past each review window, then the snapshot of every campaign not yet finalized. */
+export async function finalizeAll(cx: Cx) {
+  const { w } = cx;
+  const ends = await Promise.all(cx.made.campaigns.map(async (c) => (await readCampaign(cx, c.campaign)).reviewEndsAt));
+  const latest = ends.reduce((m, e) => (e > m ? e : m), 0n);
+  const nowTime = await nowOf(w);
+  if (latest > nowTime) await advance(w, latest - nowTime + 5n);
+  for (const c of cx.made.campaigns) {
+    const s = (await readCampaign(cx, c.campaign)).status;
+    if (s === Status.Settling || s === Status.Settled) continue;
+    expectOk(
+      await send(w.rpc, cx.keeper, [await B.buildFinalizeCampaign({ campaign: c.campaign })]),
+      `finalize ${c.label}`,
+    );
+  }
+}
+
+/**
+ * The contest (QUESTION-FORMATS-SPEC 7.8, stage 1): a team key opens it inside the window, every entry is tallied, the clock goes
+ * past stage 1's 24 hours and any wallet re-reads the result (`extra`: a Cake's re-proofs); the same result ends it, and the
+ * campaign is `Settling` at once.
+ */
+export async function contestAndReread(cx: Cx, campaign: Address, metric: Address, extra: Address[] = []) {
+  const { w } = cx;
+  const open = await B.buildTeamOpenContest({ teamMember: w.team, campaign, stage: ContestStage.Stage1 });
+  expectOk(await send(w.rpc, w.team, [open]), "team_open_contest");
+  await tallyAll(cx);
+  const stage = await readCampaign(cx, campaign);
+  await advance(w, stage.contestEndsAt - (await nowOf(w)) + 5n);
+  const sent = await send(w.rpc, cx.keeper, [await B.buildRereadCampaign({ campaign, metricAccount: metric, extraProofs: extra })]);
+  expectOk(sent, "reread_campaign");
+  const after = await readCampaign(cx, campaign);
+  if (after.status !== Status.Settling) throw new Error(`the re-read left the campaign in status ${after.status}`);
+}
