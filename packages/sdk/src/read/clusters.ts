@@ -76,7 +76,10 @@ export type ClusterList = {
    * classes a void (state/campaign/question_reserve.rs and void_class.rs, `question-formats` only).
    */
   readsPriceFailureByte: boolean;
-  /** Sprint 45, P-1c: the openings refuse gold and equities outside their weekday window (feeds_hours.rs, likewise). */
+  /**
+   * Sprint 45, P-1c: the PROGRAM's openings refuse gold and equities outside their weekday window (feeds_hours.rs, likewise). The mainnet program
+   * does not; the SDK refuses on every cluster all the same since Sprint 56 (`requireFeedWindow`), so this says what the build does, not what the SDK allows.
+   */
   feedWindows: boolean;
 };
 
