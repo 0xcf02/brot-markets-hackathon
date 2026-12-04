@@ -26,7 +26,7 @@ import {
   TOKEN_ACCOUNT_LEN,
   type SolanaRpc,
 } from "@brot/sdk/read";
-import { buildOpenWithCredit } from "@brot/sdk/tx";
+import { buildOpenWithCredit, openingComputeLimit } from "@brot/sdk/tx";
 
 import { prepareSiteAct, type PreparedAct } from "../act/site-act";
 import type { KeyValueStore } from "../entry/retry-guard";
@@ -75,6 +75,8 @@ export async function prepareCreditOpening(a: {
     wallet: a.wallet,
     deploySlot: a.deploySlot,
     rentSizes: usdc ? [...OPENING_RENT_SIZES, TOKEN_ACCOUNT_LEN] : OPENING_RENT_SIZES,
+    // Sprint 56's fix round: a credit opening reads the feed list as a paid one does, so it goes with the opening's own limit (SDK opening-budget.ts).
+    before: [openingComputeLimit()],
     build: (creator) =>
       buildOpenWithCredit({
         creator,

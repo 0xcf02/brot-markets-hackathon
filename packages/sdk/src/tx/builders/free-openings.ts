@@ -39,7 +39,8 @@ export type FreeOpeningArgs = QuestionArgs & {
  * its own record, `["credits", creator]`; the campaign is `Credit`, counted as open, with the tier's creator share
  * and a prize of 0 unless the KOL adds its own. A team key is refused (`TeamKeyOpensHouse`), the admin
  * (`AdminOpensNoCampaign`), and a wallet with no record (`NoCredit`). The co-creator stays zero until V1. Accounts as `buildOpenCampaign`'s, the credits record
- * third.
+ * third. Like every raw builder of an opening it adds no `SetComputeUnitLimit`: the opening reads the feed list one entry at a time, so a caller
+ * puts `openingComputeLimit()` (./opening-budget.ts) in front, as `prepareOpenCampaign` does.
  */
 export async function buildOpenWithCredit(a: {
   creator: TransactionSigner;
@@ -83,7 +84,7 @@ export async function buildOpenWithCredit(a: {
  * `house_open_campaign`: the house opener (`GlobalConfig.house_opener`) or a team key opens a free house campaign in
  * the house kinds; it is `House`, tier `None`, never counted as open, and its share (`house_share_bps`, copied at opening)
  * goes to Brot's fee vault through `collect_fee`. The config is read only. A team key that opens one cannot confirm,
- * void or contest it afterwards (`TeamActOnOwnCampaign`): another team key judges it.
+ * void or contest it afterwards (`TeamActOnOwnCampaign`): another team key judges it. It adds no `SetComputeUnitLimit` (see `buildOpenWithCredit`).
  */
 export async function buildHouseOpenCampaign(a: {
   opener: TransactionSigner;
