@@ -6,7 +6,13 @@
  *          lacks it, so the many callers of those instructions in this kit need no change; `send(w, ixs, { bare: true })` leaves
  *          every instruction as built, for a test of the refusal itself. The SDK's builders, which lane `qw` teaches the account, are the
  *          reference for what a client sends.
- * Version: 0.1.0
+ *          What it inserts, exactly: at the END of the list, for a role instruction built with the IDL's four accounts and for a join built with
+ *          the IDL's length (11, 12, 11 and 13 accounts) on an R3 campaign, never for a join with a USDC tail (longer than the IDL's), and never
+ *          where the SDK's `r3: true` already put the account FIRST in the tail. So a test that goes through `send` without `bare` does not prove
+ *          what the SDK's builders send: the delta red team's D-2 (a non-poster's sealed entry refused on R3) passed every test for that reason.
+ *          `questions-ledger-join-tail.test.ts` BYPASSES it on purpose: it sends the sealed entry, the seeder's and the voucher's join as the SDK
+ *          builds them (`r3: true`, `{ bare: true }`), on SOL and on USDC.
+ * Version: 0.1.1 (the train fix round: what it inserts, and who bypasses it; 0.1.0, the fix round)
  * Sprint:  55 (R3, Brot's count of the ledger; the fix round)
  */
 import { AccountRole, type Address, type Instruction } from "@solana/kit";
