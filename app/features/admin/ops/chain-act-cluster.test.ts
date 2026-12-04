@@ -38,7 +38,11 @@ const messageOf = (ix: Parameters<typeof appendTransactionMessageInstruction>[0]
     (m) => appendTransactionMessageInstruction(ix, m),
   ) as ReadyMessage;
 
-const roles = { creditsAuthority: KEY, houseOpener: address("11111111111111111111111111111111"), voucherAuthority: KEY };
+const roles = {
+  creditsAuthority: KEY,
+  houseOpener: address("11111111111111111111111111111111"),
+  voucherAuthority: KEY,
+};
 const builders = (cluster: Cluster) => ({
   setRoles: () => buildSetRoles({ admin, roles, cluster }),
   setTeam: () => buildSetTeam({ admin, team: [KEY], cluster }),

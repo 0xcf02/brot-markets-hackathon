@@ -107,7 +107,11 @@ export async function prepareSiteAct(a: {
     lamportsAtMost: summary.lamportsAtMost + summary.networkFeeAtMost + rents,
     rents,
     networkFee: summary.networkFeeAtMost,
-    simulation: { ok: simulation.ok, error: errorOf(simulation), errorName: simulation.ok ? null : simulation.errorName },
+    simulation: {
+      ok: simulation.ok,
+      error: errorOf(simulation),
+      errorName: simulation.ok ? null : simulation.errorName,
+    },
     messageBytes,
     deploySlot: a.deploySlot,
     lastValidBlockHeight: "lastValidBlockHeight" in lifetime ? lifetime.lastValidBlockHeight : null,
