@@ -29,7 +29,7 @@ import { E8, feedOf, LIVE, minuteOf, proofsAt, sponsoredOf, track } from "./pric
 import type { Scenario } from "./scenarios";
 import { advance, check, nowOf, type QWorld } from "./world";
 
-const subject = (symbol: string, percent: boolean) => ({
+export const subject = (symbol: string, percent: boolean) => ({
   source: SubjectSource.PythPrice,
   feedIndex: feedOf(symbol).index,
   field: percent ? 1 : 0,
