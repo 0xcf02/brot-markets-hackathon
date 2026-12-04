@@ -68,7 +68,6 @@ export async function openCakeCampaign(
         metricAccount: cake,
         questionGridSecs: config.schedule.questionDeadlineGridSecs,
         usdc,
-        operators: o.operators,
       })
     : await B.buildOpenCampaign({
         creator,

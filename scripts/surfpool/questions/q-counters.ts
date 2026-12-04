@@ -63,7 +63,11 @@ async function measure(cx: Cx, owner: Address, pot: boolean, pools: Address[], g
 }
 
 /** The house's pot of `format` on `n` pools (a counter of 1,000 each at birth), `answers` answers, its joins and its measure. */
-async function counterPot(w: QWorld, usdc: boolean, o: { format: Format; n: number; answers: number; joins: number[]; growth: bigint[]; values?: bigint[] }) {
+async function counterPot(
+  w: QWorld,
+  usdc: boolean,
+  o: { format: Format; n: number; answers: number; joins: number[]; growth: bigint[]; values?: bigint[] },
+) {
   const cx = await start(w, usdc);
   const pools = await addresses(o.n);
   for (const pool of pools) await damm(w, pool, 1_000n);
@@ -82,7 +86,10 @@ async function counterPot(w: QWorld, usdc: boolean, o: { format: Format; n: numb
     const baker = await newBaker(cx, p);
     const guess = o.format === Format.Guess;
     const amount = BigInt(i + 1) * unit;
-    expectOk(await joinPot(cx, baker, p, guess ? 0 : answer, amount, guess ? { guess: BigInt(answer) } : {}), `join ${answer}`);
+    expectOk(
+      await joinPot(cx, baker, p, guess ? 0 : answer, amount, guess ? { guess: BigInt(answer) } : {}),
+      `join ${answer}`,
+    );
     bakers.push(baker);
   }
   await measure(cx, p.pot, true, pools, o.growth, ask.deadlineAt);
@@ -90,13 +97,25 @@ async function counterPot(w: QWorld, usdc: boolean, o: { format: Format; n: numb
 }
 
 async function q67(w: QWorld, usdc: boolean) {
-  const { cx, p } = await counterPot(w, usdc, { format: Format.MultipleChoice, n: 4, answers: 5, joins: [0, 1, 2, 3], growth: [5n, 50n, 20n, 0n] });
+  const { cx, p } = await counterPot(w, usdc, {
+    format: Format.MultipleChoice,
+    n: 4,
+    answers: 5,
+    joins: [0, 1, 2, 3],
+    growth: [5n, 50n, 20n, 0n],
+  });
   await resolvePot(cx, p);
   return finish(cx, p, 0b00010, usdc ? "window" : "confirm");
 }
 
 async function q100(w: QWorld, usdc: boolean) {
-  const { cx, p } = await counterPot(w, usdc, { format: Format.Ranking, n: 3, answers: 6, joins: [0, 3, 3, 5], growth: [10n, 30n, 20n] });
+  const { cx, p } = await counterPot(w, usdc, {
+    format: Format.Ranking,
+    n: 3,
+    answers: 6,
+    joins: [0, 3, 3, 5],
+    growth: [10n, 30n, 20n],
+  });
   await resolvePot(cx, p);
   return finish(cx, p, 0b001000, usdc ? "window" : "confirm");
 }
@@ -104,13 +123,23 @@ async function q100(w: QWorld, usdc: boolean) {
 /** Question 81: guesses of one pool's growth on a grid of 0 to 200; the growth is 100. */
 async function q81(w: QWorld, usdc: boolean) {
   const guesses = [95, 98, 100, 100, 103, 120];
-  const { cx, p, bakers } = await counterPot(w, usdc, { format: Format.Guess, n: 1, answers: 0, joins: guesses, growth: [100n], values: [0n, 200n, 1n] });
+  const { cx, p, bakers } = await counterPot(w, usdc, {
+    format: Format.Guess,
+    n: 1,
+    answers: 0,
+    joins: guesses,
+    growth: [100n],
+    values: [0n, 200n, 1n],
+  });
   await resolvePot(cx, p, 0n);
   await review(cx, p, "confirm");
   await firstPass(cx, p, bakers);
   let passes = 0;
   while ((await readPot(cx, p.pot)).guessState === 2) {
-    expectOk(await send(w.rpc, cx.keeper, [await B.buildPotGuessRecount({ pot: p.pot, radius: 0n })]), "pot_guess_recount");
+    expectOk(
+      await send(w.rpc, cx.keeper, [await B.buildPotGuessRecount({ pot: p.pot, radius: 0n })]),
+      "pot_guess_recount",
+    );
     await countAgain(cx, p, bakers);
     if (++passes > 12) throw new Error("the recount never ended");
   }
@@ -141,7 +170,10 @@ async function q56(w: QWorld, usdc: boolean) {
   await advance(w, deadlineAt + 30n - (await nowOf(w)));
   await damm(w, a!, 1_050n);
   await damm(w, b!, 2_020n);
-  expectOk(await send(w.rpc, cx.keeper, [await B.buildCounterRecord({ owner: opening.campaign, pools: [a!, b!] })]), "question 56: the measures");
+  expectOk(
+    await send(w.rpc, cx.keeper, [await B.buildCounterRecord({ owner: opening.campaign, pools: [a!, b!] })]),
+    "question 56: the measures",
+  );
   const cake = await resolveCake(cx, opening.campaign, opening.cake);
   check(cake.winners === 1, "question 56: A grew more, YES");
   const c = await readCampaign(cx, opening.campaign);
