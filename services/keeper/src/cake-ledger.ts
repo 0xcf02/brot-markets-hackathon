@@ -14,6 +14,20 @@ import { SubjectSource, ledgerClockMade, ledgerLapsed, type Cake } from "@brot/s
 
 import { MEASURE, bit, type Missing, type Window } from "./cake-rules";
 
+/** The first try waits this long after the deadline: the price records' `SETTLE_SECS` (cake-duty.ts), so a node that lags a few seconds cannot refuse it as early. */
+export const LEDGER_SETTLE_SECS = 5n;
+/** Between two tries inside the window (this machine's ms): short and fixed, since the whole window is `counter_grace_secs` (300 s by default). */
+export const LEDGER_RETRY_MS = 10_000;
+
+/**
+ * `cakes` with the R3 Cakes whose Clock record is due (or about to be) first, in their order, so the run's time budget never leaves one for a later
+ * run: the window is 300 s and a run is 40 s (the other Cakes keep their order). Pure: it reads the Cakes the run already holds.
+ */
+export function ledgerFirst<T extends { cake: Cake }>(cakes: T[], now: bigint): T[] {
+  const urgent = (c: T) => isLedgerCake(c.cake) && !ledgerClockMade(c.cake) && now >= c.cake.content.deadlineAt;
+  return [...cakes.filter(urgent), ...cakes.filter((c) => !urgent(c))];
+}
+
 /** A Cake whose first subject reads the ledger (source 13): R3's (every subject of one is a ledger subject). */
 export const isLedgerCake = (cake: Pick<Cake, "subjects" | "subjectCount">): boolean =>
   cake.subjectCount > 0 && cake.subjects[0]?.source === SubjectSource.Ledger;

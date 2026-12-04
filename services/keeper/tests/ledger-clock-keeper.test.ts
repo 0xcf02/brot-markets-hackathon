@@ -2,13 +2,13 @@
  * Purpose: the keeper makes an R3 Cake's deadline Clock record (Sprint 56, lane qc; Ronaldo, 2026-12-04: "Keeper, já"; QUESTION-FORMATS-SPEC
  *          1.0.8 section 8.3; questions 107, 108, 112 and 121), end to end on LiteSVM with the program's binary: the house opens the question
  *          with `LedgerRules` and its programs, then only the keeper's `cakeDuties` runs and the poster posts. Walked: nothing before the
- *          deadline; at its own second ONE `cake_record` of every subject (two for a duel) lands with no account; the poster's post is then
+ *          deadline and its 5 s margin; at deadline + 5 s ONE `cake_record` of every subject (two for a duel) lands with no account; the poster's post is then
  *          accepted over the range the keeper's record fixed, and the next run resolves the question (a NO below the line), never
  *          `MissedWindow`; with NO keeper the same question voids `MissedWindow` and the post is refused; the window's edges are the
  *          program's (a record at the deadline's last second before the counter grace lands, at the grace it is `RecordOutOfWindow`, and the
  *          keeper resolves a void instead); a record someone else made first is left alone; a poster that never posts voids the question
  *          after the price grace, which the keeper resolves. Needs target/deploy/brot_markets.so.
- * Version: 0.1.0
+ * Version: 0.2.0 (the fix round: the 5 s margin; 0.1.0)
  * Sprint:  56 (lane qc)
  */
 import { describe, expect, test } from "bun:test";
@@ -48,7 +48,7 @@ async function started(question: 107 | 108 | 112 | 121 = 112) {
 const goTo = (w: Parameters<typeof later>[0], at: bigint) => later(w, at - now(w.client));
 
 describe("the keeper makes the deadline's Clock record of an R3 Cake, and the question resolves", () => {
-  test("nothing before the deadline; at its own second one record, with no account; the poster posts; the next run resolves a NO", async () => {
+  test("nothing before the deadline; at deadline + 5 s one record, with no account; the poster posts; the next run resolves a NO", async () => {
     const { w, poster, a, o } = await started(112);
     const k = await cakeKeeperOn(w);
     expect((await k.cycle()).report).toMatchObject({ cakes: 1, recorded: 0, resolved: 0, failed: 0 });
@@ -56,7 +56,10 @@ describe("the keeper makes the deadline's Clock record of an R3 Cake, and the qu
     const early = sends(k);
     expect((await k.cycle()).report.recorded).toBe(0);
     expect(sends(k)).toBe(early); // the window is not open
-    goTo(w, a.deadlineAt);
+    goTo(w, a.deadlineAt + 4n);
+    expect((await k.cycle()).report.recorded).toBe(0); // the first try waits the price records' 5 s margin
+    expect(sends(k)).toBe(early);
+    goTo(w, a.deadlineAt + 5n);
     expect(made(w, o.cake)).toBe(false);
     expect((await k.cycle()).report).toMatchObject({ recorded: 1, resolved: 0, failed: 0 });
     expect(sends(k) - early).toBe(1);
