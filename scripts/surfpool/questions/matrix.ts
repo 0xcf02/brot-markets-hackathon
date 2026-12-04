@@ -13,6 +13,7 @@ import { ROWS_C } from "./matrix-rows-c";
 import { ROWS_D } from "./matrix-rows-d";
 import { ROWS_E } from "./matrix-rows-e";
 import { ROWS_F } from "./matrix-rows-f";
+import { ROWS_G } from "./matrix-rows-g";
 
 export type Row = {
   q: string;
@@ -49,7 +50,10 @@ const NOTES: Record<string, Pick<Row, "run" | "note">> = {
     note: "stands for 26 and 27 (the same reader, a target from the opening); `26c`: a house contest at stage 1",
   },
   "50": { note: CONTEST_STAGE2 },
-  "51": { note: CONTEST_STAGE2 },
+  "51": {
+    run: "`51` `51n`",
+    note: "`51`: YES (the epoch starts before the deadline, read inside the 300 s grace), `51n`: NO (it starts after); SOL: a stage 1 contest, the epoch's start re-read (asserted at stage 1); USDC: the 12-hour window crossed",
+  },
   "52": {
     note: "Surfpool answers 0 to epoch stake: the NO path runs here (SOL: contest); the YES, a lamport short, past the epoch and a closed vote account are Mollusk's (programs/brot-markets/tests/stake_share_mollusk.rs)",
   },
@@ -89,7 +93,7 @@ const NOTES: Record<string, Pick<Row, "run" | "note">> = {
     note: "as 112; `121m`: the LiteSVM reference's absolute numbers (SOL); `121c`: a contest of a ledger post goes to the admin (stage 2, asserted); `121v`: nobody posts, the Cake voids MissedWindow and everyone is paid back",
   },
 };
-export const MATRIX: Row[] = [...ROWS_A, ...ROWS_B, ...ROWS_C, ...ROWS_D, ...ROWS_E, ...ROWS_F].map((r) => ({
+export const MATRIX: Row[] = [...ROWS_A, ...ROWS_B, ...ROWS_C, ...ROWS_D, ...ROWS_E, ...ROWS_G, ...ROWS_F].map((r) => ({
   ...r,
   ...NOTES[r.q],
 }));

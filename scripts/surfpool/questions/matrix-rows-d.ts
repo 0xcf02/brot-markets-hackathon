@@ -32,7 +32,7 @@ export const ROWS_D: Row[] = [
     "Pyth price (a YES proof)",
     "pyth-sol-usd-mainnet (mainnet)",
     "yes: kind 0 is in the mainnet build",
-    "SOL, above (kind 0). 1, 2, 3, 9, 10, 11, 12, 13 and 14 run on their own feeds (q-touch.ts); 5 and 8 are this row twice or three times over (several campaigns of one shape); 15 to 17 (USDE, TRUMP, HYPE) are not run: no captured bytes of those feeds and the devnet list lacks them",
+    "SOL, above (kind 0). 1, 2, 3, 9, 10, 11, 12, 13 and 14 run on their own feeds (q-touch.ts); 5 and 8 are this row twice or three times over (several campaigns of one shape); 15 to 17 (USDE, TRUMP, HYPE) are on the mainnet feed list only and run on the mainnet binary (`--binary mainnet`) under BTC's bytes with their own ids",
     "open-campaign-kinds.test.ts, readers-price.test.ts",
   ),
   today(

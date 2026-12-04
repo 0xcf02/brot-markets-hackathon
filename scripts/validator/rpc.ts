@@ -55,6 +55,7 @@ export function connect(url: string, allowRemote: string | null = null): Rpc {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
+      signal: AbortSignal.timeout(120_000), // a surfnet that stops answering fails the run, it does not hang it
     });
     const body = (await response.json()) as { result?: T; error?: { code: number; message: string } };
     if (body.error)

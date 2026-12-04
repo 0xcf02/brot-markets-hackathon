@@ -125,10 +125,10 @@ const CLOCK_SYSVAR = "SysvarC1ock11111111111111111111111111111111";
 
 /**
  * Surfpool 1.5.0 leaves `Clock.epoch_start_timestamp` at 0 (probed: it is 0 after every travel; a write to the sysvar is
- * overwritten at the next slot, and a paused clock lands no transaction). A run that reads an epoch's start (questions 51, 55, 76
- * and 93) PINS the world: every `sendTransaction` first writes the epoch's start, `unix - slotIndex x slotMs`, into the Clock
+ * overwritten at the next slot, and a paused clock lands no transaction). A run that reads an epoch's start (questions 51 and 51n,
+ * 55, 76 and 93; NOT 21, 50 or 52, which read the pool's epoch, the slot or a vote account) PINS the world: every `sendTransaction` first writes the epoch's start, `unix - slotIndex x slotMs`, into the Clock
  * sysvar, so the transaction runs under the clock the chain would have. The write and the send are a few milliseconds apart in
- * a 400 ms slot; a run that read a wrong start fails its own checks and is run again.
+ *  a 235 to 450 ms slot; a run that lost the race fails its own checks, and the runner runs a pinned run ONCE more (run.ts, `[retry]`).
  */
 export function pin(w: QWorld) {
   if (w.pinned) return;

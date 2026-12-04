@@ -52,6 +52,9 @@ export const MAINNET_RUNS = [
   "75",
 ];
 
+/** Runs on the mainnet feed list only (USDE, TRUMP and HYPE are not on the devnet build's): `--binary mainnet` runs them, the devnet `--all` does not. */
+export const MAINNET_ONLY = ["15", "16", "17"];
+
 /** Runs whose money is SOL by the LiteSVM reference they reproduce (121m: its numbers are lamports). */
 export const SOL_ONLY = new Set(["121m"]);
 

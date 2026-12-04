@@ -111,7 +111,7 @@ async function runEpoch(w: QWorld, usdc: boolean, label: string, yes: boolean) {
   );
   check(c.metLate === !yes, `${label}: met late is ${!yes}`);
   if (usdc) await tallyAndFinalize(cx);
-  else await contestAndReread(cx, opening.campaign, EPOCH_SCHEDULE_SYSVAR_ID, [], { stage: 2 });
+  else await contestAndReread(cx, opening.campaign, EPOCH_SCHEDULE_SYSVAR_ID, [], { stage: 1 });
   const paid = await payAll(cx, { outcome: yes ? "Yes" : "No" });
   return `${yes ? "YES" : "NO"} by the epoch's own start; ${paid.parties} wallets paid as owed`;
 }
