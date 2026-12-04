@@ -63,7 +63,10 @@ const roles = {
   houseOpener: keys["house-opener"]!.address,
   voucherAuthority: keys["voucher-authority"]!.address,
 };
-expectOk(await send(rpc, keys.admin!, [await buildSetRoles({ admin: keys.admin!, roles })]), "admin_set_roles");
+expectOk(
+  await send(rpc, keys.admin!, [await buildSetRoles({ admin: keys.admin!, roles, cluster: "devnet" })]),
+  "admin_set_roles",
+);
 log("brot-markets installed, the config initialized, a three-key team and the three roles set");
 
 const rows = Object.entries(keys).map(([name, s]) => `| ${name} | ${s.address} | keys/${name}.json |`);

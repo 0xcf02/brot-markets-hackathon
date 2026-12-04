@@ -34,6 +34,14 @@ const FIELD = {
   clock: "The network's Clock",
   "stake-share": "Share of the stake",
   cake: "The Cake",
+  // Sprint 55 [PROP]: kinds 11 to 15, 17 and 18, each a counter or a stamp the program reads from its own account.
+  "damm-fees": "Pool fees now",
+  "amm-locked-lp": "Locked LP now",
+  "clmm-fees": "Pool fees now",
+  "curve-within": "Raised now",
+  "pepper-curve": "Raised now",
+  "kamino-vault-fees": "Vault fees now",
+  "hub-burns": "Burned now",
 };
 const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 

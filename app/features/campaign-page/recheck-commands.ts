@@ -12,6 +12,7 @@
  * authority's 36 bytes; a DAMM v2 pool its permanently locked liquidity at 552. A stake pool is Borsh with options,
  * so its field moves and the whole account is fetched; the epoch stake is a syscall, shown by `getVoteAccounts`.
  */
+import { QUESTION_DECODE, QUESTION_SLICE } from "./question-kind-facts";
 import type { KindName } from "./proof";
 
 export type Command = { label: "curl" | "Solana CLI" | "SDK"; text: string };
@@ -30,6 +31,7 @@ export const SLICE: Record<KindName, readonly [number, number] | null> = {
   clock: null,
   "stake-share": null,
   cake: null,
+  ...QUESTION_SLICE,
 };
 
 /** How to read the fetched bytes, per kind. */
@@ -56,6 +58,8 @@ export const DECODE: Record<KindName, string> = {
   // The fix round (coordinator L5, red team L5): every vote account is fetched, so the total can be summed.
   "stake-share":
     "The entry whose votePubkey is this account holds its stake this epoch in activatedStake, in lamports; the network's total is activatedStake summed over every entry, current and delinquent, as whole numbers (a float loses lamports past 2^53). The program reads both with sol_get_epoch_stake and compares stake × 10,000 with the target in bps × the total.",
+  // Sprint 55 [PROP]: the seven question kinds' pages (./question-kind-facts.ts).
+  ...QUESTION_DECODE,
 };
 
 const cliUrl = (rpcUrl: string, cluster: string) =>

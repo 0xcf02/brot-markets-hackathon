@@ -31,7 +31,7 @@ import { ataOf, createMint, setTokenAccount } from "./usdc-kit";
 import { storedQuestion } from "./question";
 import { sealedEntry } from "./sealed-support";
 import { addPrize, settlePrizeIx } from "./prizes";
-import { BUILT_47, BUILT_49, BUILT_50, BUILT_52, SCAFFOLD, STUBS, stubIx } from "./stubs-v5";
+import { BUILT_47, BUILT_49, BUILT_50, BUILT_52, BUILT_55, SCAFFOLD, STUBS, stubIx } from "./stubs-v5";
 import { defaultFormats } from "./formats-kit";
 import { setFormatsIx } from "./instructions";
 import { reclaimIx, seed, spend } from "./vouchers";
@@ -85,6 +85,8 @@ const OWN_REASON: Record<string, string> = {
   PotTally: "JoinAccountsMismatch",
   // Sprint 52: the recount loads the pot first (the scaffold's does not exist), never paused.
   PotGuessRecount: "WrongOwner",
+  // Sprint 55: the post is never paused; on the scaffold's Cake, which does not exist, its load refuses (after the poster's check).
+  LedgerPost: "WrongOwner",
   PotFinalize: "WrongOwner",
   PotSettleEntry: "AlreadySettled",
   PotCollectFee: "WrongOwner",
@@ -179,7 +181,7 @@ describe("paused campaign refuses new money, never payouts", () => {
     keep("SponsorAddPrize", await addPrize(w, await fundedWallet(w, 1_000n), a, 500n));
     // Nothing else: a referral link, the team and the creation rules, a second pause, a second config.
     await run("UserLinkReferrer", await B.buildUserLinkReferrer({ referee, referrer: ana.address }));
-    await run("AdminSetTeam", await B.buildSetTeam({ admin, team: team.map((t) => t.address) }));
+    await run("AdminSetTeam", await B.buildSetTeam({ cluster: "devnet", admin, team: team.map((t) => t.address) }));
     const params = F.sdkParams(F.DEFAULT_PARAMS);
     await run("AdminSetCreationParams", await B.buildSetCreationParams({ admin, params }));
     await run("TeamPauseEntries", await B.buildPauseEntries({ teamMember: team[1] }));
@@ -197,7 +199,7 @@ describe("paused campaign refuses new money, never payouts", () => {
       houseOpener: (await fundedWallet(w, 1n)).address,
       voucherAuthority: (await fundedWallet(w, 1n)).address,
     };
-    await run("AdminSetRoles", await B.buildSetRoles({ admin, roles }));
+    await run("AdminSetRoles", await B.buildSetRoles({ cluster: "devnet", admin, roles }));
     await run("AdminSetSwitches", await B.buildSetSwitches({ admin, switches: sections.switches }));
     await run("AdminSetKindParams", await B.buildSetKindParams({ admin, kindParams: { slots: Array(8).fill(0n) } }));
     // Sprint 44: the formats section's setter moves no money, so the pause never stops it (the kit builds it).
@@ -227,6 +229,10 @@ describe("paused campaign refuses new money, never payouts", () => {
     for (const s of SCAFFOLD.filter((x) => BUILT_50.includes(x.name))) await run(s.name, await stubIx(s, referee));
     // Sprint 52: the guess pot's recount, never paused: the scaffold's pot does not exist, so its load refuses.
     for (const s of SCAFFOLD.filter((x) => BUILT_52.includes(x.name))) await run(s.name, await stubIx(s, referee));
+    // Sprint 55: R3's two, on the scaffold's accounts: the post is never paused and refuses the missing LedgerRules at its load (it runs first, 62 before
+    // 79), the admin's setter is a config change and creates it.
+    for (const s of SCAFFOLD.filter((x) => BUILT_55.includes(x.name)))
+      await run(s.name, await stubIx(s, s.name === "AdminSetLedger" ? admin : referee));
     await fornadaUnderPause(w, admin, fornada, keep);
     await poolUnderPause(w, run, pooled, referee);
 
@@ -284,8 +290,11 @@ describe("paused campaign refuses new money, never payouts", () => {
     // The admin's own acts, the handover last; the pause holds until the new admin ends it.
     const [newAdmin, newRecipient] = [await fundedWallet(w), await fundedWallet(w, 1n)];
     await run("AdminSetFeeRecipient", await B.buildSetFeeRecipient({ admin, feeRecipient: newRecipient.address }));
-    await run("AdminTransferAdmin", await B.buildTransferAdmin({ admin, newAdmin: newAdmin.address }));
-    await run("AdminAcceptAdmin", await B.buildAcceptAdmin({ newAdmin }));
+    await run(
+      "AdminTransferAdmin",
+      await B.buildTransferAdmin({ cluster: "devnet", admin, newAdmin: newAdmin.address }),
+    );
+    await run("AdminAcceptAdmin", await B.buildAcceptAdmin({ cluster: "devnet", newAdmin }));
     expect((await F.readConfig(w)).operating_level).toBe(P.OperatingLevel.EntriesHalted);
     await run("AdminResumeEntries", await B.buildResumeEntries({ admin: newAdmin }));
 

@@ -49,11 +49,11 @@ async function everyBuilt() {
         params,
         ...sdkSections(),
       }),
-      T.buildSetTeam({ admin, team: [team.address] }),
+      T.buildSetTeam({ cluster: "devnet", admin, team: [team.address] }),
       T.buildSetCreationParams({ admin, params }),
       T.buildSetFeeRecipient({ admin, feeRecipient: other.address }),
-      T.buildTransferAdmin({ admin, newAdmin: other.address }),
-      T.buildAcceptAdmin({ newAdmin: other }),
+      T.buildTransferAdmin({ cluster: "devnet", admin, newAdmin: other.address }),
+      T.buildAcceptAdmin({ cluster: "devnet", newAdmin: other }),
       T.buildPauseEntries({ teamMember: team }),
       T.buildResumeEntries({ admin }),
       T.buildOpenCampaign({ creator: baker, args }),
@@ -82,7 +82,7 @@ async function everyBuilt() {
 describe("the summary checks each instruction's shape", () => {
   test("every instruction the SDK builds is trusted: all 22 kinds", async () => {
     const { built } = await everyBuilt();
-    const names = built.map((ix) => T.summarizeInstructions([ix]).items[0]);
+    const names = built.map((ix) => T.summarizeInstructions([ix], { context: { cluster: "devnet" } }).items[0]);
     expect(new Set(names.map((item) => item.name)).size).toBe(22);
     expect(names.filter((item) => !item.trusted).map((item) => item.text)).toEqual([]);
   });

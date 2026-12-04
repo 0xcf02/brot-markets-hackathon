@@ -6,7 +6,7 @@
  *          pot formats that hash their opening) and `sha256("pot", content_hash, currency)` (`pot_question_key`), the
  *          seed of the pot's address and of its question marker. tests/sdk/pot-key.test.ts compares it with the test
  *          kit's own oracle and tests/sdk/contract-pot-open.test.ts pins each body to the Rust source.
- * Version: 0.3.0 (Sprint 51: a race on percent targets hashes its opening, the four formats hash their subjects' marks; 0.2.0, the fix round: a baseline question is one on prices, `hashes_opening(format, source)`; 0.1.0)
+ * Version: 0.4.0 (Sprint 55: a counter's opening and field enter the key; 0.3.0, Sprint 51: a race on percent targets hashes its opening, the four formats hash their subjects' marks; 0.2.0, the fix round: a baseline question is one on prices, `hashes_opening(format, source)`; 0.1.0)
  * Sprint:  49 (lane qw: the pot in the SDK); 51
  *
  * [PROP, lane qp's] the key's tag is the text "pot" (the pot's seed), so it never meets a kind's key (a byte). `opens_at`
@@ -14,6 +14,7 @@
  * own period); every other pair is a level question and hashes zero; a pot on stake pools hashes zero for both times.
  */
 import { Format, SubjectSource, type CakeContentArgs } from "../idl/generated/types";
+import { isCounterSource } from "./chain/counters";
 import { cakeContentHash, MINUTE_GRID_SECS, onGrid, storedSubjects, type StoredSubject } from "./cake-key";
 import type { Cluster } from "./clusters";
 import { refuse } from "./errors";
@@ -62,11 +63,13 @@ export function potExpandedContent(ask: PotAsk, currency: number, now: bigint): 
  * hashes its opening (Sprint 51: `percent_race`, pots/content.rs).
  */
 export const potHashesOpening = (format: Format, source: SubjectSource | undefined, field = 0): boolean =>
-  source === SubjectSource.PythPrice &&
-  (format === Format.MultipleChoice ||
-    format === Format.HowMany ||
-    format === Format.Ranking ||
-    (format === Format.Race && field === 1));
+  // Sprint 54: a counter's baseline is read at the opening, whatever the format: each opening measures its own period.
+  (source !== undefined && isCounterSource(source)) ||
+  (source === SubjectSource.PythPrice &&
+    (format === Format.MultipleChoice ||
+      format === Format.HowMany ||
+      format === Format.Ranking ||
+      (format === Format.Race && field === 1)));
 
 /** The subjects as the Cake stores them: a price's feed id from the cluster's list, any other source's account. */
 export function potStoredSubjects(ask: PotAsk, cluster: Cluster): StoredSubject[] {
@@ -81,6 +84,8 @@ export function potStoredSubjects(ask: PotAsk, cluster: Cluster): StoredSubject[
     group: s.group ?? 0,
     feedIndex: s.feedIndex ?? 0,
     pool: s.account,
+    // A counter subject stores its field (`counters_birth::at_birth`) whatever the format, and the hash holds it.
+    field: s.field,
   }));
   // A kind 19 Cake stores no marks (its shape refuses any): `storedSubjects` gives none, and only a pot's four formats add them here.
   const stored = storedSubjects({ format: ask.format, subjects, deadlineAt: ask.deadlineAt }, cluster);

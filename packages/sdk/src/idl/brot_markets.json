@@ -8566,6 +8566,22 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "dataHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "crossingSlot",
+            "type": "u64",
+            "attrs": [
+              "idl-type"
+            ]
           }
         ]
       }
@@ -12688,8 +12704,13 @@
             ]
           },
           {
-            "name": "total",
-            "type": "i128",
+            "name": "totals",
+            "type": {
+              "array": [
+                "i128",
+                2
+              ]
+            },
             "attrs": [
               "idl-type"
             ]
@@ -12714,6 +12735,15 @@
             "attrs": [
               "idl-type"
             ]
+          },
+          {
+            "name": "dataHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
           }
         ]
       }
@@ -17088,6 +17118,16 @@
       "code": 6400,
       "name": "LedgerPostOutOfTime",
       "msg": "A ledger total is posted only after the question's deadline and inside its grace"
+    },
+    {
+      "code": 6401,
+      "name": "LedgerCrossingInvalid",
+      "msg": "The crossing a ledger post names disagrees with its total, its line, its rule or the question's range"
+    },
+    {
+      "code": 6402,
+      "name": "LedgerTotalInvalid",
+      "msg": "A ledger total a rule cannot produce, or a total for a subject the Cake does not have"
     }
   ],
   "metadata": {

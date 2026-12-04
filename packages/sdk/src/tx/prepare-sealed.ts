@@ -22,15 +22,18 @@ import { decodeCampaign, decodeEntry, decodeGlobalConfig, sealedParams, signedTe
 import { isRefusal } from "../read/errors";
 import { U32_MAX, U64_MAX } from "../read/math/integers";
 import { configAddress, entryAddress, sealedFeeAddress } from "../read/pdas";
+import { ledgerRulesAddress } from "../read/pdas-questions";
 import { assertDeploy } from "../read/program-data";
 import { fetchRaw, readChainTime, rentExemptMinimum, type SolanaRpc } from "../read/rpc";
 import { sealedEntryQuote, type SealedEntryQuote } from "../read/sealed-quote";
+import { isR3Campaign } from "../read/validate/demo-join";
 import { checkSealedEntry, type SealedEntryCheck } from "../read/validate/sealed-entry";
 import { messageFor } from "./message";
 import { MAX_SLIPPAGE_BPS } from "./prepare";
 import { simulate, type ReadyMessage, type Simulation } from "./simulate";
 import { buildSponsorJoinCampaign } from "./sponsor-join";
 import { summarizeMessage, type MessageSummary } from "./summary";
+import { cakesFor } from "./summary-sides";
 
 type CheckedSealedEntry = Extract<SealedEntryCheck, { ok: true }>;
 
@@ -121,6 +124,9 @@ export async function prepareSealedEntry(a: {
   if (!metric) throw new Error(`the metric account ${campaign.metricAccount} does not exist`);
   const solUsd = solUsdRaw ?? { address: SOL_USD_ACCOUNT, owner: SYSTEM_PROGRAM_ID, data: new Uint8Array() };
   const chain = await readChainTime(a.rpc);
+  // Sprint 55's fix round: an R3 campaign's join reads `LedgerRules` and refuses the poster (null when the account does not exist).
+  const r3 = isR3Campaign(campaign, metric);
+  const ledgerRules = r3 ? await fetchRaw(a.rpc, await ledgerRulesAddress()) : undefined;
   const params = sealedParams(config);
   const quote = quoteOrNull(() =>
     sealedEntryQuote({ params, entryUsd: a.entryUsd, solUsd, clock: chain, marginBps: a.marginBps }),
@@ -142,6 +148,7 @@ export async function prepareSealedEntry(a: {
     maxLamports,
     expectedEntryTotal: a.expectedEntryTotal,
     expectedParamsVersion: signedVersion,
+    ledgerRules,
   });
   if (!check.ok) return { ok: false, stage: "check", check };
   if (!quote) throw new Error("the quote refused a sealed entry the checks accept: nothing was built");
@@ -158,11 +165,12 @@ export async function prepareSealedEntry(a: {
     expectedEntryTotal: check.expectedEntryTotal,
     expectedParamsVersion: signedVersion,
     joinIndex: check.joinIndex,
+    r3,
   });
   const message = await messageFor(a.rpc, a.sponsor, ix);
   const transaction = compileTransaction(message);
   const terms = signedTerms(config);
-  const context = { campaigns: new Map([[a.campaign as string, campaign]]), terms };
+  const context = { campaigns: new Map([[a.campaign as string, campaign]]), cakes: cakesFor(campaign, metric), terms };
   const summary = summarizeMessage(transaction.messageBytes, { signer: a.sponsor.address, context });
   if (!summary.trusted)
     throw new Error(`the SDK built a sealed entry its summary does not trust: ${summary.lines.join(" | ")}`);

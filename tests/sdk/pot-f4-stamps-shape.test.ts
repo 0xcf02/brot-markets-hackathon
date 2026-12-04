@@ -104,6 +104,6 @@ describe("question 68's shape", () => {
     const priced = { ...ask(3), subjects: [{ source: SubjectSource.PythPrice, account: curve(1) as Address }] };
     await expect(
       T.buildHousePotOpen({ opener, ask: priced, questionKey: key, expectedParamsVersion: 1 }),
-    ).rejects.toThrow("only a question on DBC curves passes a subject account");
+    ).rejects.toThrow("only a question on DBC curves or on counters passes a subject account");
   });
 });

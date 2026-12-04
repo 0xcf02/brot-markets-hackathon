@@ -120,6 +120,8 @@ export const EVENTS_QUESTIONS: Record<string, { discriminator: number; layout: L
       ["exponents", { array: "i32", len: 10 }],
       ["info_at", "i64"],
       ["book_closes_at", "i64"],
+      ["data_hash", { bytes: 32 }],
+      ["crossing_slot", "u64"],
     ],
   },
   CakeResolved: {

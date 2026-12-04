@@ -30,6 +30,7 @@ import {
   vaultAddress,
   voucherAddress,
 } from "../../read/pdas";
+import { withLedgerJoin } from "./ledger";
 import {
   ataAddress,
   campaignTail,
@@ -73,17 +74,22 @@ export async function buildSeederJoinCampaign(a: {
   joinIndex: number;
   /** Sprint 29: a USDC campaign's mint; `usd × 10^6` units from the seeder's ATA. */
   usdc?: Usdc;
+  /** Sprint 55's fix round: an R3 campaign: `LedgerRules` leads the tail, before a USDC tail (`withLedgerJoin`). */
+  r3?: boolean;
 }): Promise<Instruction> {
-  const ix = getSeederJoinCampaignInstruction({
-    seeder: a.seeder,
-    ...(await joinSlots(a.seeder, a.campaign, a.metricAccount, a.joinIndex)),
-    side: a.side,
-    usd: a.usd,
-    maxLamports: a.maxLamports,
-    minReturnBps: a.minReturnBps,
-    expectedEntryTotal: a.expectedEntryTotal,
-    expectedParamsVersion: a.expectedParamsVersion,
-  });
+  const ix = await withLedgerJoin(
+    getSeederJoinCampaignInstruction({
+      seeder: a.seeder,
+      ...(await joinSlots(a.seeder, a.campaign, a.metricAccount, a.joinIndex)),
+      side: a.side,
+      usd: a.usd,
+      maxLamports: a.maxLamports,
+      minReturnBps: a.minReturnBps,
+      expectedEntryTotal: a.expectedEntryTotal,
+      expectedParamsVersion: a.expectedParamsVersion,
+    }),
+    a.r3,
+  );
   if (!a.usdc) return ix;
   return withAccounts(ix, await campaignTail(a.usdc, a.campaign, [await ataAddress(a.seeder.address, a.usdc.mint)]));
 }
@@ -135,18 +141,23 @@ export async function buildJoinWithVoucher(a: {
   maxTurboLamports?: bigint;
   /** Sprint 29: a USDC campaign's mint: the voucher's token account in, the Turbo from the baker's ATA. */
   usdc?: Usdc;
+  /** Sprint 55's fix round: an R3 campaign: `LedgerRules` leads the tail, before a USDC tail (`withLedgerJoin`). */
+  r3?: boolean;
 }): Promise<Instruction> {
   const voucher = await voucherAddress(a.baker.address, a.nonce);
-  const ix = getUserJoinWithVoucherInstruction({
-    baker: a.baker,
-    ...(await joinSlots(a.baker, a.campaign, a.metricAccount, a.joinIndex)),
-    voucher,
-    loader: a.loader,
-    side: a.side,
-    minReturnBps: a.minReturnBps,
-    expectedEntryTotal: a.expectedEntryTotal,
-    maxTurboLamports: a.maxTurboLamports ?? 0n,
-  });
+  const ix = await withLedgerJoin(
+    getUserJoinWithVoucherInstruction({
+      baker: a.baker,
+      ...(await joinSlots(a.baker, a.campaign, a.metricAccount, a.joinIndex)),
+      voucher,
+      loader: a.loader,
+      side: a.side,
+      minReturnBps: a.minReturnBps,
+      expectedEntryTotal: a.expectedEntryTotal,
+      maxTurboLamports: a.maxTurboLamports ?? 0n,
+    }),
+    a.r3,
+  );
   if (!a.usdc) return ix;
   const own = [await ataAddress(a.baker.address, a.usdc.mint), await heldToken(voucher)];
   return withAccounts(ix, await campaignTail(a.usdc, a.campaign, own));

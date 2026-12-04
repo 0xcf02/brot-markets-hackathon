@@ -50,6 +50,7 @@ export * from "./view";
 export * from "./recheck";
 export * from "./format";
 export * from "./validate/join";
+export { isR3Campaign, posterCannotJoin } from "./validate/demo-join";
 export * from "./program-data";
 export * from "./points";
 export * from "./points-now";
@@ -79,6 +80,7 @@ export * from "./validate/kinds-questions";
 // demonstration's operator keys at a join (kinds 9 to 18).
 export * from "./chain/pool-counters";
 export * from "./chain/house-readers";
+export * from "./chain/counters";
 export * from "./chain/dbc-window";
 export * from "./validate/kinds-pools";
 export * from "./knowable-pools";
@@ -89,7 +91,22 @@ export * from "./cake-judge";
 export * from "./cake-key";
 export * from "./cake-names";
 export * from "./validate/cake-create";
+export {
+  cakeAsksCounters,
+  checkCounterFields,
+  checkCounterShape,
+  counterBaselineBits,
+  counterSubjectsAtBirth,
+} from "./validate/cake-counters";
+export { checkPotShapeCounters, potAsksCounters, potOnCounters } from "./validate/pot-shape-counters";
 export * from "./validate/cake-opening";
+// Sprint 55: R3, Brot's count of the ledger (its rules and constants, its Cake's shape and birth, its result, its post's checks and arguments).
+export * from "./ledger";
+export * from "./ledger-outcome";
+export * from "./ledger-post";
+export * from "./validate/ledger-post";
+export { cakeAsksLedger, checkLedgerFields, checkLedgerShape, ledgerSubjectsAtBirth } from "./validate/cake-ledger";
+export { ledgerCakeVerdict } from "./math/ledger-verdict";
 export { storedContentHash } from "./validate/cake-open";
 // Sprint 49: the pot (its public state from chain time, its question key, the rules of its opening and its join).
 export * from "./pot-view";

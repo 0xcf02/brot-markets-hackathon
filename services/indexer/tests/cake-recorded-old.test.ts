@@ -20,8 +20,8 @@ import { CAKE, life } from "./pot-life";
 const RECORDED = EVENTS.find((e) => e.name === "CakeRecorded")!;
 const NEW_LEN = 2 + RECORDED.decoder.fixedSize;
 
-/** `tx` with every `CakeRecorded` cut to its older 447-byte payload (`by` bytes shorter: 8 is the older event). */
-function older(tx: RpcTransaction, by = 8): RpcTransaction {
+/** `tx` with every `CakeRecorded` cut to its older 447-byte payload (`by` bytes shorter: 48 is the older event). */
+function older(tx: RpcTransaction, by = 48): RpcTransaction {
   const groups = (tx.meta?.innerInstructions ?? []).map((g) => ({
     ...g,
     instructions: g.instructions.map((ix) => {

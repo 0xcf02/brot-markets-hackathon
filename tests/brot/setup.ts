@@ -30,6 +30,7 @@ import { generatedSigner } from "@solana/kit-plugin-signer";
 import { BrotError, type BrotErrorName } from "./errors";
 import * as P from "./program";
 import { sentEvents, type Event } from "./sent-events";
+import { withLedgerRules } from "./ledger-rules-tail";
 import { loadOverride } from "./setup-program";
 
 /** Unix time the captured SOL/USD and BTC/USD devnet accounts were published (fixture index). */
@@ -141,8 +142,10 @@ export type Sent =
   | { ok: true; logs: string[]; events: Event[]; computeUnits: bigint }
   | { ok: false; logs: string[]; code: number | null; error: string };
 
-/** Sends `ixs` paid by the world's payer; signers ride on the instructions' account metas. */
-export async function send(w: { client: Client }, ixs: Instruction[]): Promise<Sent> {
+/** Sends `ixs` paid by the world's payer; signers ride on the instructions' account metas. `bare` sends them as built. */
+export async function send(w: { client: Client }, ixs: Instruction[], opts: { bare?: boolean } = {}): Promise<Sent> {
+  // The devnet build's `LedgerRules` accounts (./ledger-rules-tail.ts), unless the test asks for the instructions as built.
+  if (!opts.bare) ixs = await withLedgerRules(w.client.svm, ixs);
   const message = pipe(
     createTransactionMessage({ version: 0 }),
     (m) => setTransactionMessageFeePayerSigner(w.client.payer, m),

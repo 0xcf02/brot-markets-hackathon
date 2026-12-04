@@ -116,7 +116,7 @@ describe("pot reused checks", () => {
 
   test("a team key opens a house pot only with another team key left to judge it (NotHouseOpener)", async () => {
     const w = await potWorld();
-    expectOk(await send(w, [await buildSetTeam({ admin: w.admin, team: [w.team.address] })]));
+    expectOk(await send(w, [await buildSetTeam({ cluster: "devnet", admin: w.admin, team: [w.team.address] })]));
     expectError((await openPot(w, ask(w), "house", { opener: w.team })).sent, "NotHouseOpener");
     // The named house opener judges nothing, so it needs none.
     expectOk((await openPot(w, ask(w), "house")).sent);

@@ -59,7 +59,12 @@ export type PotOpenCheckInput = {
   pace?: EpochPace | null;
   /** F4 on DBC stamps (question 68): each subject's curve, the `VirtualPool` the opening passes first after the listed slots, in subject order. */
   curves?: readonly (FetchedAccount | null)[];
-  /** A house demonstration's operator keys (`house_pot_open`'s `operators`): a stamp question names one. */
+  /**
+   * A question on counters (Sprint 54: F4, F11 and F7 on a pool's or a vault's fees): each subject's pool or vault, the account the opening
+   * passes first after the listed slots, in subject order, read at birth for the baselines (`counters_birth::at_birth`).
+   */
+  pools?: readonly (FetchedAccount | null)[];
+  /** A house demonstration's operator keys (`house_pot_open`'s `operators`): a stamp or counter question names one. */
   operators?: readonly string[];
   /** The four accounts the opening creates, as they stand now. */
   accounts: { pot: AccountShape; vault: AccountShape; cake: AccountShape; question: AccountShape };

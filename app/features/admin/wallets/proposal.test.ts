@@ -9,7 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import { address, getBase58Encoder, getBase64Encoder } from "@solana/kit";
 
-import { configAddress, PROGRAM_ID, type GlobalConfig } from "@/lib/brot";
+import { configAddress, ledgerRulesAddress, PROGRAM_ID, type GlobalConfig } from "@/lib/brot";
 import { authorityOf, buildChange, describe as describeIx, parseInput } from "./proposal";
 
 const A = address("3EgrFsDDBks8zG31rquNvtP1BR91BVArypwtiBg6XwMz");
@@ -45,5 +45,19 @@ describe("a change prepared for the multisig", () => {
     expect(new Uint8Array(getBase58Encoder().encode(d.data_base58))).toEqual(new Uint8Array(ix.data ?? []));
     const team = describeIx(await buildChange("setTeam", [A, B], A));
     expect(team.accounts.filter((a) => a.signer).map((a) => a.address)).toEqual([A]);
+  });
+
+  test("the role changes carry the ledger rules on devnet (the program refuses a poster as a key) and none on mainnet", async () => {
+    const rules = await ledgerRulesAddress();
+    for (const kind of ["setTeam", "transferAdmin"] as const) {
+      const devnet = describeIx(await buildChange(kind, [B], A, "devnet"));
+      expect(devnet.accounts.at(-1)).toEqual({ address: rules, signer: false, writable: false });
+      const mainnet = describeIx(await buildChange(kind, [B], A, "mainnet"));
+      expect(mainnet.accounts.some((a) => a.address === rules)).toBe(false);
+      expect(mainnet.accounts.length + 1).toBe(devnet.accounts.length);
+    }
+    // the site's own cluster (devnet unless the build says mainnet) is the default
+    const site = describeIx(await buildChange("setTeam", [B], A));
+    expect(site.accounts.at(-1)?.address).toBe(rules);
   });
 });

@@ -27,9 +27,12 @@ import {
   type PotJudged,
 } from "./pot-verdicts-base";
 import { stampCountVerdict } from "./pot-verdicts-count";
+import { ledgerCakeVerdict } from "./ledger-verdict";
+import { counterCakeVerdict, counterPotVerdict, readsCounters } from "./pot-verdicts-counters";
 
 export { CLOCK_LATE_SLOTS, type PotJudged } from "./pot-verdicts-base";
 export { countWinners, ORDERS, rankWinners, stampCountVerdict } from "./pot-verdicts-count";
+export * from "./pot-verdicts-counters";
 /** `pot_race::percent`: a race on percent targets, whose baselines fix its targets' prices. */
 export const raceIsPercent = (cake: Judged): boolean => {
   const first = usedSubjects(cake)[0];
@@ -146,6 +149,14 @@ export function whenVerdict(cake: Judged, time: ChainTime): PotJudged {
  * the SDK's earlier mirrors (F4, F5) and `countWinners` / `rankWinners` (F10 and F11 on prices, after every record is made) decide.
  */
 export function newFormatVerdict(cake: Judged, time: ChainTime): PotJudged | null {
+  // Sprint 54: a Cake on counters is `pot_counters.rs`'s (a pot) or `outcome.rs`'s (a duel or a line on kind 19).
+  if (readsCounters(cake)) {
+    const duel = cake.format === Format.Duel || cake.format === Format.OverUnder;
+    return (duel ? counterCakeVerdict : counterPotVerdict)(cake, time.unixTimestamp, time.epoch);
+  }
+  // Sprint 55: an R3 Cake on the ledger is `ledger_outcome.rs`'s (kind 19 only).
+  if (usedSubjects(cake)[0]?.source === SubjectSource.Ledger)
+    return ledgerCakeVerdict(cake, time.unixTimestamp, time.epoch);
   const stamps = usedSubjects(cake)[0]?.source === SubjectSource.DbcGraduation;
   if (cake.format === Format.Race) return raceVerdict(cake, time.unixTimestamp);
   if (cake.format === Format.When) return whenVerdict(cake, time);

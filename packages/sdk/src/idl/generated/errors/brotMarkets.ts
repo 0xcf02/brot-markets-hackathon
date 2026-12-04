@@ -640,6 +640,10 @@ export const BROT_MARKETS_ERROR__LEDGER_RANGE_MISMATCH = 0x18fe; // 6398
 export const BROT_MARKETS_ERROR__LEDGER_ALREADY_POSTED = 0x18ff; // 6399
 /** LedgerPostOutOfTime: A ledger total is posted only after the question's deadline and inside its grace */
 export const BROT_MARKETS_ERROR__LEDGER_POST_OUT_OF_TIME = 0x1900; // 6400
+/** LedgerCrossingInvalid: The crossing a ledger post names disagrees with its total, its line, its rule or the question's range */
+export const BROT_MARKETS_ERROR__LEDGER_CROSSING_INVALID = 0x1901; // 6401
+/** LedgerTotalInvalid: A ledger total a rule cannot produce, or a total for a subject the Cake does not have */
+export const BROT_MARKETS_ERROR__LEDGER_TOTAL_INVALID = 0x1902; // 6402
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
@@ -767,9 +771,11 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__JOIN_WHILE_PAUSED
   | typeof BROT_MARKETS_ERROR__JUDGE_ADDS_NO_PRIZE
   | typeof BROT_MARKETS_ERROR__LEDGER_ALREADY_POSTED
+  | typeof BROT_MARKETS_ERROR__LEDGER_CROSSING_INVALID
   | typeof BROT_MARKETS_ERROR__LEDGER_POST_OUT_OF_TIME
   | typeof BROT_MARKETS_ERROR__LEDGER_RANGE_MISMATCH
   | typeof BROT_MARKETS_ERROR__LEDGER_RULE_NOT_ALLOWED
+  | typeof BROT_MARKETS_ERROR__LEDGER_TOTAL_INVALID
   | typeof BROT_MARKETS_ERROR__LIMIT_OUT_OF_RANGE
   | typeof BROT_MARKETS_ERROR__MARKET_CLOSED_AT_BIRTH
   | typeof BROT_MARKETS_ERROR__MATH_OVERFLOW
@@ -1084,9 +1090,11 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__JOIN_WHILE_PAUSED]: `Entries are paused`,
     [BROT_MARKETS_ERROR__JUDGE_ADDS_NO_PRIZE]: `The admin and the team keys judge campaigns, so they add no prize`,
     [BROT_MARKETS_ERROR__LEDGER_ALREADY_POSTED]: `This Cake's ledger total is already posted`,
+    [BROT_MARKETS_ERROR__LEDGER_CROSSING_INVALID]: `The crossing a ledger post names disagrees with its total, its line, its rule or the question's range`,
     [BROT_MARKETS_ERROR__LEDGER_POST_OUT_OF_TIME]: `A ledger total is posted only after the question's deadline and inside its grace`,
     [BROT_MARKETS_ERROR__LEDGER_RANGE_MISMATCH]: `The post's slot range is not the question's measured range`,
     [BROT_MARKETS_ERROR__LEDGER_RULE_NOT_ALLOWED]: `This rule is not on LedgerRules' allowlist`,
+    [BROT_MARKETS_ERROR__LEDGER_TOTAL_INVALID]: `A ledger total a rule cannot produce, or a total for a subject the Cake does not have`,
     [BROT_MARKETS_ERROR__LIMIT_OUT_OF_RANGE]: `A limit, a kind bit or a feature bit is outside its code bounds, or a minimum is above its maximum`,
     [BROT_MARKETS_ERROR__MARKET_CLOSED_AT_BIRTH]: `A price subject's feed is outside its weekday hours at the opening or at a moment the question measures`,
     [BROT_MARKETS_ERROR__MATH_OVERFLOW]: `Arithmetic overflow`,

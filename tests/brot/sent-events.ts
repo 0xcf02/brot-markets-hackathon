@@ -29,12 +29,14 @@ export function decodeEvent(data: Uint8Array): Event | null {
 }
 
 /**
- * `CakeRecorded` has two valid lengths: 447 bytes before Sprint 51 (no `book_closes_at`) and 455 since; an event already on a
- * cluster decodes with the layout it was written in (`ConfigChanged`'s pattern).
+ * `CakeRecorded` has three valid lengths: 447 bytes before Sprint 51 (no `book_closes_at`), 455 until Sprint 55 (no `data_hash` and
+ * `crossing_slot`) and 495 since; an event already on a cluster decodes with the layout it was written in (`ConfigChanged`'s pattern).
  */
 function shortened(name: string, layout: Layout, bytes: Uint8Array): Layout {
-  const old = name === "CakeRecorded" && bytes.length === 2 + layoutSize(layout) - 8;
-  return old ? layout.slice(0, -1) : layout;
+  if (name !== "CakeRecorded") return layout;
+  const full = 2 + layoutSize(layout);
+  if (bytes.length === full - 8 - 40) return layout.slice(0, -3);
+  return bytes.length === full - 40 ? layout.slice(0, -2) : layout;
 }
 
 /**

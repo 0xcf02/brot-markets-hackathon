@@ -82,6 +82,8 @@ export type Over = {
   raceAt?: Address[];
   /** A house demonstration on DBC curves (Sprint 52): its curves in subject order, its operators, and the kit's own ask for it. */
   curves?: Address[];
+  /** A house demonstration on counters (Sprint 55): each subject's pool or vault in subject order, as the opening passes them. */
+  pools?: Address[];
   operators?: Address[];
   kit?: KitAsk;
 };
@@ -112,6 +114,9 @@ export async function both(w: UsdcWorld, a: R.PotAsk, path: Path = "paid", o: Ov
   const curves = o.curves?.map(
     (at) => raw(w, at) ?? { address: at, owner: R.SYSTEM_PROGRAM_ID, data: new Uint8Array(0) },
   );
+  const pools = o.pools?.map(
+    (at) => raw(w, at) ?? { address: at, owner: R.SYSTEM_PROGRAM_ID, data: new Uint8Array(0) },
+  );
   const sysvar = raw(w, R.CLOCK_SYSVAR_ID);
   const schedule = raw(w, R.EPOCH_SCHEDULE_SYSVAR_ID);
   const pace =
@@ -125,6 +130,7 @@ export async function both(w: UsdcWorld, a: R.PotAsk, path: Path = "paid", o: Ov
     live,
     lives,
     curves,
+    pools,
     operators: o.operators,
     pace,
     signer,
@@ -146,7 +152,7 @@ export async function both(w: UsdcWorld, a: R.PotAsk, path: Path = "paid", o: Ov
       question: shape(raw(w, await R.questionAddress(key))),
     },
   });
-  const extra = o.curves ?? (liveAt ? [liveAt] : raceAt);
+  const extra = o.pools ?? o.curves ?? (liveAt ? [liveAt] : raceAt);
   const sent = (await openPot(w, o.kit ?? toKit(a, currency === 1), path, { ...o, extra })).sent;
   const program = sent.ok ? "accepted" : (R.errorName(sent.code ?? -1) ?? `code ${sent.code}`);
   return { sdk: sdk.ok ? "accepted" : sdk.refusal.errorName, program };

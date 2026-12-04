@@ -39,6 +39,7 @@ export const Source = {
   DammV2Fees: 6,
   ClmmFees: 8,
   KaminoVaultFees: 11,
+  Ledger: 13,
 } as const;
 export const CakeState = { Open: 0, Resolved: 1, Void: 2 } as const;
 
@@ -113,6 +114,8 @@ export type CakeAsk = {
   mint?: Address;
   /** A source byte written into the first UNUSED subject slot: a refusal's (`cake_counter_unused`). */
   unusedSource?: number;
+  /** Accounts passed after the listed slots and BEFORE the subjects' own (Sprint 55: an R3 Cake's `LedgerRules`). */
+  tail?: Address[];
 };
 
 const ZERO = address("11111111111111111111111111111111");
@@ -156,7 +159,7 @@ export function cakeCreateArgs(a: CakeAsk): Uint8Array {
 /** `cake_create` (53): the payer signs, the Cake at `["cake", campaign]`, the pools after the event slots. */
 export async function cakeCreateIx(payer: TransactionSigner, campaign: Address, a: CakeAsk) {
   const cake = await P.cakePda(campaign);
-  const pools = a.subjects.flatMap((s) => (s.pool ? [ro(s.pool)] : []));
+  const pools = [...(a.tail ?? []).map(ro), ...a.subjects.flatMap((s) => (s.pool ? [ro(s.pool)] : []))];
   const accounts = [signer(payer, true), ro(await P.configPda()), rw(cake), ro(campaign), ro(SYSTEM_PROGRAM)];
   return ix([...accounts, ...eventSlots(), ...pools], data(53, cakeCreateArgs(a)));
 }
@@ -189,7 +192,9 @@ export function contentHashOf(a: CakeAsk, now: bigint): Uint8Array {
     currency: a.usdc ? 1 : 0,
     order_desc: a.orderDesc ?? 0,
     line: a.line ?? 0n,
+    min_gap: a.minGap ?? 0n,
     mint: a.mint ?? ZERO,
+    rule_hash: a.ruleHash ?? new Uint8Array(32),
   });
   const head = new Uint8Array(16);
   const view = new DataView(head.buffer);

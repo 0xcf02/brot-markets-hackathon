@@ -144,7 +144,12 @@ describe("decoder rejects foreign, failed and duplicate events", () => {
     const proxy = (await generateKeyPairSigner()).address;
     w.client.svm.addProgramFromFile(proxy, P.CPI_PROXY_SO);
     // A team key of its own: the admin is never one (RoleOverlap, 2026-10-26).
-    const pause = await I.setTeamIx(admin, [(await generateKeyPairSigner()).address]);
+    const team = await I.setTeamIx(admin, [(await generateKeyPairSigner()).address]);
+    // The devnet build takes LedgerRules as a required fifth account here (QUESTION-FORMATS-SPEC 1.0.8 section 5.3), which `send` adds and this call does not go through.
+    const pause = {
+      ...team,
+      accounts: [...(team.accounts ?? []), { address: await P.ledgerRulesPda(), role: AccountRole.READONLY }],
+    };
     const wrapped: Instruction = {
       programAddress: proxy,
       accounts: [{ address: P.PROGRAM_ID, role: AccountRole.READONLY }, ...(pause.accounts ?? [])],
@@ -159,7 +164,9 @@ describe("decoder rejects foreign, failed and duplicate events", () => {
     const listed = [P.EVENT_AUTHORITY, await P.configPda()];
     setLookupTable(w, table, listed);
     const member = (await generateKeyPairSigner()).address;
-    const viaTable = await sendAsRpc(w, [await I.setTeamIx(admin, [member])], { [table]: listed });
+    const second = await I.setTeamIx(admin, [member]);
+    const withRules = { ...second, accounts: [...(second.accounts ?? []), pause.accounts!.at(-1)!] };
+    const viaTable = await sendAsRpc(w, [withRules], { [table]: listed });
     expect(viaTable.ok).toBe(true);
     expect(viaTable.tx.transaction.message.accountKeys).not.toContain(P.EVENT_AUTHORITY);
     expect(decodeTransactionEvents(viaTable.tx).map((e) => e.name)).toEqual(["ConfigChanged"]);

@@ -11,11 +11,14 @@
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSigner, getAddressEncoder, type Address, type Instruction } from "@solana/kit";
 
+import * as R from "@brot/sdk/read";
 import { clusterReadsKind, EXPANSION_READERS, ReaderKind } from "@brot/sdk/read";
 import { what } from "../../packages/sdk/src/tx/summary-what";
 import * as T from "@brot/sdk/tx";
 
 import * as P from "../brot/program";
+
+const ZERO_KEY = "11111111111111111111111111111111" as Address;
 
 const K = ReaderKind;
 const FIXED = 79 + 1;
@@ -62,7 +65,14 @@ describe("kinds 12, 15, 17 and 18 in the builders", () => {
       expect(Uint8Array.from(two.data!.slice(FIXED))).toEqual(Uint8Array.from([...enc(a), ...enc(b)]));
       const item = itemOf(two);
       expect(item.trusted).toBe(true);
-      expect(item.text).toContain(`names the operator keys ${a} and ${b}, refused at every entry`);
+      // The keys by SLOT, with no role and no name beside them (Sprint 55, privacy review L1): the program does not say which slot is which.
+      expect(item.text).toContain(`names operator 1 ${a} and operator 2 ${b}, refused at every entry`);
+      expect(item.text).not.toContain(`${a} (`);
+      expect(item.text).not.toContain(`${b} (`);
+      const second = itemOf(
+        await T.buildHouseOpenCampaign({ opener, args, metricAccount: pool, operators: [ZERO_KEY, b] }),
+      );
+      expect(second.text).toContain(`names operator 2 ${b}, refused at every entry`);
     }
     expect(T.kindMayNameOperators(K.KaminoReserveFeesAtLeast)).toBe(true);
     expect(T.kindMayNameOperators(K.CakeAnswer)).toBe(false);

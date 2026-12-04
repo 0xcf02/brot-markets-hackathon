@@ -89,7 +89,10 @@ export async function startSwitchWorld(): Promise<SwitchWorld> {
     houseOpener: houseOpener!.address,
     voucherAuthority: voucherAuthority!.address,
   };
-  expectOk(await send(rpc, admin!, [await buildSetRoles({ admin: admin!, roles })]), "admin_set_roles");
+  expectOk(
+    await send(rpc, admin!, [await buildSetRoles({ admin: admin!, roles, cluster: "devnet" })]),
+    "admin_set_roles",
+  );
   const limits = { ...file.limits, voucherValiditySecs: 86_400 };
   const { fornada } = await readConfigOf(rpc); // the setter takes the Fornada's limits too: kept as initialized
   expectOk(await send(rpc, admin!, [await buildSetLimits({ admin: admin!, limits, fornada })]), "admin_set_limits");

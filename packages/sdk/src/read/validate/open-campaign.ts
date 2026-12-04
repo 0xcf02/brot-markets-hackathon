@@ -51,7 +51,7 @@ import { clusterFromName } from "../clusters";
 import { requireFormatsForOpening } from "../formats";
 import { viewCake } from "../cake";
 import { cakeOfOpening, storedContentHash } from "./cake-open";
-import { cakeOpening } from "./cake-opening";
+import { cakeOpening, reviewFloor } from "./cake-opening";
 import type { OpenCampaignCheck, OpenCampaignCheckInput } from "./open-types";
 
 export type { OpenArgs } from "./open-rules";
@@ -141,7 +141,8 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
     tier,
     currency,
     entriesCloseAt: closeAt,
-    reviewWindowSecs: review,
+    // Sprint 55: an R3 question's review is at least 24 hours (`cake_opening::review_floor`).
+    reviewWindowSecs: reviewFloor(cakeNow, review),
     minEntryLamports: minEntry,
     priceExponent,
     payment,

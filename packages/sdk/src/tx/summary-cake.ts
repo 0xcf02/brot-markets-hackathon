@@ -15,14 +15,16 @@ import { AccountRole, getAddressEncoder, type Address } from "@solana/kit";
 
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import type { Cake } from "../idl/generated/accounts";
-import { Format, ReaderKind } from "../idl/generated/types";
+import { Format, ReaderKind, SubjectSource } from "../idl/generated/types";
 import type { Campaign } from "../read/accounts";
 import type { Cluster } from "../read/clusters";
 import { ACCOUNT_LEN_QUESTIONS, SEEDS_QUESTIONS } from "../read/constants-questions";
+import { operatorSlotsText } from "../read/demo-operators";
 import { formatSol } from "../read/format";
 import { REREAD_EXTRA_PROOFS_MAX } from "./reread";
 import { recordExtras, recordText } from "./summary-cake-record";
-import { POOLS, questionText, subjectsText, used } from "./summary-cake-question";
+import { passesAccount, questionText, subjectsText, used } from "./summary-cake-question";
+import { isLedgerCreation, ledgerQuestionText, ledgerRulesPdaSync, ledgerSubjectsText } from "./summary-cake-ledger";
 import { findPdaSync } from "./summary-vault";
 
 export { feedName } from "./summary-cake-question";
@@ -46,7 +48,6 @@ export const CAKE_REREAD_PROOFS_MAX = REREAD_EXTRA_PROOFS_MAX;
 
 export const CAKE_INSTRUCTIONS: readonly B[] = [B.CakeCreate, B.CakeRecord, B.CakeResolve, B.CakeRelease];
 
-const ZERO = "11111111111111111111111111111111";
 const allReadOnly = (extra: readonly Meta[]) => extra.every((m) => m.role === AccountRole.READONLY);
 const seatOf = (seed: string, owner: string) =>
   findPdaSync([
@@ -64,10 +65,13 @@ const WRONG_SEAT = "the Cake is neither the pot's (`pot_cake`) nor the campaign'
 export function cakeExtras(type: B, d: Record<string, any>, a: Slots, extra: readonly Meta[], ctx: Ctx) {
   switch (type) {
     case B.CakeCreate: {
-      const pools = used(d).filter((s) => POOLS.includes(s.source)).length;
+      const ledger = isLedgerCreation(used(d));
+      const pools = used(d).filter((s) => passesAccount(s.source, s.field)).length + (ledger ? 1 : 0);
+      if (ledger && extra[0]?.address !== ledgerRulesPdaSync())
+        return "an R3 question's creation takes the ledger rules (`[\"ledger_rules\"]`) first after the listed accounts, then each by-program subject's program in subject order, all read-only";
       return extra.length === pools && allReadOnly(extra)
         ? null
-        : "a Cake's creation takes each stake-pool subject's pool, read-only, after the listed accounts, and nothing else";
+        : "a Cake's creation takes each stake-pool or counter subject's pool (or vault), read-only, after the listed accounts, in subject order, and nothing else";
     }
     case B.CakeRecord: {
       const owner = cakeOwnerKind(a);
@@ -133,18 +137,30 @@ export function describeCake(type: B, a: Slots, d: Record<string, any>, extra: r
   const cake = a.cake.address;
   switch (type) {
     case B.CakeCreate: {
-      const ops = (d.operators as string[]).filter((k) => k !== ZERO);
-      const demo = ops.length > 0 ? `; a house demonstration whose operators ${ops.join(" and ")} may not join` : "";
+      const ops = operatorSlotsText(d.operators as string[]);
+      const demo = ops !== "" ? `; a house demonstration whose ${ops} may not join` : "";
       // Red team L2: "opens next" only when a later instruction of this transaction opens that campaign on kind 19.
       const next = ctx.cakeOpenedNext?.has(a.campaign.address)
         ? "that this transaction opens next"
         : "that no later instruction of this transaction opens (the Cake stays unattached until it is released)";
-      const text = `Create the Cake ${cake} for the kind 19 campaign ${a.campaign.address} ${next}, reading ${subjectsText(d, extra, ctx.cluster)}: ${questionText(d)}${demo}; only an opening by ${a.payer.address} in this same slot attaches it; ${a.payer.address} pays its rent, at most ${formatSol(DEFAULT_CAKE_RENT)} SOL, back when the Cake is released after its campaign closes`;
+      const ledger = isLedgerCreation(used(d));
+      const reading = ledger
+        ? `${ledgerSubjectsText(d, used(d), extra.slice(1))}: ${ledgerQuestionText(d, used(d)[0]?.field ?? 0)}`
+        : `${subjectsText(d, extra, ctx.cluster)}: ${questionText(d)}`;
+      const text = `Create the Cake ${cake} for the kind 19 campaign ${a.campaign.address} ${next}, reading ${reading}${demo}; only an opening by ${a.payer.address} in this same slot attaches it; ${a.payer.address} pays its rent, at most ${formatSol(DEFAULT_CAKE_RENT)} SOL, back when the Cake is released after its campaign closes`;
       return { text, lamports: 0n };
     }
     case B.CakeRecord: {
       const whose = cakeOwnerKind(a) === "pot" ? "pot" : "campaign";
-      const text = recordText(d as { what: number; subjects: number; at: bigint }, cake, whose, a.owner.address, extra);
+      const ledger = ctx.cakes?.get(cake)?.subjects[0]?.source === SubjectSource.Ledger;
+      const text = recordText(
+        d as { what: number; subjects: number; at: bigint },
+        cake,
+        whose,
+        a.owner.address,
+        extra,
+        ledger,
+      );
       return { text, lamports: 0n };
     }
     case B.CakeResolve:

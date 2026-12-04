@@ -12,6 +12,7 @@ import { SubjectSource } from "../../idl/generated/types";
 import type { GlobalConfig } from "../accounts";
 import type { Cake } from "../../idl/generated/accounts";
 import { cakeContentHash } from "../cake-key";
+import { isCounterSource } from "../chain/counters";
 import type { Cluster } from "../clusters";
 import { campaignAddress } from "../pdas";
 import { cakeAddress } from "../pdas-questions";
@@ -39,9 +40,12 @@ export async function cakeOfOpening(input: OpenCampaignCheckInput, config: Globa
     cluster,
     pools: input.cake.pools,
     pace: input.cake.pace,
+    operators: input.cake.operators,
+    ledgerRules: input.cake.ledgerRules,
   });
   const campaign = await campaignAddress(input.args.id);
   const pool = created.source === SubjectSource.StakePoolYield || created.source === SubjectSource.StakePoolSize;
+  const ledger = created.source === SubjectSource.Ledger;
   const would = wouldBeCake({
     owner: campaign,
     payer: input.signer as Address,
@@ -51,7 +55,9 @@ export async function cakeOfOpening(input: OpenCampaignCheckInput, config: Globa
     content: created.content,
     subjects: created.subjects,
     operators: input.cake.operators,
-    manipulable: pool,
+    // `flags_of`: a stake pool's or a counter's source carries the manipulable flag, by rule; an R3 question carries it and the ledger flag.
+    manipulable: pool || isCounterSource(created.source) || ledger,
+    ledger,
   });
   const counts = { format: q.format, subjectCount: q.subjects.length, answerCount: 2 };
   return {

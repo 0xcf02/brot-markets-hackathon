@@ -17,32 +17,21 @@ import { getAddressEncoder } from "@solana/kit";
 import { Format, OperatingLevel, SubjectSource } from "../../idl/generated/types";
 import type { GlobalConfig, RawAccount } from "../accounts";
 import { expandedContent, storedSubjects, type CakeQuestion, type StoredSubject } from "../cake-key";
-import { clusterSchedule } from "../chain/clock";
 import { readStakePool } from "../chain/accounts";
-import { firstSlotOfEpoch, type EpochSchedule } from "../chain/epoch";
 import type { Cluster } from "../clusters";
 import { refuse } from "../errors";
-import { feedHoursOf, insideWindow, windowOf } from "../feed-hours";
 import { feedsOf } from "../feeds";
 import { storedFormats } from "../formats";
 import { bytesToHex } from "../bytes";
 import { entriesCloseAt } from "../math/schedule";
+import { CAKE_LIMITS, epochsAtBirth, marketOpen, type EpochPace } from "./cake-epochs";
+import { cakeAsksCounters, checkCounterFields, checkCounterShape, counterSubjectsAtBirth } from "./cake-counters";
+import { cakeAsksLedger, checkLedgerFields, checkLedgerShape, ledgerSubjectsAtBirth } from "./cake-ledger";
 import type { ChainTime } from "../rpc";
 
 /** `feeds/index.rs` `RECORDABLE`: the devnet feeds Brot records (the others' prices are not posted there). */
 export const RECORDABLE_FEEDS_DEVNET: readonly number[] = [0, 1, 2, 3, 4, 5, 9, 12, 17];
 const U64_MAX = (1n << 64n) - 1n;
-/** The program's constants these rules read, each held to its Rust source by contract-cake-constants (red team M7). */
-export const CAKE_LIMITS = {
-  groupMax: 5,
-  poolSizeMax: 7,
-  lineBpsFloor: -10_000n,
-  lineBpsCeil: 1_000_000n,
-  firstSlotPaceMs: 400n,
-  clockMinSlotMs: 200n,
-  clockMaxSlotMs: 1_000n,
-  questionGridSecs: 300n,
-} as const;
 const L = CAKE_LIMITS;
 const S = SubjectSource;
 const POOLS: readonly SubjectSource[] = [S.StakePoolYield, S.StakePoolSize];
@@ -95,43 +84,6 @@ function checkFields(q: CakeQuestion, source: SubjectSource) {
   if (source === S.StakePoolYield && line > L.lineBpsCeil) refuse("CakeContentInvalid");
 }
 
-/** `market_open`: a feed outside the around-the-clock class is open at both moments, inside its window. */
-export function marketOpen(cluster: Cluster, feedHex: string, opensAt: bigint, deadlineAt: bigint) {
-  const hours = feedHoursOf(cluster, feedHex);
-  if (hours === null) refuse("OutsideMarketWindow");
-  if (hours === "AroundTheClock") return;
-  const window = windowOf(hours) ?? refuse("OutsideMarketWindow");
-  if (!insideWindow(window, opensAt) || !insideWindow(window, deadlineAt)) refuse("MarketClosedAtBirth");
-}
-
-/** What the pace check of `epochs_at_birth` reads: the Clock sysvar's epoch start and the EpochSchedule sysvar. */
-export type EpochPace = { epochStartTimestamp: bigint; epochSchedule: EpochSchedule };
-
-/** `projected_start`: when `epoch` starts at the current epoch's measured pace (200 to 1,000 ms; 400 at its start). */
-export function projectedStart(epoch: bigint, chain: ChainTime, pace: EpochPace): bigint {
-  const schedule = clusterSchedule(pace.epochSchedule, chain);
-  const currentFirst = firstSlotOfEpoch(schedule, chain.epoch);
-  const elapsedSlots = chain.slot > currentFirst ? chain.slot - currentFirst : 0n;
-  const elapsed = chain.unixTimestamp - pace.epochStartTimestamp;
-  const elapsedMs = (elapsed > 0n ? elapsed : 0n) * 1_000n;
-  const raw = elapsedSlots === 0n ? L.firstSlotPaceMs : elapsedMs / elapsedSlots;
-  const clamped = raw < L.clockMinSlotMs ? L.clockMinSlotMs : raw > L.clockMaxSlotMs ? L.clockMaxSlotMs : raw;
-  const ms = elapsedSlots === 0n ? raw : clamped;
-  const ahead = firstSlotOfEpoch(schedule, epoch) - currentFirst;
-  if (ahead < 0n) refuse("WindowOutOfRange");
-  return pace.epochStartTimestamp + (ahead * ms) / 1_000n;
-}
-
-/** `epochs_at_birth`: E0 the next epoch, E1 at least E0 + 2, E1 the last epoch that starts before the deadline. */
-function epochsAtBirth(q: CakeQuestion, chain: ChainTime, pace: EpochPace) {
-  const [e0, e1] = [q.epochStart ?? 0n, q.epochEnd ?? 0n];
-  if (chain.epoch + 1n !== e0) refuse("WindowOutOfRange");
-  if (e1 < e0 + 2n) refuse("TooFewEpochTurns");
-  const before = projectedStart(e1, chain, pace) < q.deadlineAt;
-  const last = projectedStart(e1 + 1n, chain, pace) >= q.deadlineAt;
-  if (!before || !last) refuse("WindowOutOfRange");
-}
-
 /** `check_order`: ascending by group then key (a feed id or an account), group 0 led by the lower key, all distinct. */
 export function checkOrder(subjects: readonly StoredSubject[], keyOf: (s: StoredSubject) => string) {
   const k = subjects.map(keyOf);
@@ -144,6 +96,8 @@ export function checkOrder(subjects: readonly StoredSubject[], keyOf: (s: Stored
   if (!ordered || !led || new Set(k).size !== k.length) refuse("CakeContentInvalid");
 }
 
+export { CAKE_LIMITS, marketOpen, projectedStart, type EpochPace } from "./cake-epochs";
+
 export type CakeCreateCheckInput = {
   question: CakeQuestion;
   config: GlobalConfig;
@@ -153,6 +107,10 @@ export type CakeCreateCheckInput = {
   pools: readonly (RawAccount | null)[];
   /** A stake-pool question's pace (the Clock sysvar's epoch start, the EpochSchedule sysvar). */
   pace?: EpochPace;
+  /** A house demonstration's operator keys (section 7.9): a counter duel must name one (`counters::operated`). */
+  operators?: readonly string[];
+  /** Sprint 55, an R3 question: the `LedgerRules` account read at its PDA, `null` where it does not exist (`ledger_birth::rule_allowed`). */
+  ledgerRules?: RawAccount | null;
 };
 
 /** `cake_create`'s checks, in its order; the content and subjects the Cake would store, or the program's refusal. */
@@ -161,9 +119,20 @@ export function checkCakeCreate(input: CakeCreateCheckInput) {
   const formats = storedFormats(config) ?? refuse("FormatsSectionUnset");
   if (config.operatingLevel === OperatingLevel.EntriesHalted) refuse("OpenWhilePaused");
   if (q.format >= 32 || ((formats.formatsEnabled >>> q.format) & 1) === 0) refuse("FormatNotOpen");
-  const source = checkShape(q, formats.maxSubjects);
+  // Sprint 54: a counter source (a pool's or a vault's fees) is `counters.rs`'s own shape, fields and birth.
+  // Sprint 55: an R3 Cake's shape, content and birth are `ledger_shape.rs`'s and `ledger_birth.rs`'s (`ledger_route.rs`).
+  const ledger = cakeAsksLedger(q);
+  const counted = !ledger && cakeAsksCounters(q);
+  const slot = ledger ? checkLedgerShape(q, formats.maxSubjects) : 0;
+  const source = ledger
+    ? SubjectSource.Ledger
+    : counted
+      ? checkCounterShape(q, formats.maxSubjects, input.operators)
+      : checkShape(q, formats.maxSubjects);
   const content = expandedContent(q, chain.unixTimestamp);
-  checkFields(q, source);
+  if (ledger) checkLedgerFields(q, slot);
+  else if (counted) checkCounterFields(q);
+  else checkFields(q, source);
   // `Currency::from_arg` (red team L4): 0 SOL or 1 USDC.
   if (q.currency !== undefined && q.currency !== 0 && q.currency !== 1) refuse("CurrencyUnknown");
   const opens = BigInt(content.opensAt);
@@ -177,6 +146,18 @@ export function checkCakeCreate(input: CakeCreateCheckInput) {
     if (cluster === "devnet" && !RECORDABLE_FEEDS_DEVNET.includes(index)) refuse("FeedNotOnList");
   }
   const subjects = storedSubjects(q, cluster);
+  if (ledger) {
+    // Every subject's baseline is zero at the creating slot, which is the post's `from_slot`; the tail is `LedgerRules`, then the programs.
+    const born = ledgerSubjectsAtBirth(q, slot, input.ledgerRules ?? null, subjects);
+    checkOrder(born, (s) => bytesToHex(addressBytes(s.account)));
+    return { content, subjects: born, source, baselines: born.map(() => 0n) };
+  }
+  if (counted) {
+    // The baselines are read at the creating slot, every subject's at one slot (`counters_birth::at_birth`).
+    const born = counterSubjectsAtBirth(q, formats, input.pools, subjects);
+    checkOrder(born.subjects, (s) => bytesToHex(addressBytes(s.account)));
+    return { content, subjects: born.subjects, source, baselines: born.baselines };
+  }
   let pool = 0;
   for (const [i, s] of q.subjects.entries()) {
     if (s.source === S.PythPrice) {
@@ -192,5 +173,5 @@ export function checkCakeCreate(input: CakeCreateCheckInput) {
   const keyOf = (s: StoredSubject) =>
     s.source === S.PythPrice ? bytesToHex(s.feedId) : bytesToHex(addressBytes(s.account));
   checkOrder(subjects, keyOf);
-  return { content, subjects, source };
+  return { content, subjects, source, baselines: [] as bigint[] };
 }
