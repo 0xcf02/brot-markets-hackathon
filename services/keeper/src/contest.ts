@@ -12,7 +12,8 @@
  *          fix round [ORCH 2026-11-24, decision 21], without every proof it re-reads with none (stage 2) and alerts once;
  *          kind 19 goes last, and each campaign has its own try and back-off. With KEEPER_SETTLE off a re-read that simulates fine is NOT sent,
  *          and the campaign waits `NOT_SENT_WAIT_SECS` (10 minutes, the pots' wait too) before its next try: nothing changes by simulating
- *          it every cycle (Sprint 56; before: one simulation through RPC B a cycle, and a kind 19 one with its proofs' reads).
+ *          it every cycle; a reading that changes meanwhile is therefore alerted up to 600 s late, against stages of an hour or more, and with KEEPER_SETTLE on
+ *          nothing waits (Sprint 56; before: one simulation through RPC B a cycle, and a kind 19 one with its proofs' reads).
  * Version: 0.5.0 (Sprint 56: the back-off while KEEPER_SETTLE is off; 0.4.0, Sprint 55: the contested pots, pot-contest.ts; 0.3.0, Sprint 47's fix round; 0.2.0, Sprint 47: kind 19's proofs; 0.1.0, Sprint 14)
  * Sprint:  14 (lane L14K: the keeper learns the contest's exits); 47 (lane qs); 56 (lane qc)
  */

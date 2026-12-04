@@ -11,7 +11,7 @@
  *          bad search never blocks the page that proves the rest. Sends go through the landing (behind KEEPER_SETTLE; off: simulate and alert).
  *          Cost: one simulation through RPC B a pot-try, one send; a pot waiting for its timelock simulates once (the wait is learnt from the refusal).
  *          With KEEPER_SETTLE off a page that simulates fine is NOT sent, and the pot waits `NOT_SENT_WAIT_SECS` (10 minutes) before its next try
- *          (before the fix round: one simulation, and for a price pot whose proofs are not on chain up to 24 reads, EVERY cycle until stage 1 ended).
+ *          (a reading that changes meanwhile is alerted up to 600 s late; before the fix round: one simulation, and for a price pot whose proofs are not on chain up to 24 reads, EVERY cycle until stage 1 ended).
  * Version: 0.2.0 (the fix round: the back-off while KEEPER_SETTLE is off, the alert's wording)
  * Sprint:  55 (lane qs)
  */
