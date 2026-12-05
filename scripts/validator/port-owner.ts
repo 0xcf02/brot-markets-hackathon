@@ -1,5 +1,5 @@
 /**
- * Purpose: whether a local TCP port is listened on by a given process (Linux, `/proc`), so a surfnet that answers on a port is
+ * Purpose: whether a local TCP port is listened on by a given process (Linux, the proc filesystem), so a surfnet that answers on a port is
  *          known to be OUR child and not another run's. CI's two runners share one machine and one user: two Surfpool steps that
  *          start at the same moment both find the same port free, one child fails to bind, and its health check then answers
  *          from the other run's surfnet (Sprint 56's first CI run: `UpgradeAuthorityMismatch` in one job, a closed socket in the
