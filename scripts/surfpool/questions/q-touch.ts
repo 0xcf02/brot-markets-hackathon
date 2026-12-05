@@ -12,14 +12,14 @@
 import { ReaderKind } from "@brot/sdk/read";
 
 import * as P from "../../../tests/brot/program";
-import { expectOk, expectRefusal, send } from "../../validator/rpc";
+import { expectRefusal, send } from "../../validator/rpc";
 import { newCx, openKind } from "./campaign-flow";
 import { BUDGET } from "./facts";
 import { feedOf, fresh, LIVE, postProof, sponsoredOf, track, writeSponsored } from "./prices";
 import type { Plan } from "./campaign-contest";
 import { yes } from "./q-kinds";
 import type { Scenario } from "./scenarios";
-import { advance, binary, nowOf, switchOn, travel, type QWorld } from "./world";
+import { advance, nowOf, switchOn, travel, type QWorld } from "./world";
 
 const onGrid = (at: bigint, grid = 300n) => at - (((at % grid) + grid) % grid);
 const WEDNESDAY_10 = 1_796_810_400n;
@@ -45,8 +45,8 @@ export const touch =
         const feedId = Uint8Array.from(Buffer.from(feedOf(symbol).hex, "hex"));
         const direction = below ? P.Direction.Below : P.Direction.Above;
         const deadlineAt = gold ? WEDNESDAY_10 + 5n * 3_600n : onGrid((await nowOf(w)) + 7n * 86_400n);
-        if (gold && binary() === "devnet") {
-          // P-1c: a deadline at 20:00 (the window's end is excluded) and an opening on a Saturday are refused.
+        if (gold) {
+          // P-1c: a deadline at 20:00 (the window's end is excluded) and an opening on a Saturday are refused, on both binaries (Sprint 57's A1).
           const late = await openKind(
             cx,
             { kind: ReaderKind.PriceTouch, metric, target, deadlineAt: deadlineAt + 5n * 3_600n, feedId, direction },
@@ -89,13 +89,8 @@ const goldSaturday: Scenario = async (w, usdc) => {
   };
   const o = await openKind(cx, ask, "gold on a Saturday");
   const sent = await send(w.rpc, o.creator, [BUDGET, o.ix]);
-  if (binary() === "mainnet") {
-    // MEASURED: P-1c's window check is behind `question-formats`, which the mainnet build refuses, so gold opens on a Saturday there.
-    expectOk(sent, "a gold opening on a Saturday, mainnet build");
-    return "the MAINNET build opens gold on a Saturday (P-1c is behind question-formats): the window is not enforced there";
-  }
   expectRefusal(sent, "OutsideMarketWindow", "a gold opening on a Saturday");
-  return "a gold opening on a Saturday is OutsideMarketWindow";
+  return "a gold opening on a Saturday is OutsideMarketWindow, on the mainnet build too (Sprint 57, A1)";
 };
 
 export const touchRuns: Record<string, Scenario> = {

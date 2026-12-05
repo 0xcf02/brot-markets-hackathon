@@ -79,7 +79,7 @@ export type ClusterList = {
   readsPriceFailureByte: boolean;
   /**
    * Sprint 45, P-1c: the PROGRAM's openings refuse gold and equities outside their weekday window (feeds_hours.rs, likewise). The mainnet program
-   * does not; the SDK refuses on every cluster all the same since Sprint 56 (`requireFeedWindow`), so this says what the build does, not what the SDK allows.
+   * did not until Sprint 57's A1, which compiled it into every build; the SDK refuses on every cluster since Sprint 56 (`requireFeedWindow`).
    */
   feedWindows: boolean;
 };
@@ -140,7 +140,7 @@ const MAINNET: ClusterList = {
   configChanges: below(numbers(ConfigChange) as ConfigChange[], FIRST_EXPANSION.configChange),
   questionEnums: false,
   readsPriceFailureByte: false,
-  feedWindows: false,
+  feedWindows: true,
 };
 
 /** The two lists. */
