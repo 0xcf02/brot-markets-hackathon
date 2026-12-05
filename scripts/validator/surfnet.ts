@@ -2,8 +2,8 @@
  * Purpose: start and stop a local OFFLINE Surfpool surfnet for the ops rehearsals: no datasource (`--offline`),
  *          bound to 127.0.0.1 on two free ports in 4200-4299, run from its own temporary directory with HOME
  *          inside it, the binary's version and SHA-256 recorded, killed on exit.
- * Version: 0.1.0
- * Sprint:  05 (SDK and the devnet cycle), lane OPS
+ * Version: 0.2.0 (Sprint 56: the surfnet that answers is checked to be this run's; the port scan starts at a place of its own)
+ * Sprint:  05 (SDK and the devnet cycle), lane OPS; 56
  *
  * Why Surfpool and not `solana-test-validator`: the prebuilt test validator of Solana CLI 3.1.10 stops at start
  * on this development machine ("Incompatible CPU detected: missing AVX2 support", an i5-3210M), and the sprint
@@ -19,6 +19,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { ownsPort } from "./port-owner";
 import { connect, type Rpc } from "./rpc";
 
 const PORT_FIRST = 4200;
@@ -30,9 +31,11 @@ export type Surfnet = { rpc: Rpc; version: string; binarySha256: string; log: ()
 const alive = (child: ChildProcess) => child.exitCode === null && child.signalCode === null;
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** A port in 4200-4299 nothing listens on now, other than `skip`. */
+/** A port in 4200-4299 nothing listens on now, other than `skip`; the scan starts at a place of this process's own (by its pid). */
 async function freePort(skip: number[]): Promise<number> {
-  for (let port = PORT_FIRST; port <= PORT_LAST; port++) {
+  const span = PORT_LAST - PORT_FIRST + 1;
+  for (let i = 0; i < span; i++) {
+    const port = PORT_FIRST + ((process.pid + i) % span);
     if (skip.includes(port)) continue;
     const free = await new Promise<boolean>((done) => {
       const server = createServer();
@@ -104,7 +107,10 @@ async function tryStart(
   const deadline = Date.now() + HEALTH_TIMEOUT_MS;
   while (Date.now() < deadline && alive(child)) {
     if ((await rpc.call<string>("getHealth").catch(() => null)) === "ok") {
-      return { surfnet: { rpc, log: () => output, stop } };
+      // Healthy is not enough: another run's surfnet may hold the port our child failed to bind (./port-owner.ts).
+      if (ownsPort(child.pid, port)) return { surfnet: { rpc, log: () => output, stop } };
+      stop();
+      return { output: `port ${port} answers, but not from this run's surfnet (another process holds it)\n${output}` };
     }
     await sleep(250);
   }
