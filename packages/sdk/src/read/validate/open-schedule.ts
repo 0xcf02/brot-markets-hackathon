@@ -9,8 +9,8 @@
  * The window is held on every cluster since Sprint 56 [FD 2026-12-04], though the mainnet program compiles none (./clusters.ts, `feedWindows`).
  * Where the program does not hold it, only the SDK does, and only as of the chain's `now` with no landing margin (the site adds its own 60 s,
  * the keeper and the team's script theirs): a client that signs at 19:59:50 and lands at 20:00:20 is accepted by the mainnet program, and a
- * durable-nonce opening signed by a co-creator on a Friday and sent on a Saturday is checked when it is reviewed, not when it lands. That is
- * why `CO_CREATOR` stays off on mainnet until Sprint 57's program lock puts the window in the program itself.
+ * durable-nonce opening signed by a co-creator on a Friday and sent on a Saturday is checked when it is reviewed, not when it lands. So the
+ * red team proposes `CO_CREATOR` off on mainnet until Sprint 57's program lock puts the window in the program itself (Ronaldo's to decide).
  */
 import type { Cluster } from "../clusters";
 import { refuse } from "../errors";
