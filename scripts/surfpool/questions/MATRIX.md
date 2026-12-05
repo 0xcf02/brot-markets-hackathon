@@ -53,13 +53,14 @@ runs that read an epoch's start (51, 51n, 55, 76 and 93; not 21, 50 or 52) write
 
 ## Findings of the fix round (measured on the mainnet binary)
 
-- **Gold is not windowed on the mainnet build.** P-1c's weekday window is behind `question-formats`, which the mainnet build refuses, so
-  the mainnet binary opens a gold (`Metal.XAU/USD`) campaign on a Saturday and with a deadline at 20:00 UTC (run `9s`, pinned). The
-  devnet binary refuses both (`OutsideMarketWindow`).
+- **Gold is windowed on the mainnet build since Sprint 57's A1.** P-1c's weekday window was behind `question-formats` (the fix round of Sprint 56 measured the
+  mainnet binary opening gold on a Saturday and with a deadline at 20:00 UTC, run `9s`, pinned); it is now compiled into every build, and runs `9` (the
+  deadline at 20:00) and `9s` assert the refusal (`OutsideMarketWindow`) on both binaries (mainnet binary, 2026-12-05: both pass).
 - **An opening on a feed deep in the list costs more compute units.** `require_listed` decodes the list's hex entries one by one:
   SOL (the fourth entry) opens in 35,873 units, JitoSOL (28th) in 112,566, and gold (the last, 63rd) exceeds the default 200,000 a
   transaction gets (`ProgramFailedToComplete`, "exceeded CUs meter"). The SDK's preparation simulates and sets a limit; the harness
-  prepends a 1.4 million limit and reports each opening's units (`[cu]`).
+  prepends a 1.4 million limit and reports each opening's units (`[cu]`). Sprint 57's A3 (the lists as compile-time bytes and a binary search) took the
+  greatest opening to 45,010 units on the mainnet binary and 40,882 on devnet's (LiteSVM, `tests/brot/opening-cu-feeds.test.ts`).
 - **The mainnet binary runs USDC as well** (`admin_set_usdc` and the USDC feature are not compiled out of it).
 
 ## What does not run, and why

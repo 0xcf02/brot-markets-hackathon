@@ -6,8 +6,8 @@
  *          (direction Below, the comparison and the canonical direction a falls question needs), `3` WIF falls 10%, `10` BONK above, `12`
  *          FARTCOIN falls, `9` gold inside its weekday window (P-1c: opened and due 00:00 to 20:00 UTC Monday to Friday; the run opens on a
  *          Wednesday, refuses a deadline at 20:00 and a Saturday opening, and touches the target at noon).
- * Version: 0.1.0
- * Sprint:  56 (lane qp, fix round)
+ * Version: 0.1.1 (Sprint 57's A1: `9` and `9s` assert the refusal on the mainnet binary too; 0.1.0)
+ * Sprint:  56 (lane qp, fix round); 57
  */
 import { ReaderKind } from "@brot/sdk/read";
 
