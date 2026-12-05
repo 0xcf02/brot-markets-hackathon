@@ -7,7 +7,7 @@
  *
  *          `--all` runs every run in one process (CI's way, with `--no-isolation`: the surfnets are offline already, and their one
  *          outbound request, the version check, goes to a closed loopback proxy) and prints the total time; `--all --group a|b|c` a third of them;
- *          `--binary mainnet` the kinds 0 to 3 on target/mainnet/brot_markets.so.
+ *          `--binary mainnet` the kinds 0 to 3 and 7 on target/mainnet/brot_markets.so.
  * Run: `SURFPOOL=1 ~/.cache/bt-orch/heavy.sh bun run scripts/surfpool/questions/run.ts --only 50` after
  * `bun run build:program`, with `surfpool` on PATH. CI runs it as four steps (MATRIX.md, "CI"): `--all --group a|b|c` and `--all --binary mainnet`, each with `--no-isolation`.
  */

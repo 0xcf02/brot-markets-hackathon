@@ -19,6 +19,7 @@ import { potRuns } from "./q-pot";
 import { raceRuns } from "./q-race";
 import { raceSpecialRuns } from "./q-race-special";
 import { stakeRuns } from "./q-stake";
+import { poolRuns } from "./q-pool";
 import { closeRuns } from "./q-close";
 import { contestRuns } from "./q-contest";
 import { dbcRuns } from "./q-dbc";
@@ -28,7 +29,7 @@ import { whenRuns } from "./q-when";
 import type { QWorld } from "./world";
 
 /**
- * The runs of kinds 0 to 3 (the kinds the mainnet build compiles without `question-formats`): `--binary mainnet` runs these on
+ * The runs of kinds 0 to 3 and 7 (the kinds the mainnet build compiles without `question-formats`): `--binary mainnet` runs these on
  * target/mainnet/brot_markets.so with the mainnet init file. 15 to 17 (USDE, TRUMP, HYPE) are on the mainnet feed list only, 9 is gold's window.
  */
 export const MAINNET_RUNS = [
@@ -46,6 +47,7 @@ export const MAINNET_RUNS = [
   "15",
   "16",
   "17",
+  "18",
   "19",
   "20",
   "21",
@@ -76,6 +78,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     ...dbcRuns,
     ...dbcCampaignRuns,
     ...stakeRuns,
+    ...poolRuns,
     ...houseRuns,
     ...counterRuns,
     ...kindRuns,

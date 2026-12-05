@@ -56,12 +56,13 @@ export type Ask = {
   direction?: number;
 };
 
-/** A paid Loaf opening of `a` by a fresh creator (50 SOL, or 2,000 USDC with it); returns the campaign. */
+type KindAccounts = Pick<Parameters<typeof B.buildOpenCampaign>[0], "curveConfig" | "poolAccounts">;
+/** A paid Loaf opening of `a` by a fresh creator (50 SOL, or 2,000 USDC with it), with a DBC curve's config or a kind 7 pool's four accounts. */
 export async function openKind(
   cx: Cx,
   a: Ask,
   label: string,
-  o: { house?: boolean; operators?: Address[]; curveConfig?: Address } = {},
+  o: { house?: boolean; operators?: Address[] } & KindAccounts = {},
 ) {
   const { w } = cx;
   // A house opening is free and by the house opener (a role key of the config), a demonstration's operators named in its trailer.
@@ -87,7 +88,7 @@ export async function openKind(
         ...{ opener: creator, args, metricAccount: a.metric, usdc, curveConfig: o.curveConfig },
         operators: o.operators,
       })
-    : await B.buildOpenCampaign({ creator, args, metricAccount: a.metric, usdc, curveConfig: o.curveConfig });
+    : await B.buildOpenCampaign({ creator, args, metricAccount: a.metric, usdc, ...o });
   const campaign = await P.campaignPda(args.id);
   /** The opening, its debit asserted: the tier's price at the SOL/USD price the run wrote, the rents and the fee (a house one pays no price). */
   const sendOpening = async () => {

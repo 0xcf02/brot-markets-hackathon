@@ -2,13 +2,21 @@
  * Purpose: what a campaign run pays after the snapshot (Sprint 56, lane qp): what each wallet is owed is read from the SDK's
  *          math (../switches-check.ts), then the entries, the creator's share, the fee, the prize and the close are sent by the
  *          keeper's wallet and a kind 19 Cake is released, its rent back to the wallet that paid it; each wallet's change must
- *          equal what it was owed, and the lamports and units counted before equal those after (../switches-ledger.ts).
- * Version: 0.1.0
- * Sprint:  56 (lane qp, Part A)
+ *          equal what it was owed, and the lamports and units counted before equal those after (../switches-ledger.ts). A kind 7
+ *          campaign's pool window is closed after the campaign by `close_pool_window`, its rent back to the wallet that tracked it.
+ * Version: 0.1.1 (Q18: the pool window closed and its rent owed, as a Cake's)
+ * Sprint:  56 (lane qp, Part A; the orchestrator's Q18)
  */
 import type { Address } from "@solana/kit";
 
-import { creatorShareStatus, decodeCake, decodeEntry, PROGRAM_ID, type Campaign } from "@brot/sdk/read";
+import {
+  creatorShareStatus,
+  decodeCake,
+  decodeEntry,
+  decodePoolWindow,
+  PROGRAM_ID,
+  type Campaign,
+} from "@brot/sdk/read";
 import * as B from "@brot/sdk/tx";
 
 import { account, expectOk, send } from "../../validator/rpc";
@@ -21,12 +29,18 @@ import { ratesOf } from "./facts";
 import { holdGolden } from "./golden";
 import { check, say } from "./world";
 
-/** The Cakes of the campaigns, by owner: their rent goes back to whoever paid it when `cake_release` closes them. */
+/**
+ * The Cakes and the pool windows of the campaigns, by owner: their rent goes back to whoever paid it when `cake_release` or
+ * `close_pool_window` closes them.
+ */
 async function cakeRents(cx: Cx) {
-  const rents = new Map<Address, { payer: Address; owner: Address; lamports: bigint }>();
-  for (const a of (await programAccounts(cx.w)).filter((a) => a.tag === "cake")) {
-    const cake = decodeCake({ owner: PROGRAM_ID, data: a.data });
-    rents.set(a.address, { payer: cake.payer, owner: cake.owner, lamports: a.lamports });
+  const rents = new Map<Address, { payer: Address; owner: Address; lamports: bigint; window: boolean }>();
+  for (const a of (await programAccounts(cx.w)).filter((a) => a.tag === "cake" || a.tag === "poolWindow")) {
+    const raw = { owner: PROGRAM_ID, data: a.data };
+    const window = a.tag === "poolWindow";
+    const it = window ? decodePoolWindow(raw) : decodeCake(raw);
+    const owner = window ? decodePoolWindow(raw).campaign : decodeCake(raw).owner;
+    rents.set(a.address, { payer: it.payer, owner, lamports: a.lamports, window });
   }
   return rents;
 }
@@ -99,8 +113,10 @@ export async function payAll(cx: Cx, e: Expect) {
     );
     for (const [cake, info] of cakes) {
       if (info.owner !== c.campaign) continue;
-      await tx("cake_release", await B.buildCakeRelease({ owner: c.campaign, payer: info.payer }));
-      check((await account(w.rpc, cake)) === null, "the Cake is closed by its release");
+      if (info.window)
+        await tx("close_pool_window", await B.buildClosePoolWindow({ campaign: c.campaign, payer: info.payer }));
+      else await tx("cake_release", await B.buildCakeRelease({ owner: c.campaign, payer: info.payer }));
+      check((await account(w.rpc, cake)) === null, `the ${info.window ? "pool window" : "Cake"} is closed`);
     }
   }
   const left = await allClosed(w);
