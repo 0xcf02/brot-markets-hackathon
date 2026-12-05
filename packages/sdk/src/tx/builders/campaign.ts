@@ -56,7 +56,9 @@ type V1Opening = { coCreator?: CoCreator; usdc?: Usdc };
  * name theirs. The question marker is the PDA of the key the program computes (V5-PROGRAM-SPEC section 5.9) at the
  * config's `question_deadline_grid_secs` (`questionGridSecs`, 300 by default; a marker at any other address is
  * `PdaMismatch`). `DbcGraduated` also passes its pool's `PoolConfig`, read-only, after the ten listed accounts, and
- * `PoolPriceAverage` the pool's record, its token's mint and its two vaults (Sprint 43); no other kind does.
+ * `PoolPriceAverage` the pool's record, its token's mint and its two vaults (Sprint 43); no other kind does. It adds no `SetComputeUnitLimit`: a
+ * price opening's cost grows with its feed's place in the list, so a caller puts `openingComputeLimit()` (../opening-budget.ts) in front, as
+ * `prepareOpenCampaign` does.
  */
 export async function buildOpenCampaign(
   a: {

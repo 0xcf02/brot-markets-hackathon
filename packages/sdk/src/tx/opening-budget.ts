@@ -5,23 +5,25 @@
  *          the 200,000 a transaction gets by default (`ProgramFailedToComplete`, "exceeded CUs meter"). An opening built by this SDK goes with a
  *          `SetComputeUnitLimit` of `OPENING_COMPUTE_UNITS`, so the cost no longer depends on which feed it names. The limit sets no price:
  *          a priority fee is the caller's own, bounded by the summary (./summary-budget.ts), and the limit alone costs nothing.
- * Version: 0.1.0
+ * Version: 0.1.1 (the credit and the house opening measured, a wider greatest)
  * Sprint:  56 (lane qc)
  *
  * The number is MEASURED, not guessed (tests/brot/opening-cu-feeds.test.ts, which fails when any listed feed's opening exceeds it): every feed
- * each binary lists (devnet's 18 on `target/deploy`, mainnet's 64 on `--no-default-features --features mainnet`), kinds 0 and 8, paid in SOL
- * and in USDC, LiteSVM, under a 1.4 million limit. MEASUREMENT below; the limit is the greatest of those plus the margin.
+ * each binary lists (devnet's 18 on `target/deploy`, mainnet's 64 on `--no-default-features --features mainnet`), kinds 0 and 8, opened paid,
+ * with a credit and by the house, in SOL and in USDC, LiteSVM, under a 1.4 million limit. MEASUREMENT below; the limit is the greatest of those plus the margin.
  */
 import type { Instruction } from "@solana/kit";
 
 import { COMPUTE_BUDGET_PROGRAM_ID } from "../read/constants";
 
 /**
- * MEASUREMENT (LiteSVM, 2026-12-04, kinds 0 and 8, SOL and USDC, every listed feed, a 1.4 million limit): devnet binary, 72 openings (18 feeds),
- * greatest 91,350 (USDC, gold, the 18th), least 25,887; mainnet binary (hash 488b651f...), 128 openings (64 feeds; kind 8 never opens there),
- * greatest 228,875 (SOL, the 63rd), gold (the 64th) 226,074 in SOL and 226,583 in USDC, least 24,767. A run differs from the next by whole PDA bump
- * tries (1,500 each, a random address), so the margin is 71,125 units, 31%, about 47 extra tries: 300,000 in all, a fifth above the 200,000 default
- * that a mainnet opening on one of the last twenty or so feeds exceeds, and a fifth of the transaction's 1,400,000 maximum.
+ * MEASUREMENT (LiteSVM, 2026-12-04, kinds 0 and 8, SOL and USDC, every listed feed, a 1.4 million limit, the three instructions that run
+ * `require_listed`: `user_open_campaign` (paid), `user_open_with_credit` and `house_open_campaign`; the fix round of the whole-family reviews
+ * added the last two): devnet binary, 216 openings (18 feeds), greatest 91,350 (paid, USDC, gold, the 18th), credit 87,447, house 80,824, least
+ * 23,743; mainnet binary (hash 488b651f...), 384 openings (64 feeds; kind 8 never opens there), greatest 237,041 (paid, USDC, the 62nd), credit
+ * 230,269, house 229,091, gold (the 64th) about 227,000 to 229,000, least 24,954. A run differs from the next by whole PDA bump tries (1,500 each,
+ * a random address: the first run's greatest was 228,875), so the margin is 62,959 units, 21%, about 42 extra tries: 300,000 in all, a half above
+ * the 200,000 default that a mainnet opening on one of the last fifth or so of the feeds exceeds, and a fifth of the transaction's 1,400,000 maximum.
  */
 export const OPENING_COMPUTE_UNITS = 300_000;
 

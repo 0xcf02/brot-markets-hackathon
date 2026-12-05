@@ -16,6 +16,7 @@ import type { Alerter } from "./alert";
 import type { KeeperConfig } from "./config";
 import type { OpsConfig } from "./config-ops";
 import { errorText } from "./cycle";
+import { keeperBuild } from "./event-watch";
 import { houseCycle, type HouseReport } from "./house-open";
 import { log } from "./log";
 import { startHealth, type KeeperState } from "./health";
@@ -40,7 +41,8 @@ export async function runHouse(o: {
     const started = Date.now();
     try {
       state.house = await houseCycle({
-        ...{ landing, schedulePath: config.houseSchedulePath!, statePath: config.houseStatePath },
+        ...{ landing, cluster: keeperBuild(config.cluster) },
+        ...{ schedulePath: config.houseSchedulePath!, statePath: config.houseStatePath },
         ...{ builders: o.builders, alerter: o.alerter },
       });
       state.cycles++;

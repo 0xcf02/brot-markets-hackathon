@@ -69,7 +69,9 @@ export function messageOnNonce(
 
 /**
  * An opening's message (Sprint 56, ./opening-budget.ts): the opening behind its `SetComputeUnitLimit`, on the latest blockhash or on the payer's
- * durable nonce (a co-created opening). The cost of an opening grows with its feed's place in the compiled list, so none goes without the limit.
+ * durable nonce (a co-created opening). The cost of an opening grows with its feed's place in the compiled list, so a paid opening prepared here
+ * goes with the limit. The other two instructions that read the list, the credit opening (the site's `prepareCreditOpening`) and the house's
+ * (the keeper's landing, `scripts/team/open.ts`), put `openingComputeLimit()` in front of theirs themselves; the raw builders add none.
  */
 export async function openingMessage(
   rpc: SolanaRpc,

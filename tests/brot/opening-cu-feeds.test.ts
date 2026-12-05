@@ -2,12 +2,14 @@
  * Purpose: the compute units of an opening on EVERY listed feed, on both binaries (Sprint 56, item 10 [FD 2026-12-04, "SDK pede limite + 57"]):
  *          `require_listed` (feeds.rs) decodes the compiled list's hex entries one by one, so an opening's cost grows with the feed's place in the
  *          list (Surfpool measured SOL, the fourth entry, at 35,873 units, JitoSOL, the 28th, at 112,566, and gold, the 63rd and last, over the
- *          transaction's default 200,000). Each listed feed is opened as a price campaign, kinds 0 and 8, paid in SOL and in USDC, on the devnet
- *          binary (`target/deploy`, devnet's 18 feeds) and, when `target/mainnet/brot_markets.so` is built
- *          (`cargo build-sbf --no-default-features --features mainnet`), on the mainnet binary (its 64), under a 1.4 million limit so none
- *          fails on the meter; the greatest of the built openings must stay under the SDK's `OPENING_COMPUTE_UNITS`, which every opening
- *          builder of the site asks for. The measurement table prints with BROT_CU_PRINT=1. Needs target/deploy/brot_markets.so.
- * Version: 0.1.0
+ *          transaction's default 200,000). The three instructions that run it (`flow::asked`: `user_open_campaign`, `user_open_with_credit` and
+ *          `house_open_campaign`) each open every listed feed as a price campaign, in SOL and in USDC, on the devnet binary (`target/deploy`,
+ *          devnet's 18 feeds, kinds 0 and 8) and, when `target/mainnet/brot_markets.so` is built (`cargo build-sbf --no-default-features
+ *          --features mainnet`), on the mainnet binary (its 64, kind 0: the build never opens kind 8), under a 1.4 million limit so none fails on
+ *          the meter; the greatest of them must stay under the SDK's `OPENING_COMPUTE_UNITS`, which the paid opening (`prepareOpenCampaign`), the
+ *          credit opening (`prepareCreditOpening`), the keeper's landing and the team's scripts ask for. The table prints with BROT_CU_PRINT=1.
+ *          Needs target/deploy/brot_markets.so.
+ * Version: 0.2.0 (the fix round of the whole-family reviews: the credit and the house opening measured too)
  * Sprint:  56 (lane qc)
  */
 import { describe, expect, test } from "bun:test";
@@ -15,10 +17,19 @@ import { existsSync, readFileSync } from "node:fs";
 import { lamports, type Address, type Instruction } from "@solana/kit";
 
 import { Currency, feedsOf, hexToBytes, type FeedCluster } from "@brot/sdk/read";
-import { buildOpenCampaign, buildSetSwitches, OPENING_COMPUTE_UNITS, openingComputeLimit } from "@brot/sdk/tx";
+import {
+  buildHouseOpenCampaign,
+  buildOpenCampaign,
+  buildOpenWithCredit,
+  buildSetSwitches,
+  OPENING_COMPUTE_UNITS,
+  openingComputeLimit,
+} from "@brot/sdk/tx";
 
 import { BTC_PRICE } from "./flows";
-import { DEFAULT_SWITCHES } from "./config-defaults";
+import { DEFAULT_LIMITS, DEFAULT_SWITCHES } from "./config-defaults";
+import { grant, readCredits } from "./free-openings";
+import * as I from "./instructions";
 import { openArgs, openingWorld } from "./opening";
 import { p1World, utc } from "./p1-support";
 import * as P from "./program";
@@ -30,8 +41,10 @@ const MAINNET_SO = "target/mainnet/brot_markets.so";
 const PRINT = process.env.BROT_CU_PRINT === "1";
 const [KIND_TOUCH, KIND_CLOSE] = [P.ReaderKind.PriceTouch, P.ReaderKind.PriceAtClose];
 
+type Origin = "paid" | "credit" | "house";
 type Row = {
   cluster: FeedCluster;
+  origin: Origin;
   feed: string;
   position: number;
   kind: number;
@@ -49,20 +62,32 @@ async function inWorld<T>(cluster: FeedCluster, make: () => Promise<T>): Promise
 /** A Tuesday 15:00 UTC, inside every window the devnet build holds a price campaign to. */
 const NOON = utc(1, 15);
 
-async function measure(cluster: FeedCluster, currency: "sol" | "usdc", kind: number) {
-  // The mainnet build refuses kind 8 (`PRICE_AT_CLOSE_OPENS`) and a credits authority's grant, which p1World makes: its own opening world serves.
-  const sol = () => (cluster === "devnet" ? p1World("unset") : openingWorld());
-  const w = await inWorld(cluster, async () => (currency === "sol" ? sol() : usdcWorld()));
+/** The world an opening of `origin` in `currency` runs in: the free openings need the roles and the credits, the USDC ones the mint. */
+async function worldOf(cluster: FeedCluster, origin: Origin, currency: "sol" | "usdc", kind: number) {
+  // The mainnet build refuses kind 8 (`PRICE_AT_CLOSE_OPENS`) and a credits authority's grant (its admin grants), so its SOL paid world is the plain one.
+  const plain = () => (cluster === "devnet" ? p1World("unset") : openingWorld());
+  const w = await inWorld(cluster, async () => (currency === "sol" && origin === "paid" ? plain() : usdcWorld()));
+  if (currency === "usdc" || origin !== "paid") {
+    const on = cluster === "devnet" ? 1 << KIND_CLOSE : 0;
+    const switches = { kindsEnabled: DEFAULT_SWITCHES.kinds_enabled | on, featuresEnabled: V1_ON };
+    expect((await send(w, [await buildSetSwitches({ admin: w.admin, switches })])).ok).toBe(true);
+    if (kind === KIND_CLOSE) {
+      const houseKinds = DEFAULT_LIMITS.house_kinds | (1 << KIND_CLOSE);
+      expect((await send(w, [await I.setLimitsIx(w.admin, { ...DEFAULT_LIMITS, house_kinds: houseKinds })])).ok).toBe(
+        true,
+      );
+    }
+  }
+  return w;
+}
+
+async function measure(cluster: FeedCluster, origin: Origin, currency: "sol" | "usdc", kind: number) {
+  const w = (await worldOf(cluster, origin, currency, kind)) as Awaited<ReturnType<typeof usdcWorld>>;
   setTime(w.client, NOON);
   const [creator, feeds] = [w.creator, feedsOf(cluster)];
   w.client.svm.airdrop(creator.address, lamports(1_000_000n * P.SOL));
   setPriceAccount(w.client, P.SOL_USD_ACCOUNT, "pyth-sol-usd-devnet", { publishTime: NOON - 5n });
-  if (currency === "usdc") {
-    await fundUsdc(w as never, creator.address, 100_000_000n * USD);
-    const on = cluster === "devnet" ? 1 << KIND_CLOSE : 0;
-    const switches = { kindsEnabled: DEFAULT_SWITCHES.kinds_enabled | on, featuresEnabled: V1_ON };
-    expect((await send(w, [await buildSetSwitches({ admin: w.admin, switches })])).ok).toBe(true);
-  }
+  if (currency === "usdc") await fundUsdc(w, creator.address, 100_000_000n * USD);
   for (const [position, [hex]] of feeds.entries()) {
     const feedId = hexToBytes(hex);
     const metric = await P.sponsoredPriceAccount(feedId);
@@ -72,46 +97,33 @@ async function measure(cluster: FeedCluster, currency: "sol" | "usdc", kind: num
       kind,
       deadlineAt: NOON + 7n * P.DAY,
       ...(kind === KIND_CLOSE ? { target: BTC_PRICE } : {}),
-      ...(currency === "usdc" ? { maxLamports: 500n * USD } : {}),
+      ...(currency === "usdc" && origin === "paid" ? { maxLamports: 500n * USD } : {}),
     });
+    const args = {
+      ...a,
+      tier: a.tier ?? P.Tier.Loaf,
+      kind,
+      direction: P.Direction.Above,
+      epoch: 0n,
+      expectedParamsVersion: 0,
+      ...(currency === "usdc" ? { currency: Currency.Usdc } : {}),
+    };
+    const usdc = currency === "usdc" ? { mint: (w.usdc as { mint: Address }).mint } : undefined;
     let ix: Instruction;
-    if (currency === "usdc") {
-      ix = await buildOpenCampaign({
-        creator,
-        args: {
-          ...a,
-          tier: a.tier ?? P.Tier.Loaf,
-          kind,
-          direction: P.Direction.Above,
-          epoch: 0n,
-          expectedParamsVersion: 0,
-          currency: Currency.Usdc,
-        },
-        usdc: (w as unknown as { usdc: { mint: Address } }).usdc,
-      });
-    } else {
-      ix = await buildOpenCampaign({
-        creator,
-        args: {
-          ...a,
-          tier: a.tier ?? P.Tier.Loaf,
-          kind,
-          direction: P.Direction.Above,
-          epoch: 0n,
-          expectedParamsVersion: 0,
-        },
-      });
+    if (origin === "paid") ix = await buildOpenCampaign({ creator, args, usdc });
+    else if (origin === "house") ix = await buildHouseOpenCampaign({ opener: w.opener, args, usdc });
+    else {
+      // The admin grants (the mainnet build lets no other key); one Loaf credit, at the record's own revision, for each opening.
+      const revision = Number((await readCredits(w, creator.address))?.revision ?? 0);
+      expect((await grant(w, w.admin, creator.address, { loaf: 1, batch: 0, expectedRevision: revision })).ok).toBe(
+        true,
+      );
+      ix = await buildOpenWithCredit({ creator, args: { ...args, tier: P.Tier.Loaf }, usdc });
     }
     // A 1.4 million limit, so the opening is measured and never cut off by the meter.
     const sent = await send(w, [openingComputeLimit(1_400_000), ix], { bare: true });
-    rows.push({
-      cluster,
-      feed: hex,
-      position: position + 1,
-      kind,
-      currency,
-      units: sent.ok ? sent.computeUnits : `refused (${sent.error})`,
-    });
+    const units = sent.ok ? sent.computeUnits : `refused (${sent.error})`;
+    rows.push({ cluster, origin, feed: hex, position: position + 1, kind, currency, units });
   }
 }
 
@@ -123,13 +135,14 @@ const binaries: [FeedCluster, boolean][] = [
 describe("an opening on every listed feed stays under the SDK's compute-unit limit", () => {
   for (const [cluster, present] of binaries) {
     test.skipIf(!present)(
-      `${cluster} binary: every feed, SOL and USDC (kinds 0 and 8 on devnet, 0 on mainnet)`,
+      `${cluster} binary: every feed, SOL and USDC, paid, credit and house (kinds 0 and 8 on devnet, 0 on mainnet)`,
       async () => {
         const kinds = cluster === "devnet" ? [KIND_TOUCH, KIND_CLOSE] : [KIND_TOUCH]; // the mainnet build never opens kind 8
-        for (const currency of ["sol", "usdc"] as const)
-          for (const kind of kinds) await measure(cluster, currency, kind);
+        for (const origin of ["paid", "credit", "house"] as const)
+          for (const currency of ["sol", "usdc"] as const)
+            for (const kind of kinds) await measure(cluster, origin, currency, kind);
         const mine = rows.filter((r) => r.cluster === cluster);
-        expect(mine.length).toBe(feedsOf(cluster).length * 2 * kinds.length);
+        expect(mine.length).toBe(feedsOf(cluster).length * 3 * 2 * kinds.length);
         expect(mine.filter((r) => typeof r.units === "string")).toEqual([]);
         const units = mine.map((r) => r.units as bigint);
         const greatest = units.reduce((a, b) => (a > b ? a : b));
@@ -138,11 +151,20 @@ describe("an opening on every listed feed stays under the SDK's compute-unit lim
           console.log(
             `CU ${cluster}: greatest ${greatest}, least ${units.reduce((a, b) => (a < b ? a : b))}, over ${mine.length} openings`,
           );
+          for (const o of ["paid", "credit", "house"] as const) {
+            const of = mine.filter((r) => r.origin === o).map((r) => r.units as bigint);
+            console.log(
+              `  ${o}: greatest ${of.reduce((a, b) => (a > b ? a : b))}, least ${of.reduce((a, b) => (a < b ? a : b))}`,
+            );
+          }
           for (const r of top)
-            console.log(`  ${r.currency} kind ${r.kind} feed #${r.position} ${r.feed.slice(0, 8)}: ${r.units}`);
+            console.log(
+              `  ${r.origin} ${r.currency} kind ${r.kind} feed #${r.position} ${r.feed.slice(0, 8)}: ${r.units}`,
+            );
         }
         expect(Number(greatest)).toBeLessThanOrEqual(OPENING_COMPUTE_UNITS);
       },
+      600_000,
     );
   }
 
