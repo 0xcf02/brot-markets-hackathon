@@ -54,7 +54,7 @@ export async function startUsdcWorld(): Promise<UsdcWorld> {
   const sections = readInitSections("deploy/devnet/init-params.json");
   const plan = { authority: world.upgradeAuthority, admin: admin.address, feeRecipient: admin.address };
   await initializeConfig(rpc, world.upgradeAuthority, { ...plan, params, sections });
-  await setTeam(rpc, admin, admin, [team.address]);
+  await setTeam(rpc, admin, admin, [team.address], "local");
   const roles = {
     creditsAuthority: SYSTEM_PROGRAM_ID,
     houseOpener: SYSTEM_PROGRAM_ID,

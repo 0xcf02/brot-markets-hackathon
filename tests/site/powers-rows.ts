@@ -4,7 +4,7 @@
  *          which is no power over the program (the table's "Move or take a baker's entry" row says nobody else moves
  *          it). Since the security hardening of 2026-11-17 the page describes v5, so every instruction the v5 program
  *          runs has its row and none waits as a stub.
- * Version: 0.2.0 (the question expansion's helpers and stubs joined, from powers.test.ts's Sprint 44 to 51 lists;
+ * Version: 0.3.0 (Sprint 56: the two R3 rows; 0.2.0, the question expansion's helpers and stubs joined, from powers.test.ts's Sprint 44 to 51 lists;
  *          0.1.0, moved out of powers.test.ts and mapped to v5's table)
  * Sprint:  13 (site: ranking, notices and copy); security hardening, 2026-11-17
  */
@@ -117,8 +117,8 @@ export const ROW: Record<string, string | null> = {
     ...helpers("pots", ["shape_values", "shape_new", "opening_new", "join_race", "reread_race", "opening_clock"]),
     // Sprint 52: the guess's modules, helpers of `pot_join`, `pot_open`, `cake_resolve`, `pot_tally`, `pot_guess_recount`, `pot_finalize`.
     ...helpers("cakes", ["pot_guess"]),
-    // Sprint 55: R3's helpers (`ledger_post`, `admin_set_ledger` and the Cake's creation, record and resolution; the two instructions are built
-    // and stay PENDING below, as the Cake's four do, until the site names the formats and who may call them: R3 is switched off).
+    // Sprint 55: R3's helpers (`ledger_post`, `admin_set_ledger` and the Cake's creation, record and resolution; the two instructions have
+    // their rows below since Sprint 56, the Cake's four stay PENDING until the site names the formats and who may call them: R3 is switched off).
     ...helpers("admin", ["ledger_poster"]),
     ...helpers("cakes", ["ledger_birth", "ledger_excluded", "ledger_outcome", "ledger_post_rules", "ledger_route"]),
     ...helpers("cakes", ["ledger_shape", "record_ledger"]),
@@ -126,6 +126,9 @@ export const ROW: Record<string, string | null> = {
     // Sprint 53, part B: the operator keys a house demonstration's opening carries, a helper of `house_open_campaign`.
     ...helpers("campaigns", ["house_operators"]),
   ]),
+  // Sprint 56: R3's two instructions, built in Sprint 55 (the ledger poster and its rules, the poster's count), each with a row of its own.
+  "admin/set_ledger": "Name the ledger poster and its rules",
+  "cakes/ledger_post": "Post a ledger count",
   // Sprint 44: the formats section's setter, the admin's alone, for questions opened after (filed as Sprint 23's
   // section setters are: the admin, future openings only, bounds in code; the page names its two money powers).
   "admin/set_formats": PARAMS,
@@ -136,12 +139,10 @@ export const ROW: Record<string, string | null> = {
  * section 5.1) stay here until their sprints, and the powers table names them when the site shows the new formats.
  */
 export const PENDING: string[] = [
-  "admin/set_ledger",
   "cakes/cake_create",
   "cakes/cake_record",
   "cakes/cake_release",
   "cakes/cake_resolve",
-  "cakes/ledger_post",
   "pots/admin_pot_decide",
   "pots/house_pot_open",
   "pots/pot_add_prize",

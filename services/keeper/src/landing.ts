@@ -8,7 +8,7 @@
  *          simulation. Each instruction gets one result. Since the RPC audit of 2026-11-18, a simulation fetches no
  *          blockhash (send.ts's `SIMULATION_LIFETIME`), and a landed item carries its events decoded, so a caller
  *          that logs an event's amount need not simulate the same instruction first.
- * Version: 0.3.0 (Sprint 54: `laneOf`, a call's lane by what the transaction holds then; 0.2.0, RPC audit: no blockhash to simulate, the decoded events; 0.1.2, Sprint 37: the events by name)
+ * Version: 0.3.2 (the fix round: the limit counts each opening of a batch; 0.3.1, Sprint 56: a house opening is simulated under its compute-unit limit; 0.3.0, Sprint 54: `laneOf`, a call's lane by what the transaction holds then; 0.2.0, RPC audit: no blockhash to simulate, the decoded events; 0.1.2, Sprint 37: the events by name)
  * Sprint:  07 carry-over (Sprint 06 DoD: transaction landing, "drop the failing instruction"); 16 (lane L16P)
  *
  * The keeper chooses no destination: every instruction comes from the SDK's builders with the addresses stored on
@@ -30,6 +30,7 @@ import {
 } from "./budget";
 import type { Lane } from "./call-day";
 import { onLane, type LaneClients } from "./day-wire";
+import { openingTail } from "./landing-limit";
 import { latestLifetime, messageWith, signAndSend, SIMULATION_LIFETIME, type Landed, type SendTiming } from "./send";
 
 export type LandingContext = {
@@ -110,7 +111,11 @@ const why = (sim: Simulation) => sim.errorName ?? `simulation failed: ${JSON.str
 async function settleOnPassing(ctx: LandingContext, live: Item[], results: ItemResult[]): Promise<Simulation | null> {
   while (live.length > 0) {
     const ixs = live.map((item) => item.ix);
-    const sim = await simulate(ctx.rpc, messageWith(ctx.payer, ixs, SIMULATION_LIFETIME));
+    // Sprint 56: a house opening's cost grows with its feed's place in the compiled list and can pass the 200,000 a simulation gets by default
+    // (SDK opening-budget.ts), so the batch is simulated under its openings' limit (landing-limit.ts, for the whole batch), put LAST so that no
+    // instruction's index moves; the units it then reports are what `sendPassing` sizes the real limit from.
+    const tail = openingTail(live.map((item) => item.kind));
+    const sim = await simulate(ctx.rpc, messageWith(ctx.payer, [...ixs, ...tail], SIMULATION_LIFETIME));
     if (sim.ok) return sim;
     const index = failedIndex(sim.err);
     if (index === null || index >= live.length) {

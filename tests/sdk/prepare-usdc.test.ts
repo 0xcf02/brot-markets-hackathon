@@ -61,7 +61,7 @@ describe("A-3 in USDC", () => {
       rentFor(w, TOKEN_ACCOUNT_LEN);
     expect(prepared.debit).toMatchObject({ payment: 0n, maxPayment: 0n, total: rents + 5_000n });
     expect(prepared.debit.usdc).toMatchObject({ mint: w.mint, units: 500n * USD, maxUnits: 500n * USD });
-    expect(prepared.summary.lines[1]).toContain(`Open USDC campaign #${prepared.id}`);
+    expect(prepared.summary.lines[2]).toContain(`Open USDC campaign #${prepared.id}`);
     expect(before - (await usdcOf(w, w.creator.address))).toBe(500n * USD);
     const campaign = await P.campaignPda(prepared.id);
     expect(readCampaign(w, campaign)).toMatchObject({ currency: Currency.Usdc, min_entry_lamports: USD });

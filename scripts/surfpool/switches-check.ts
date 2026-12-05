@@ -16,6 +16,7 @@ import {
   creatorShareStatus,
   Currency,
   decodeCampaign,
+  type Campaign,
   decodeEntry,
   decodeJoin,
   decodePrizeSponsor,
@@ -42,7 +43,12 @@ export type Expected = { owed: Map<string, Owed>; pairs: [Address, Address][]; b
 const raw = (data: Uint8Array) => ({ owner: PROGRAM_ID, data });
 
 /** What every wallet is owed by the settlement to come, and what each holds now (module documentation). */
-export async function expectedPayouts(w: SwitchWorld, made: Made): Promise<Expected> {
+export async function expectedPayouts(
+  w: SwitchWorld,
+  made: Made,
+  /** A campaign's fields as the run itself recomputed them (questions/expect.ts), laid over what the program stored. */
+  override: Map<string, Partial<Campaign>> = new Map(),
+): Promise<Expected> {
   const owned = await programAccounts(w);
   const owed = new Map<string, Owed>();
   const add = (who: string, sol: bigint, usdc = 0n) => {
@@ -51,7 +57,9 @@ export async function expectedPayouts(w: SwitchWorld, made: Made): Promise<Expec
   };
   const lamportsOf = new Map(owned.map((a) => [a.address as string, a.lamports]));
   const campaigns = new Map(
-    owned.filter((a) => a.tag === "campaign").map((a) => [a.address as string, decodeCampaign(raw(a.data))]),
+    owned
+      .filter((a) => a.tag === "campaign")
+      .map((a) => [a.address as string, { ...decodeCampaign(raw(a.data)), ...override.get(a.address as string) }]),
   );
   const joins = owned
     .filter((a) => a.tag === "join")

@@ -57,7 +57,8 @@ export type ClusterList = {
   knownKinds: readonly ReaderKind[];
   /**
    * The kinds a reader of this build opens (`readers/mod.rs`): every known kind but the retired one, kinds 9 to 19
-   * until their readers' sprints append them, and on mainnet `PriceAtClose` (`PRICE_AT_CLOSE_OPENS`). The config's
+   * until their readers' sprints append them, and `PriceAtClose` only where `PRICE_AT_CLOSE_OPENS` is true, which it is
+   * not on mainnet (`!cfg!(feature = "mainnet")`: that build never opens kind 8, so its list has no 8). The config's
    * `kinds_enabled` still decides whether one opens now.
    */
   readerKinds: readonly ReaderKind[];
@@ -76,7 +77,10 @@ export type ClusterList = {
    * classes a void (state/campaign/question_reserve.rs and void_class.rs, `question-formats` only).
    */
   readsPriceFailureByte: boolean;
-  /** Sprint 45, P-1c: the openings refuse gold and equities outside their weekday window (feeds_hours.rs, likewise). */
+  /**
+   * Sprint 45, P-1c: the PROGRAM's openings refuse gold and equities outside their weekday window (feeds_hours.rs, likewise). The mainnet program
+   * does not; the SDK refuses on every cluster all the same since Sprint 56 (`requireFeedWindow`), so this says what the build does, not what the SDK allows.
+   */
   feedWindows: boolean;
 };
 

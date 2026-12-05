@@ -4,7 +4,7 @@
  *          `max_lamports`; check every rule of the opening with `validateOpenCampaign`, in the program's order; then
  *          build, summarise the very bytes the wallet signs, simulate, and show the whole debit (the payment, the
  *          rents, the network fee) before the wallet. `ok` only when all of it passed.
- * Version: 0.5.2 (Sprint 46's fix round: where kind 10's stakes come from; 0.5.1: kinds 9 and 10; the kind's accounts in
+ * Version: 0.5.3 (Sprint 56: the opening's compute-unit limit; 0.5.2, Sprint 46's fix round: where kind 10's stakes come from; 0.5.1: kinds 9 and 10; the kind's accounts in
  *          ./prepare-open-reads.ts; 0.5.0, Sprint 37b: USDC and a co-creator, ./prepare-open-v1.ts, and the durable nonce;
  *          0.4.1, Sprint 25: `Tier.None` and a team key refused at the check; 0.4.0, Sprint 24: the tier, the marker)
  * Sprint:  05 (SDK); 24; 25; 37b; 46
@@ -36,7 +36,7 @@ import { assertDeploy } from "../read/program-data";
 import { readChainTime, readEpochSchedule, rentExemptMinimum, type SolanaRpc } from "../read/rpc";
 import { validateOpenCampaign, type OpenCampaignCheckInput } from "../read/validate/open-campaign";
 import { buildOpenCampaign, randomCampaignId } from "./builders/campaign";
-import { messageFor, messageOnNonce, type NonceLifetime } from "./message";
+import { openingMessage, type NonceLifetime } from "./message";
 import { kindAccountsOf, readAt as read } from "./prepare-open-reads";
 import { coCreatorSlot, openingBound, openingDebitOf, usdcFunds } from "./prepare-open-v1";
 import type { OpeningChoice, PreparedOpening } from "./prepare-open-types";
@@ -154,7 +154,7 @@ export async function prepareOpenCampaign(a: {
     questionGridSecs: grid,
   };
   const ix = await buildOpenCampaign({ ...built, usdc, coCreator: coCreatorSlot(co) });
-  const message = a.nonce ? messageOnNonce(a.creator, ix, a.nonce) : await messageFor(rpc, a.creator, ix);
+  const message = await openingMessage(rpc, a.creator, ix, a.nonce); // behind its compute-unit limit (opening-budget.ts)
   const transaction = compileTransaction(message);
   const context = {
     priceExponent: readsFeed(choice.kind) ? check.priceExponent : undefined,

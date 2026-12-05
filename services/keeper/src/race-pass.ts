@@ -40,6 +40,7 @@ export async function racePass(
   tasks: CakeTask[],
   open: ReadonlySet<string> | null, // null: the cycle read no pots, so nothing is forgotten
   report: CakeReport,
+  kept: ReadonlySet<string> = new Set(), // Sprint 56: pots in review or contested, whose scan keeps its `late` (race-state.ts `lateKept`)
 ) {
   const clock = deps.nowMs ?? Date.now;
   const until = clock() + (deps.budgetMs ?? RACE_BUDGET_MS);
@@ -59,7 +60,7 @@ export async function racePass(
     cap.stepLimit = null;
   }
   report.recorded += recorded;
-  if (open && pruneScans(deps.memory.race, open)) deps.memory.persistRace?.();
+  if (open && pruneScans(deps.memory.race, open, kept)) deps.memory.persistRace?.();
 }
 
 /** The book of a race is found closed: anything unread or unrecorded is alerted before the resolution. */

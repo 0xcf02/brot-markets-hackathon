@@ -21,6 +21,8 @@ import { closedRace, racePass, watchRaces } from "./race-pass";
 import { bookOpen, isRace } from "./race-rules";
 import { resolve } from "./cake-resolve";
 import { liveMissing } from "./race-live";
+import { ledgerFirst } from "./cake-ledger";
+import { lateKept } from "./race-keep";
 import type { CakeMemory } from "./cake-memory";
 import { gather, recordMoments, type Moment } from "./cake-moments";
 import { noKeyMarks } from "./cake-nokey";
@@ -136,7 +138,7 @@ export async function cakeDuties(
     if (deps.memory.firstAlert(`${kind}:${key}`)) deps.alerter?.alert(kind, key, detail);
   };
   const moments = new Map<bigint, Moment>();
-  const cakes = openCakes(view, deps.log);
+  const cakes = ledgerFirst(openCakes(view, deps.log), now); // Sprint 56: an R3 Cake's Clock window is 300 s
   const [open, raceTasks] = [new Set<string>(cakes.map((c) => c.cakeAt)), races ?? []];
   watchRaces(deps, cakes, now, alert, landing.dryRun); // the races' marks, every cycle, before and apart from the scan pass (red team D2)
   watchSkew(deps.memory, cakes, view, alert); // Sprint 52: no race with its book open, no check and no read
@@ -180,7 +182,7 @@ export async function cakeDuties(
   }
   if (deps.price && moments.size > 0)
     report.recorded += await recordMoments({ deps, landing, nowMs, report, alert, now, inBudget }, moments);
-  if (!races) await racePass(deps, raceTasks, view.pots ? open : null, report);
+  if (!races) await racePass(deps, raceTasks, view.pots ? open : null, report, lateKept(view.pots));
   return report;
 }
 

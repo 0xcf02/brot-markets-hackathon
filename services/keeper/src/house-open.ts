@@ -16,7 +16,7 @@
  *          `pending` and is tried again with the same id after a doubling wait, at most `MAX_TRIES` times and never
  *          once too late for the minimum duration; it alerts only when the period is finally refused. Since the RPC
  *          credit cut of 2026-11-18 a cycle with no item in the schedule and no opening pending reads nothing.
- * Version: 0.0.5 (2026-11-18: the idle cycle reads nothing; 0.0.4, Sprint 36: the transient refusal retried)
+ * Version: 0.0.6 (Sprint 56: held to Brot's market hours; 0.0.5, 2026-11-18: the idle cycle reads nothing; 0.0.4, Sprint 36: the transient refusal retried)
  * Sprint:  31 (keeper v5, the house opener); 33; 36; RPC credit cut, 2026-11-18
  */
 import {
@@ -27,6 +27,7 @@ import {
   FEATURES,
   fetchRaw,
   readChainTime,
+  type Cluster,
   type GlobalConfig,
 } from "@brot/sdk/read";
 
@@ -34,11 +35,14 @@ import type { Alerter } from "./alert";
 import { expiredOf, MAX_TRIES, periodEnd, transientRefusal, waitAfter, waiting } from "./house-retry";
 import { dueOf, loadSchedule, type Due, type HouseSchedule } from "./house-schedule";
 import { drawId, loadState, recordOf, saveState, type HouseRecord, type HouseState } from "./house-state";
+import { outsideWindow } from "./house-window";
 import { landItems, type LandingContext } from "./landing";
 import type { V5Builders } from "./v5-builders";
 
 export type HouseContext = {
   landing: LandingContext;
+  /** The keeper's build (`keeperBuild`): whose feed list and market hours a price item is held to. */
+  cluster: Cluster;
   schedulePath: string;
   statePath: string;
   builders: V5Builders;
@@ -111,6 +115,12 @@ export async function houseCycle(ctx: HouseContext): Promise<HouseReport> {
       continue;
     }
     report.due += 1;
+    // Sprint 56's fix round (red team L1): gold and stocks open only inside Brot's window, on every cluster (the mainnet program has none).
+    const outside = outsideWindow(ctx.cluster, due, chain.unixTimestamp);
+    if (outside !== null) {
+      if (rec === null) report.skipped.push({ name, reason: outside }); // a pending one waits, and expires with its period
+      continue;
+    }
     const closed = houseClosedFor(config, due, chain.unixTimestamp);
     if (closed !== null && rec === null) {
       report.skipped.push({ name, reason: closed });

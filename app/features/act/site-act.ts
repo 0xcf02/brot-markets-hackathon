@@ -85,12 +85,14 @@ export async function prepareSiteAct(a: {
   allow?: Allow;
   /** D-3 (the train fix round): what the summary needs of a join on an R3 campaign: the site's cluster and the campaign's Cake (`cakesFor`). */
   summary?: Pick<SummaryContext, "cluster" | "cakes">;
+  /** Sprint 56's fix round: instructions to go ahead of the act's own (the credit opening's compute-unit limit, SDK opening-budget.ts). */
+  before?: readonly Instruction[];
 }): Promise<PreparedAct> {
   if (a.deploySlot === null) throw new NoDeployKnown("this build of the site names no program deploy: it never signs");
   if (a.deploySlot !== undefined) await assertDeploy(a.rpc, a.deploySlot);
   const signer = createNoopSigner(address(a.wallet));
   const ix = await a.build(signer);
-  const message = await messageFor(a.rpc, signer, ix);
+  const message = await messageFor(a.rpc, signer, ix, a.before);
   const messageBytes = new Uint8Array(compileTransaction(message).messageBytes);
   const context = {
     ...(a.campaign ? { campaigns: new Map([[a.campaign.address, a.campaign.account]]) } : {}),

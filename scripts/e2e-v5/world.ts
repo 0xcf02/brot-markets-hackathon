@@ -85,7 +85,7 @@ export async function initialize(rpc: Rpc, keys: Record<string, KeyPairSigner>, 
     feeRecipient: k("fee-recipient").address,
   };
   await initializeConfig(rpc, k("upgrade-authority"), { ...plan, params, sections });
-  await setTeam(rpc, k("admin"), k("admin"), [k("team1").address, k("team2").address]);
+  await setTeam(rpc, k("admin"), k("admin"), [k("team1").address, k("team2").address], "local");
   const roles = {
     creditsAuthority: k("credits-authority").address,
     houseOpener: k("house-opener").address,

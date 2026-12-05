@@ -15,6 +15,7 @@ import { cakeDuties, openCakes, type CakeDutyDeps, type CakeReport, type CakeTas
 import { watchGuess } from "./guess-alerts";
 import { pruneClaims } from "./guess-radius";
 import { racePass } from "./race-pass";
+import { lateKept } from "./race-keep";
 import { cakeScan, type ScanReport } from "./cake-scan";
 import type { ChainView } from "./chain";
 import { onLane } from "./day-wire";
@@ -67,6 +68,7 @@ export function createCakeRunner(deps: CakeDutyDeps): CakeRunner {
             races,
             view.pots ? new Set(openCakes(view, deps.log).map((c) => c.cakeAt)) : null,
             duties,
+            lateKept(view.pots),
           );
           const scan = deps.backstopOnly ? null : await cakeScan(deps.memory, landing, view, clock(), deps.log);
           const pots = deps.pot ? await potDuties(deps.pot, onLane(landing, "Q"), view) : null;

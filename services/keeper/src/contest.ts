@@ -10,9 +10,12 @@
  *          A lapsed contest is the settlement plan's (`finalize_campaign`).
  *          Since Sprint 47, kind 19 re-reads with its price records' proofs after the six slots (`cakeProofs`); since its
  *          fix round [ORCH 2026-11-24, decision 21], without every proof it re-reads with none (stage 2) and alerts once;
- *          kind 19 goes last, and each campaign has its own try and back-off.
- * Version: 0.4.0 (Sprint 55: the contested pots, pot-contest.ts; 0.3.0, Sprint 47's fix round; 0.2.0, Sprint 47: kind 19's proofs; 0.1.0, Sprint 14)
- * Sprint:  14 (lane L14K: the keeper learns the contest's exits); 47 (lane qs)
+ *          kind 19 goes last, and each campaign has its own try and back-off. With KEEPER_SETTLE off a re-read that simulates fine is NOT sent,
+ *          and the campaign waits `NOT_SENT_WAIT_SECS` (10 minutes, the pots' wait too) before its next try: nothing changes by simulating
+ *          it every cycle; a reading that changes meanwhile is therefore alerted up to 600 s late, against stages of an hour or more, and with KEEPER_SETTLE on
+ *          nothing waits (Sprint 56; before: one simulation through RPC B a cycle, and a kind 19 one with its proofs' reads).
+ * Version: 0.5.0 (Sprint 56: the back-off while KEEPER_SETTLE is off; 0.4.0, Sprint 55: the contested pots, pot-contest.ts; 0.3.0, Sprint 47's fix round; 0.2.0, Sprint 47: kind 19's proofs; 0.1.0, Sprint 14)
+ * Sprint:  14 (lane L14K: the keeper learns the contest's exits); 47 (lane qs); 56 (lane qc)
  */
 import type { Address, TransactionSigner } from "@solana/kit";
 import { ContestStage, Status, publicState, type Campaign, type SolanaRpc } from "@brot/sdk/read";
@@ -24,7 +27,7 @@ import { CAKE_KIND } from "./cake-rules";
 import type { ChainView } from "./chain";
 import { landItems, type LandingContext } from "./landing";
 import { log as journal } from "./log";
-import { potContestTask, type PotContestDeps } from "./pot-contest";
+import { NOT_SENT_WAIT_SECS, potContestTask, type PotContestDeps } from "./pot-contest";
 import { simulationMessage } from "./send";
 
 export type ContestDeps = {
@@ -98,7 +101,10 @@ async function rereadOne(
   const { ix, proofless } = await rereadIx(deps, address, c, send);
   if (proofless) {
     // Decision 21: without every proof the re-read goes with none, which the program sends to stage 2; told once.
-    deps.alerter.alert("contest_reread_differs", `${address}:proofs`, { stage: 1, why: "a price proof is missing" });
+    const why = send
+      ? "a price proof is missing"
+      : "a price proof is missing, and KEEPER_SETTLE is off so none is posted";
+    deps.alerter.alert("contest_reread_differs", `${address}:proofs`, { stage: 1, why });
   }
   const sim = await simulate(deps.rpcB, simulationMessage(landing.payer as TransactionSigner, [ix]));
   report.simulated++;
@@ -126,6 +132,7 @@ async function rereadOne(
     deps.alerter.alert("contest_reread_differs", address, { stage: 1, contestEndsAt: Number(c.contestEndsAt) });
   }
   if (!send) {
+    deps.waits.set(address, view.chain.unixTimestamp + NOT_SENT_WAIT_SECS); // nothing will change by trying every cycle
     log("reread-not-sent", { campaign: address, same, detail: "KEEPER_SETTLE is off" });
     return;
   }

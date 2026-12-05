@@ -1,7 +1,7 @@
 /**
  * Purpose: the creation box's stop on a gold or stock price campaign opened or due outside the hours Brot accepts
  *          (QUESTION-FORMATS-SPEC 1.0.2 sections 7.10 and 14, P-1c), on every cluster: outside the weekday window
- *          (where the build has it, the program's own `OutsideMarketWindow`, said once, in the site's words, at the asset
+ *          (the SDK's `OutsideMarketWindow` on every cluster, said once, in the site's words, at the asset
  *          or at the deadline); on a US exchange holiday, after an early close (a deadline also in the margin before
  *          one), too near the end of today's hours for the opening to land, or outside the site's list, which only the
  *          site refuses (feed-hours/calendar.ts). Shown as the box's other refusals are, before the wallet is asked, and
@@ -13,7 +13,7 @@
  * The opening is checked at the chain's clock and at the clock plus the minute a signed opening may take to land
  * (`SIGN_MARGIN_SECONDS`) [REC]: a transaction signed in the hours' last minute would land outside them.
  */
-import { bytesToHex, CLUSTERS, FEED_WINDOWS, readChainTime, rowOf, type Cluster, type SolanaRpc } from "@brot/sdk/read";
+import { bytesToHex, FEED_WINDOWS, readChainTime, rowOf, type Cluster, type SolanaRpc } from "@brot/sdk/read";
 import type { OpeningChoice } from "@brot/sdk/tx";
 
 import type { Failure } from "../entry/failures";
@@ -55,14 +55,13 @@ export function hoursAt(a: {
 }): Issue[] {
   const hours = windowedHours(a.cluster, a.kind, a.feedHex);
   if (hours === null) return [];
-  // The program refuses the window itself only where its build has it: elsewhere the refusal is the site's alone.
-  const programs = CLUSTERS[a.cluster].feedWindows;
+  // The SDK refuses the window on every cluster since Sprint 56 (the mainnet program does not have it), so the refusal carries its row everywhere.
   const issue = (place: Issue["place"], words: HoursWords, window: boolean): Issue => ({
     place,
     level: "refuse",
     text: words.en,
     tag: words.tag,
-    ...(window && programs ? { refusal: "OutsideMarketWindow" as const, row: rowOf("OutsideMarketWindow") } : {}),
+    ...(window ? { refusal: "OutsideMarketWindow" as const, row: rowOf("OutsideMarketWindow") } : {}),
   });
   const opening = openingProblem(hours, a.now);
   const deadline = a.deadlineAt === null ? null : hoursProblem(hours, a.deadlineAt, EARLY_CLOSE_MARGIN_SECONDS);

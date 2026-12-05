@@ -30,13 +30,15 @@ const touch = (cluster: "devnet" | "mainnet", feedHex: string, now: bigint, dead
 const brief = (issues: ReturnType<typeof hoursAt>) => issues.map((i) => [i.place, i.tag, i.refusal]);
 
 describe("Brot's hours wherever the site applies them", () => {
-  test("every cluster: the program's refusal named only where its build has the window", () => {
+  test("every cluster: the refusal is named on both, the mainnet program having no window and the SDK refusing it all the same [FD 2026-12-04]", () => {
     expect(brief(touch("devnet", GOLD, MONDAY, SATURDAY))).toEqual([
       ["deadline", "Outside hours", "OutsideMarketWindow"],
     ]);
-    expect(brief(touch("mainnet", GOLD, MONDAY, SATURDAY))).toEqual([["deadline", "Outside hours", undefined]]);
+    expect(brief(touch("mainnet", GOLD, MONDAY, SATURDAY))).toEqual([
+      ["deadline", "Outside hours", "OutsideMarketWindow"],
+    ]);
     expect(brief(touch("mainnet", GLXY, at("2026-11-16", "14:00:00"), at("2026-11-17", "15:00:00")))).toEqual([
-      ["feed", "Outside hours", undefined],
+      ["feed", "Outside hours", "OutsideMarketWindow"],
     ]);
     expect(touch("mainnet", GLXY, at("2026-11-16", "15:00:00"), at("2026-11-17", "15:00:00"))).toEqual([]);
     expect(touch("devnet", GLXY, MONDAY, SATURDAY)).toEqual([]); // not on devnet's list: the SDK refuses it at row 4
