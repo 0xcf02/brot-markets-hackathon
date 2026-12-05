@@ -38,9 +38,12 @@ devnet until Ronaldo switches each on.
 
 - **Unknown events** (`event-watch.ts`, `unknown-events.ts`): both RPCs are wrapped so every simulation and every
   transaction the keeper reads (the landing, the contest's re-read, the sweep, the second read's search) is read for
-  events its build does not know (`KEEPER_CLUSTER` through the SDK's `clusterFromName`: `local` reads the devnet
+  events the SDK does not decode (`KEEPER_CLUSTER` through the SDK's `clusterFromName`: `local` reads the devnet
   build [PROP]); each raises `unknown_event`, or `undecodable_event` for a known event whose enum value no variant
   names (its runbooks in `deploy/vps/runbooks/`), and the answer goes back unchanged, so the keeper goes on as before.
+  Since Sprint 57 (A4) the keeper reads every event either build has, on either cluster, so a mainnet keeper no longer
+  raises `unknown_event` for the question expansion's events: it raises one `event_ahead_of_build` per discriminator
+  (the answer unchanged), and the start check of its cluster (`cluster-check.ts`) is what catches a wrong RPC.
 - **Kinds 9 and 10** (`clock-rules.ts`, `clock-duty.ts`, `clock-aim.ts`, `slot-pace.ts`): the prefilter simulates them only
   once the program decides them (kind 9: its target reached, or past the deadline; kind 10: in or after its epoch, or
   past the deadline), never by the SDK's join lock. Kind 9's two duties are tested requirements: **YES** at a slot at or

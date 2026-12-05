@@ -13,9 +13,11 @@
  * Version: 0.4.0 (Sprint 57, A4: the read mode; 0.3.0, the Sprint 54 train's fix round: the opening's origin, D54-13; 0.2.0, Sprint 47: kind 19 holds 1; 0.1.0, Sprint 46)
  * Sprint:  46 (the question expansion's services, lane qs); 47 (lane qs); 57 (lane qs)
  *
- * The mainnet build's `ConfigChanged` carries no formats section, so its openings rebuild as 0, as that build writes
- * them. Since Sprint 57 (A4) the class reads the byte in the SDK's read mode on every cluster, a mainnet one included:
- * an old mainnet campaign holds 0, so the answer is unchanged, and the day the program grows it is already read.
+ * The mainnet build's `ConfigChanged` carries no formats section, so its openings rebuild as 0, as that build writes them.
+ * Since Sprint 57 (A4) the class reads the byte in the SDK's read mode on every cluster, a mainnet one included, so the day the
+ * program grows it is already applied. Today's mainnet answers do not change for two reasons, not one: the byte is rebuilt as 0
+ * (no formats section, no switch), AND the rule that needs no byte, a house kind 19's `UnreadableAccount` (D54-13), cannot
+ * occur because the mainnet build knows no kind 19 (tests/sdk/clusters-read.test.ts holds both).
  * A stored kind or reason that no variant names is a hard error (`RangeError`), never a guessed class. tests/void-class.test.ts holds the rule to the program's source.
  */
 import {
