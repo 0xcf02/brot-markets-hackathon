@@ -15,7 +15,8 @@
  * skipped.
  */
 import type { Database } from "bun:sqlite";
-import { clusterReadsEvent, EVENTS, type Cluster } from "@brot/sdk/read";
+import { EVENTS, type Cluster } from "@brot/sdk/read";
+import { serviceReadsEvent } from "@brot/sdk/service-read";
 
 import type { UnknownEvent } from "../../../keeper/src/unknown-events";
 
@@ -79,7 +80,7 @@ export const forgetSignature = (db: Database, signature: string) =>
 
 /** Whether a service of `cluster` now reads an event of this discriminator and size (the read list, Sprint 57's A4). */
 function readsNow(cluster: Cluster, discriminator: number | null, length: number | null): boolean {
-  if (discriminator === null || length === null || !clusterReadsEvent(cluster, discriminator)) return false;
+  if (discriminator === null || length === null || !serviceReadsEvent(cluster, discriminator)) return false;
   const entry = EVENTS.find((e) => e.discriminator === discriminator);
   return entry !== undefined && (length === entry.decoder.fixedSize + 2 || entry.name === "ConfigChanged");
 }

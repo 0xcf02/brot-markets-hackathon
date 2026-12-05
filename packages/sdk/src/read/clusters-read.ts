@@ -8,47 +8,61 @@
  *          the two builds' lists. The old mainnet program never emits an event of the expansion (45 and up) and never writes
  *          offset 765, so reading ahead changes nothing for today's mainnet accounts and events; it only stops the services
  *          being wrong on the day the program grows. Nothing here changes what anything offers.
- * Version: 0.1.0
+ * Version: 0.2.0 (the Sprint 57 fix round: a narrower `ReadList`, renamed helpers, its own entry and an import rule; 0.1.0)
  * Sprint:  57 (lane qs, A4 [FD 2026-12-04, "Sprint 57 (Recomendado)"])
  *
- * A read-only path passes `"read"` as the mode; every other caller keeps the default, `"offer"`. A path that both reads and
- * offers (the keeper opening house campaigns) reads with `"read"` and offers by `CLUSTERS`: it never mixes the two in one call.
+ * A read-only path passes `"read"` as the mode of `campaignVoidClass` and its kin; every other caller keeps the default,
+ * `"offer"`. The read list has its own, narrower type (`ReadList`): only what a reader decodes, never an instruction, a reader
+ * kind, a kind mask or a window, which a send could take for what the program accepts. It is NOT exported by `@brot/sdk/read`
+ * (the site's and the summary's barrel) but by its own entry, `@brot/sdk/service-read`, and `.dependency-cruiser.cjs` keeps `tx/`
+ * and `app/` from importing this file. The keeper's house opener never reads this list: it offers by `CLUSTERS` (feed hours).
  */
 import { CLUSTERS, type Cluster, type ClusterList } from "./clusters";
 
 /** `"offer"`: the cluster's own build (what the site and the summary trust). `"read"`: the union of both builds, for a service. */
 export type ReadMode = "offer" | "read";
 
+/**
+ * What a service decodes from the chain, and nothing a send could take: the events, void reasons, config changes, reader kinds
+ * (as enum values, not as openable kinds) and account tags the SDK decodes, and whether P-1's byte (offset 765) is applied.
+ */
+export type ReadList = Pick<
+  ClusterList,
+  "events" | "voidReasons" | "configChanges" | "knownKinds" | "accountTags" | "readsPriceFailureByte"
+>;
+
 const join = <T extends number>(a: readonly T[], b: readonly T[]): readonly T[] =>
   [...new Set([...a, ...b])].sort((x, y) => x - y);
 
-/** The union of two builds' lists: every number either has, and every flag either sets. */
-function union(a: ClusterList, b: ClusterList): ClusterList {
+/** The union of two builds' lists: every number either has, and the P-1 flag if either sets it. */
+function union(a: ClusterList, b: ClusterList): ReadList {
   return {
-    knownKinds: join(a.knownKinds, b.knownKinds),
-    readerKinds: join(a.readerKinds, b.readerKinds),
-    kindBits: Math.max(a.kindBits, b.kindBits),
-    instructions: join(a.instructions, b.instructions),
-    accountTags: join(a.accountTags, b.accountTags),
     events: join(a.events, b.events),
     voidReasons: join(a.voidReasons, b.voidReasons),
     configChanges: join(a.configChanges, b.configChanges),
-    questionEnums: a.questionEnums || b.questionEnums,
+    knownKinds: join(a.knownKinds, b.knownKinds),
+    accountTags: join(a.accountTags, b.accountTags),
     readsPriceFailureByte: a.readsPriceFailureByte || b.readsPriceFailureByte,
-    feedWindows: a.feedWindows || b.feedWindows,
   };
 }
 
-/** The read lists: each cluster's own build joined with the other's, so a service of either cluster reads the larger build. */
-export const READ_LISTS: Readonly<Record<Cluster, ClusterList>> = {
+/** The read lists: each cluster's list joined with the other's, so a service of either cluster reads the larger build. */
+export const READ_LISTS: Readonly<Record<Cluster, ReadList>> = {
   devnet: union(CLUSTERS.devnet, CLUSTERS.mainnet),
   mainnet: union(CLUSTERS.mainnet, CLUSTERS.devnet),
 };
 
-/** The list a caller of `mode` follows for `cluster`: the build's own (`"offer"`, the default) or the read list. */
-export const listFor = (cluster: Cluster, mode: ReadMode = "offer"): ClusterList =>
-  mode === "read" ? READ_LISTS[cluster] : CLUSTERS[cluster];
+/** The read list of `cluster`'s service. */
+export const readListOf = (cluster: Cluster): ReadList => READ_LISTS[cluster];
 
-/** A service of `cluster` decodes an event of this discriminator: the read list has it (the build's own list is `clusterHasEvent`). */
-export const clusterReadsEvent = (cluster: Cluster, discriminator: number): boolean =>
+/** A service of `cluster` decodes an event of this discriminator (the build's own list is `clusterHasEvent`). */
+export const serviceReadsEvent = (cluster: Cluster, discriminator: number): boolean =>
   READ_LISTS[cluster].events.includes(discriminator);
+
+/** A service reads an event the cluster's own build lacks: the program that emitted it is ahead of the build the service is set for. */
+export const eventAheadOfBuild = (cluster: Cluster, discriminator: number): boolean =>
+  serviceReadsEvent(cluster, discriminator) && !CLUSTERS[cluster].events.includes(discriminator);
+
+/** Whether P-1's byte is applied by a caller of `mode` on `cluster`: the build's own flag (`"offer"`, the default) or the read list's. */
+export const appliesPriceFailureByte = (cluster: Cluster, mode: ReadMode = "offer"): boolean =>
+  mode === "read" ? READ_LISTS[cluster].readsPriceFailureByte : CLUSTERS[cluster].readsPriceFailureByte;

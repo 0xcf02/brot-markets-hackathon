@@ -67,8 +67,6 @@ export * from "./accounts-questions";
 export * from "./pdas-questions";
 export * from "./questions-constants";
 export * from "./clusters";
-// Sprint 57 (A4): what a service reads, split from what a build offers.
-export * from "./clusters-read";
 export * from "./catalogue";
 // Sprint 45 (P-1c): each listed feed's hours per cluster and the weekday windows.
 export * from "./feed-hours";

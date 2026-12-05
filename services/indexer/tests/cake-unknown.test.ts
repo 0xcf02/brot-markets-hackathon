@@ -1,16 +1,17 @@
 /**
  * Purpose: the Cake's events and Sprint 46's unknown-event rules in the indexer (QUESTION-FORMATS-SPEC 1.0.3 sections
- *          9, 15 and 18; Sprint 47, lane qs), with no cluster: the devnet build stores all four and counts none unknown;
- *          the mainnet build, which has none of them, skips each, alerts, and records it with its campaign, the `owner`
- *          after the Cake (none for `CakeReleased`), and no `seq`; a Cake's `seq` never fills nor opens a hole in its
- *          campaign's, on either build; an undecodable Cake event freezes its owner campaign, not the Cake, and every
- *          other campaign goes on.
- * Version: 0.1.0
- * Sprint:  47 (lane qs)
+ *          9, 15 and 18; Sprint 47, lane qs; Sprint 57's A4 and fix round), with no cluster: the devnet build and, since A4, a
+ *          mainnet-configured indexer both store the Cake's four events and count none unknown (the mainnet one raising the
+ *          ahead-of-build notice, tests/unknown-events.test.ts); a Cake event the SDK does not decode (grown) is skipped as
+ *          `not-decoded`, recorded with its campaign, the `owner` after the Cake (none for `CakeReleased`), and no `seq`, and it
+ *          never explains a hole in the campaign's `seq`s; a Cake's own `seq` never fills nor opens a hole in its campaign's, on
+ *          either cluster; an undecodable Cake event freezes its owner campaign, not the Cake, and every other campaign goes on.
+ * Version: 0.2.0 (Sprint 57: the grown Cake events pinned where the mainnet skip used to be; 0.1.0)
+ * Sprint:  47 (lane qs); 57
  */
 import { describe, expect, test } from "bun:test";
-import { getBase58Encoder } from "@solana/kit";
-import type { RpcTransaction } from "@brot/sdk/read";
+import { getAddressEncoder, getBase58Encoder, type Address } from "@solana/kit";
+import { EVENTS, type RpcTransaction } from "@brot/sdk/read";
 
 import type { UnknownEvent } from "../../keeper/src/unknown-events";
 import { openStore } from "../src/db/store";
@@ -58,6 +59,49 @@ describe("the Cake's events by build", () => {
     expect(names.map((r) => (r as { name: string }).name)).toEqual([
       ...["CakeCreated", "CakeRecorded", "CakeResolved", "CakeReleased"],
     ]);
+  });
+});
+
+/** A Cake event grown by 8 bytes (a size the SDK does not know), the owner where the program puts it: the SDK skips it. */
+function grown(name: string, owner: string) {
+  const e = EVENTS.find((x) => x.name === name)!;
+  const payload = new Array<number>(e.decoder.fixedSize + 8).fill(0);
+  payload.splice(32, 32, ...getAddressEncoder().encode(owner as Address));
+  return rawEvent(e.discriminator, payload);
+}
+
+describe("a skipped Cake event, which the SDK does not decode (the guards the mainnet skip used to give)", () => {
+  test("is recorded as not-decoded with the owner as its campaign, no seq, and CakeReleased's with none", async () => {
+    const txs = [
+      txOf("a", 10, [opened(C)]),
+      rawTx("b", 11, [grown("CakeCreated", C), grown("CakeRecorded", C), grown("CakeResolved", C)], [CAKE, C]),
+      rawTx("c", 12, [grown("CakeReleased", C)], [CAKE]),
+    ];
+    for (const cluster of ["devnet", "mainnet"] as const) {
+      const { store, report, seen } = await ingest(txs, cluster);
+      expect([cluster, report.unknown]).toEqual([cluster, 4]);
+      expect(seen.map((u) => [u.discriminator, u.why])).toEqual([45, 50, 51, 46].map((d) => [d, "not-decoded"]));
+      expect(skipped(store)).toEqual([
+        { discriminator: 45, why: "not-decoded", campaign: C, seq: null },
+        { discriminator: 50, why: "not-decoded", campaign: C, seq: null },
+        { discriminator: 51, why: "not-decoded", campaign: C, seq: null },
+        { discriminator: 46, why: "not-decoded", campaign: "", seq: null },
+      ]);
+      expect(store.db.query("SELECT count(*) AS n FROM events WHERE name LIKE 'Cake%'").get()).toEqual({ n: 0 });
+    }
+  });
+
+  test("never explains a hole in its campaign's seq: the hole stays listed", async () => {
+    const txs = [
+      txOf("a", 10, [opened(C)]),
+      rawTx("b", 11, [grown("CakeRecorded", C)], [CAKE, C]), // would sit at seq 1 if it were the campaign's event
+      txOf("c", 12, [entry(C, 2n, A, 0, SOL, [SOL, 0n])]),
+    ];
+    for (const cluster of ["devnet", "mainnet"] as const) {
+      const { store, report } = await ingest(txs, cluster);
+      expect([cluster, report.gaps]).toEqual([cluster, [C]]);
+      expect(store.db.query("SELECT count(*) AS n FROM skipped_events WHERE seq IS NOT NULL").get()).toEqual({ n: 0 });
+    }
   });
 });
 

@@ -36,7 +36,7 @@ import { createChainWatch } from "./chain-watch";
 import { clockDutiesOn } from "./clock-wire";
 import { keeperBuild, watchEvents } from "./event-watch";
 import { createPaceCache, measurePace } from "./slot-pace";
-import { unknownDetail, unknownKey, type UnknownEvent } from "./unknown-events";
+import { aheadDetail, aheadKey, unknownDetail, unknownKey, type AheadEvent, type UnknownEvent } from "./unknown-events";
 import { scheduledFrom } from "./house-expected";
 import { loadConfig } from "./config";
 import { loadOpsConfig } from "./config-ops";
@@ -89,13 +89,15 @@ const unknown = (u: UnknownEvent) =>
     unknownKey(u),
     unknownDetail(u, build),
   );
+// Sprint 57 (A4): a mainnet-configured keeper reads an upgraded program's events; one notice per discriminator, the answer unchanged.
+const ahead = (a: AheadEvent) => void alerter.alert("event_ahead_of_build", aheadKey(a), { ...aheadDetail(a, build) });
 // Sprint 54, the keeper's day (stage 1: counts and tells, shuts nothing; KEEPER_DAY=off builds none: one client, no file, as house mode): the mode is read BEFORE the day is built (the house opener builds none and starts
 // as today) and the file is written BEFORE the first call; six clients, one a lane, over one transport, each also feeding `budget`.
 const dayConfig = config.mode === "house" || process.env.KEEPER_DAY === "off" ? null : dayConfigFromEnv(process.env, ops.batchMax);
 dayConfig?.warnings.forEach((warning) => log("day-config", { warning }));
-const wired = dayConfig && startDay({ config: dayConfig, transport: createDefaultRpcTransport({ url: config.rpcUrl }), cluster: config.cluster, cycleMs: config.cycleMs, batchMax: ops.batchMax, also: budget, wrap: (r) => watchEvents(r, build, unknown), plain: true, timer: true });
-const rpc = wired?.rpc ?? watchEvents(rpcFor(config.rpcUrl, calls), build, unknown);
-const rpcB = config.rpcUrlB ? watchEvents(rpcFor(config.rpcUrlB, callsB), build, unknown) : null;
+const wired = dayConfig && startDay({ config: dayConfig, transport: createDefaultRpcTransport({ url: config.rpcUrl }), cluster: config.cluster, cycleMs: config.cycleMs, batchMax: ops.batchMax, also: budget, wrap: (r) => watchEvents(r, build, unknown, ahead), plain: true, timer: true });
+const rpc = wired?.rpc ?? watchEvents(rpcFor(config.rpcUrl, calls), build, unknown, ahead);
+const rpcB = config.rpcUrlB ? watchEvents(rpcFor(config.rpcUrlB, callsB), build, unknown, ahead) : null;
 await checkCluster(rpc, config.cluster);
 log("v5-steps", { off: stepsOff(SDK_V5_BUILDERS) });
 // Sprint 37's fix round: a keeper that settles on a config with a USDC mint needs the indexer's owed escrows.

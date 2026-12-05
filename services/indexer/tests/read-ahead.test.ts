@@ -2,9 +2,10 @@
  * Purpose: the indexer reads ahead of the program (Sprint 57, A4; QUESTION-FORMATS-SPEC 1.0.10 section 18, item 10), on a
  *          mainnet-configured indexer: a Pyth void under P-1's switch (an upgraded program's `ConfigChanged` with the
  *          formats section) is a house failure in the stored class, the pending fees and the KPIs, as a devnet indexer
- *          has it; a history with no formats section (today's mainnet program) classes as before, so reading ahead
- *          changes nothing there; and the signature of a void that carries a campaign event of the expansion is stored.
- * Version: 0.1.0
+ *          has it; a history with no `ConfigChanged`, with the mainnet build's short one (a team change) or with the long one
+ *          at 0 classes as before, so reading ahead changes nothing there. The events' own read-ahead and the ahead-of-build
+ *          notice are tests/unknown-events.test.ts's, and the start check is tests/cluster-check.test.ts's.
+ * Version: 0.2.0 (the fix round: the mainnet build's short ConfigChanged, the header says only what is tested; 0.1.0)
  * Sprint:  57 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
@@ -15,16 +16,18 @@ import { openStore } from "../src/db/store";
 import { createIngest } from "../src/ingest";
 import { computeKpis } from "../src/kpis";
 import { storedVoidClass, switchTimeline } from "../src/void-class";
-import { ADDR, noLive, opened, resolved, scripted, txOf } from "./fake-chain";
+import { ADDR, noLive, opened, resolved, scripted, teamSet, txOf } from "./fake-chain";
 import { formatsChanged, rawTx, withData } from "./raw-events";
 
 const C = ADDR(2);
 
-/** An opening and its StaleFeed void, ingested as `cluster`; `formats`: the config change before it (P-1's switch), if any. */
-async function history(cluster: "devnet" | "mainnet", formats: boolean | null) {
+/** An opening and its StaleFeed void, ingested as `cluster`; `formats`: the config change before it (P-1's switch, or the mainnet build's short one), if any. */
+async function history(cluster: "devnet" | "mainnet", formats: boolean | "short" | null) {
   const voided = withData(resolved(C, 1n, 3, ReaderKind.PriceTouch), { voidReason: VoidReason.StaleFeed });
   const txs = [
-    ...(formats === null ? [] : [rawTx("a", 5, [formatsChanged(formats, true)])]),
+    ...(formats === null
+      ? []
+      : [formats === "short" ? txOf("a", 5, [teamSet([ADDR(9)])]) : rawTx("a", 5, [formatsChanged(formats, true)])]),
     txOf("b", 10, [opened(C)]),
     txOf("c", 11, [voided]),
   ];
@@ -48,7 +51,7 @@ describe("a mainnet-configured indexer, ahead of the program", () => {
   });
 
   test("today's mainnet history (no formats section, or the switch at 0): an outside cause, as the build alone said", async () => {
-    for (const formats of [null, false] as const) {
+    for (const formats of [null, "short", false] as const) {
       const old = await history("mainnet", formats);
       expect([formats, old.classOf("mainnet")]).toEqual([formats, "OutsideCause"]);
       expect(pending(old.store, "mainnet")).toMatchObject({ recorded: "500000000", recorded_campaigns: "1" });

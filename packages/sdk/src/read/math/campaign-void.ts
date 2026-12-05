@@ -18,7 +18,7 @@
 import type { Campaign } from "../../idl/generated/accounts";
 import { Origin, ReaderKind, VoidReason } from "../../idl/generated/types";
 import type { Cluster } from "../clusters";
-import { listFor, type ReadMode } from "../clusters-read";
+import { appliesPriceFailureByte, type ReadMode } from "../clusters-read";
 import { voidClassOf, type VoidClass } from "./void";
 
 /** Where P-1's byte lies in the 1,024-byte account: the first byte of the reserve (`PRICE_FAILURE_HOUSE_OFFSET`). */
@@ -32,7 +32,7 @@ export const priceFailureHouse = (
   c: Pick<Campaign, "reserved">,
   cluster: Cluster = "devnet",
   mode: ReadMode = "offer",
-): boolean => listFor(cluster, mode).readsPriceFailureByte && c.reserved[0] === 1;
+): boolean => appliesPriceFailureByte(cluster, mode) && c.reserved[0] === 1;
 
 /**
  * Whether `reason` is Pyth's failure on a campaign of `kind` (`is_pyth_failure`): Pyth's sponsored account stale at the
@@ -78,6 +78,6 @@ export function campaignVoidClass(
   mode: ReadMode = "offer",
 ): VoidClass | null {
   if (priceFailureHouse(c, cluster, mode) && isPythFailure(c.kind, c.voidReason)) return "HouseFailure";
-  if (listFor(cluster, mode).readsPriceFailureByte && isHouseCakeUnreadable(c, c.voidReason)) return "HouseFailure";
+  if (appliesPriceFailureByte(cluster, mode) && isHouseCakeUnreadable(c, c.voidReason)) return "HouseFailure";
   return voidClassOf(c.voidReason);
 }

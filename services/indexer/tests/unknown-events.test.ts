@@ -12,7 +12,7 @@ import { describe, expect, test } from "bun:test";
 import { getBase58Encoder } from "@solana/kit";
 import { EVENTS } from "@brot/sdk/read";
 
-import { unknownDetail, unknownKey } from "../../keeper/src/unknown-events";
+import { aheadDetail, aheadKey, unknownDetail, unknownKey } from "../../keeper/src/unknown-events";
 import { createAlerter } from "../src/alerts";
 import { openStore } from "../src/db/store";
 import { createIngest } from "../src/ingest";
@@ -32,6 +32,7 @@ function setup(script: Script, o: { cluster?: "devnet" | "mainnet"; now?: () => 
   const ingest = createIngest(rpc, store, {
     ...{ readLive: noLive, pageSize: 1_000, cluster, now: o.now },
     onUnknown: (u) => void alerter.alert("unknown_event", unknownKey(u), unknownDetail(u, cluster)),
+    onAhead: (a) => void alerter.alert("event_ahead_of_build", aheadKey(a), aheadDetail(a, cluster)),
   });
   const names = () =>
     (store.db.query("SELECT signature, name FROM events ORDER BY slot").all() as { name: string }[]).map((r) => r.name);
@@ -99,6 +100,28 @@ describe("an event the indexer's cluster does not know", () => {
     expect((await mainnet.ingest.refresh()).unknown).toBe(0);
     expect(mainnet.names()).toEqual(devnet.names());
     expect(mainnet.names()).toEqual(["CampaignOpened", "PotCancelled"]);
+    // The early sign (red team M1): one notice for the event the mainnet build lacks, the event stored; none on devnet.
+    expect(devnet.lines).toEqual([]);
+    expect(mainnet.lines.length).toBe(1);
+    expect(JSON.parse(mainnet.lines[0]!)).toMatchObject({
+      ...{
+        kind: "event_ahead_of_build",
+        key: "ahead:64",
+        cluster: "mainnet",
+        discriminator: 64,
+        event_name: "PotCancelled",
+      },
+    });
+  });
+
+  test("the ahead-of-build notice is one per discriminator across signatures, and the event of each is stored", async () => {
+    const size = EVENTS.find((e) => e.discriminator === 64)!.decoder.fixedSize;
+    const pot = () => rawEvent(64, new Array(size).fill(0));
+    const script: Script = { txs: [txOf("a", 10, [opened(C)]), rawTx("b", 11, [pot()]), rawTx("d", 13, [pot()])] };
+    const { ingest, lines, names } = setup(script, { cluster: "mainnet" });
+    expect((await ingest.refresh()).unknown).toBe(0);
+    expect(names()).toEqual(["CampaignOpened", "PotCancelled", "PotCancelled"]);
+    expect(lines.length).toBe(1);
   });
 
   test("a known event with an enum value no variant names writes nothing and never stops the refresh", async () => {
