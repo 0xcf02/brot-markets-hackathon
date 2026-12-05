@@ -55,16 +55,19 @@ const NOTES: Record<string, Pick<Row, "run" | "note">> = {
     note: "`51`: YES (the epoch starts before the deadline, read inside the 300 s grace), `51n`: NO (it starts after); SOL: a stage 1 contest, the epoch's start re-read (asserted at stage 1); USDC: the 12-hour window crossed",
   },
   "52": {
-    note: "Surfpool answers 0 to epoch stake: the NO path runs here (SOL: contest); the YES, a lamport short, past the epoch and a closed vote account are Mollusk's (programs/brot-markets/tests/stake_share_mollusk.rs)",
+    note: "Surfpool answers 0 to epoch stake, so this run's NO comes from that zero, a guard and not a real NO (no validator is measured below the line); the NO path runs here (SOL: contest); the YES, a lamport short, past the epoch and a closed vote account are Mollusk's (programs/brot-markets/tests/stake_share_mollusk.rs)",
   },
   "53": {
     run: "`53` `53x`",
     note: "a stage 1 contest re-proven by the duel's four proofs, in both currencies (asserted at stage 1); `53x`: the team sends it to the admin who VOIDS it (TeamOutsideCause), every wallet paid back to the unit",
   },
   "54": {
-    note: "EXCEPTION: the devnet build refuses BONK and WIF in a Cake (`FeedNotOnList`); the run checks the refusal, the settlement is the host test values_cake_bounds.rs on mainnet bytes",
+    note: "EXCEPTION: the devnet build refuses BONK and WIF in a Cake (`FeedNotOnList`); the run checks the refusal, the settlement is the host test values_cake_bounds.rs on mainnet bytes; the summary counts it apart (`refusal checked`), never among the passes",
   },
   "55": { note: "a contest to stage 2 (asserted), the admin confirms, in both currencies" },
+  "137": {
+    note: "a line of 15 bps and a pool rising 20 from E0 to E1: Above wins; a contest to stage 2 (asserted), the admin confirms, in both currencies (not a census question: Sprint 48's row)",
+  },
   "63": { note: CONTEST_PRICE },
   "71": { note: CONTEST_PRICE },
   "76": { note: CONTEST_STAGE2 },

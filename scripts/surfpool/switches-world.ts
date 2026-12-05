@@ -73,8 +73,20 @@ export async function wallet(w: SwitchWorld, sol: bigint, usdc?: bigint): Promis
 
 /** `binary`: the devnet build (target/deploy, deploy/devnet's file) or the `mainnet` feature build (target/mainnet, deploy/mainnet's file). */
 export async function startSwitchWorld(slotMs?: number, binary: "devnet" | "mainnet" = "devnet"): Promise<SwitchWorld> {
+  const world = await startLocalWorld(binary === "mainnet" ? "target/mainnet/brot_markets.so" : undefined, slotMs);
+  try {
+    return await prepareWorld(world, binary);
+  } catch (error) {
+    world.surfnet.stop(); // a surfnet left running would hold its port and the machine's Surfpool slot for the rest of the process
+    throw error;
+  }
+}
+
+async function prepareWorld(
+  world: Awaited<ReturnType<typeof startLocalWorld>>,
+  binary: "devnet" | "mainnet",
+): Promise<SwitchWorld> {
   const main = binary === "mainnet";
-  const world = await startLocalWorld(main ? "target/mainnet/brot_markets.so" : undefined, slotMs);
   const { rpc } = world;
   const keys = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => generateKeyPairSigner()));
   const [admin, feeRecipient, team, team2, creditsAuthority, houseOpener, voucherAuthority] = keys as KeyPairSigner[];

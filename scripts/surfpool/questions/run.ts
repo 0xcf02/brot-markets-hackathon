@@ -2,7 +2,7 @@
  * Purpose: the runner of the question runs (Sprint 56, lane qp): `--list` prints the matrix, `--markdown` prints MATRIX.md's
  *          table, `--only <q>[,<q>]` runs those questions, each in SOL and in USDC (`--currency sol|usdc` for one), each in its
  *          own offline surfnet inside the loopback-only namespace. A failed check exits 1 with the question, the step and the logs.
- * Version: 0.1.0
+ * Version: 0.2.0 (Sprint 57, lane qw: a refusal-only run is counted apart; the world's opening is inside the cleanup)
  * Sprint:  56 (lane qp, Part A; Part B: `--all`)
  *
  *          `--all` runs every run in one process (CI's way, with `--no-isolation`: the surfnets are offline already, and their one
@@ -14,8 +14,9 @@
 import { isolateOrExit } from "../../validator/isolate";
 import { MATRIX, matrixMarkdown } from "./matrix";
 import { openWorld, say } from "./world";
+import { runOnce } from "./attempt";
 import { setRun } from "./golden";
-import { MAINNET_ONLY, MAINNET_RUNS, SCENARIOS, SOL_ONLY, slotMsOf } from "./scenarios";
+import { MAINNET_ONLY, MAINNET_RUNS, REFUSAL_ONLY, SCENARIOS, SOL_ONLY, slotMsOf } from "./scenarios";
 
 const args = process.argv.slice(2);
 if (args.includes("--list") || args.includes("--markdown")) {
@@ -51,25 +52,15 @@ if (only.length === 0) {
 const began = Date.now();
 let failed = 0;
 let passed = 0;
+let refused = 0;
 const lost: string[] = [];
 
-/** One run in a fresh surfnet: its report, or the error. `pinned`: the run wrote the epoch's start into the Clock (./world.ts `pin`). */
-async function attempt(q: string, currency: string) {
-  const started = Date.now();
-  const w = await openWorld(slotMsOf(q));
-  const slot0 = await w.rpc.call<number>("getSlot");
-  try {
-    say("run", `question ${q} in ${currency.toUpperCase()}`);
-    const report = await SCENARIOS[q]!(w, currency === "usdc");
-    const slot1 = await w.rpc.call<number>("getSlot");
-    const secs = Math.round((Date.now() - started) / 1000);
-    return { report: `${report} (${secs} s, slots ${slot0} to ${slot1})`, error: null, pinned: w.pinned === true };
-  } catch (error) {
-    return { report: null, error, pinned: w.pinned === true };
-  } finally {
-    w.stop();
-  }
-}
+/** One run in a fresh surfnet (./attempt.ts: the world's opening and the first `getSlot` are inside its `try`, so its cleanup always runs). */
+const attempt = (q: string, currency: string) =>
+  runOnce(
+    { open: () => openWorld(slotMsOf(q)), scenario: SCENARIOS[q]!, say },
+    { q, currency, usdc: currency === "usdc" },
+  );
 
 for (const q of only) {
   if (!SCENARIOS[q]) {
@@ -89,6 +80,12 @@ for (const q of only) {
       );
       result = await attempt(q, currency);
     }
+    if (result.error === null && REFUSAL_ONLY.has(q)) {
+      // A run that only checks the program's refusal settles nothing: it is counted apart, never among the passes (Sprint 56 red team F10).
+      refused += 1;
+      say("refusal checked", `question ${q} ${currency}: ${result.report}`);
+      continue;
+    }
     if (result.error === null) {
       passed += 1;
       say("pass", `question ${q} ${currency}: ${result.report}`);
@@ -104,6 +101,6 @@ for (const q of only) {
 const seconds = Math.round((Date.now() - began) / 1000);
 say(
   "total",
-  `${passed} runs passed, ${failed} failed${failed ? ` (${lost.join(", ")})` : ""}, ${seconds} s (${(seconds / 60).toFixed(1)} min)`,
+  `${passed} runs passed, ${refused} refusal checked, ${failed} failed${failed ? ` (${lost.join(", ")})` : ""}, ${seconds} s (${(seconds / 60).toFixed(1)} min)`,
 );
 process.exit(failed === 0 ? 0 : 1);

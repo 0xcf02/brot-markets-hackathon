@@ -94,11 +94,17 @@ export async function startLocalWorld(soPath = PROGRAM_SO, slotMs = 400): Promis
   const surfnet = await startOfflineSurfnet(undefined, slotMs);
   const rpc = surfnet.rpc;
   const upgradeAuthority = await generateKeyPairSigner();
-  const programSha256 = await installProgram(rpc, upgradeAuthority.address, soPath);
-  await airdrop(rpc, upgradeAuthority.address, 10n * SOL);
-  await refreshPrices(rpc);
-  await writeFixture(rpc, "damm-sol-usdc");
-  await writeFixture(rpc, "stakepool-jitosol");
+  let programSha256: string;
+  try {
+    programSha256 = await installProgram(rpc, upgradeAuthority.address, soPath);
+    await airdrop(rpc, upgradeAuthority.address, 10n * SOL);
+    await refreshPrices(rpc);
+    await writeFixture(rpc, "damm-sol-usdc");
+    await writeFixture(rpc, "stakepool-jitosol");
+  } catch (error) {
+    surfnet.stop(); // a missing binary or a failed write must not leave the surfnet running (Sprint 57, F9)
+    throw error;
+  }
   console.log(
     `local surfnet ${surfnet.version} (offline) at ${rpc.url}; program ${PROGRAM_ID} sha256 ${programSha256}`,
   );
