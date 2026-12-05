@@ -10,12 +10,13 @@
  *          Since Sprint 47, a kind 19 opening holds 1 whatever the switch (`copy` writes it), so its `StaleFeed` and
  *          `ExponentChanged` are house failures; the team's void refuses a `TeamOutsideCause` over such a void
  *          (`HouseFailureRelabel`, 6377), and any stored reason is classed as `campaign_void_class` classes it.
- * Version: 0.3.0 (the Sprint 54 train's fix round: the opening's origin, D54-13; 0.2.0, Sprint 47: kind 19 holds 1; 0.1.0, Sprint 46)
- * Sprint:  46 (the question expansion's services, lane qs); 47 (lane qs)
+ * Version: 0.4.0 (Sprint 57, A4: the read mode; 0.3.0, the Sprint 54 train's fix round: the opening's origin, D54-13; 0.2.0, Sprint 47: kind 19 holds 1; 0.1.0, Sprint 46)
+ * Sprint:  46 (the question expansion's services, lane qs); 47 (lane qs); 57 (lane qs)
  *
  * The mainnet build's `ConfigChanged` carries no formats section, so its openings rebuild as 0, as that build writes
- * them; and its `campaignVoidClass` never reads the byte. A stored kind or reason that no variant names is a hard error
- * (`RangeError`), never a guessed class. tests/void-class.test.ts holds the rule to the program's source.
+ * them. Since Sprint 57 (A4) the class reads the byte in the SDK's read mode on every cluster, a mainnet one included:
+ * an old mainnet campaign holds 0, so the answer is unchanged, and the day the program grows it is already read.
+ * A stored kind or reason that no variant names is a hard error (`RangeError`), never a guessed class. tests/void-class.test.ts holds the rule to the program's source.
  */
 import {
   campaignVoidClass,
@@ -107,5 +108,6 @@ export function storedVoidClass(
     .query("SELECT origin FROM campaigns WHERE address = ? AND opening = ?")
     .get(row.address, row.opening) as { origin: string } | null;
   const origin = stored === null ? Origin.Paid : numberOf(Origin, stored.origin, "Origin");
-  return campaignVoidClass({ kind, voidReason, reserved, origin }, cluster);
+  // Sprint 57 (A4): the indexer reads P-1's byte on every cluster (the SDK's read list), so a mainnet upgrade finds it reading.
+  return campaignVoidClass({ kind, voidReason, reserved, origin }, cluster, "read");
 }

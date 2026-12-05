@@ -64,7 +64,7 @@ const TX = {
 const throttled = (error: unknown) =>
   isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR) && error.context.statusCode === 429;
 
-/** Sprint 46: `cluster`, the build whose events are kept (devnet's by default); `onUnknown`, each one skipped. */
+/** Sprint 46: `cluster`, the build the API is set for (devnet's by default; since Sprint 57 its events are read from both builds' list, A4); `onUnknown`, each one skipped. */
 export type HistoryOptions = {
   perRefresh?: number;
   timeoutMs?: number;

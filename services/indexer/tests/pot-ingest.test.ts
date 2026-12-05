@@ -1,8 +1,8 @@
 /**
  * Purpose: the indexer's ingest of a pot's events (QUESTION-FORMATS-SPEC 1.0.5 sections 9, 15 and 18, item 10; Sprint 50,
  *          lane qs): an unknown event is skipped, alerted and never halts the ingest or fails a page, and a hole it
- *          explains is closed; an undecodable pot event freezes its pot and no other; a mainnet indexer skips every pot
- *          event; an address a closed pot leaves is opened again and each opening is served with its own flags; a
+ *          explains is closed; an undecodable pot event freezes its pot and no other; a mainnet indexer reads every pot
+ *          event ahead (Sprint 57, A4); an address a closed pot leaves is opened again and each opening is served with its own flags; a
  *          cancelled pot and one the 30-day backstop settled are told; a file of an older schema gains the pot's tables
  *          without a rebuild. No cluster.
  * Version: 0.1.0
@@ -62,11 +62,13 @@ describe("a pot's events in the ingest", () => {
     expect((await get(store, `/api/v1/pots/${P.POT}`)).snapshot).toBeNull();
   });
 
-  test("a mainnet indexer skips every pot event and stores none", async () => {
-    const { store, report } = await ingest(life(), "mainnet");
-    expect(report.unknown).toBeGreaterThan(10);
-    expect(store.db.query("SELECT count(*) AS n FROM pots").get()).toEqual({ n: 0 });
-    expect(store.db.query("SELECT count(*) AS n FROM events WHERE name LIKE 'Pot%'").get()).toEqual({ n: 0 });
+  test("a mainnet indexer reads every pot event ahead of the program and stores what a devnet one does (Sprint 57, A4)", async () => {
+    const [devnet, mainnet] = [await ingest(life()), await ingest(life(), "mainnet")];
+    expect([mainnet.report.unknown, mainnet.report.gaps]).toEqual([devnet.report.unknown, devnet.report.gaps]);
+    for (const q of ["SELECT count(*) AS n FROM pots", "SELECT count(*) AS n FROM events WHERE name LIKE 'Pot%'"]) {
+      expect(mainnet.store.db.query(q).get()).toEqual(devnet.store.db.query(q).get());
+    }
+    expect((mainnet.store.db.query("SELECT count(*) AS n FROM pots").get() as { n: number }).n).toBeGreaterThan(0);
   });
 
   test("a file of an older schema gains the pot's tables at its first writable open, and reads empty before", async () => {

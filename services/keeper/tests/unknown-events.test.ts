@@ -8,12 +8,12 @@
  *          (src/event-watch.ts) alerts once and hands the answer back unchanged, so the next known event is read: the
  *          second read's search finds its `CampaignResolved` past an unknown one. Since Sprint 47, the Cake's events:
  *          their campaign is the owner after the Cake, never with a seq, and `CakeReleased` names none.
- * Version: 0.3.0 (Sprint 47: the Cake's events; 0.2.0, the fix round: the undecodable named; the convention)
- * Sprint:  46 (lane qs); 47 (lane qs)
+ * Version: 0.4.0 (Sprint 57, A4: a mainnet service reads the expansion's events ahead; 0.3.0, Sprint 47: the Cake's events; 0.2.0, the fix round: the undecodable named; the convention)
+ * Sprint:  46 (lane qs); 47 (lane qs); 57 (lane qs)
  */
 import { describe, expect, test } from "bun:test";
 import { getAddressEncoder, getBase58Encoder, type Address } from "@solana/kit";
-import { EVENTS, searchResolvedEvent, type SolanaRpc } from "@brot/sdk/read";
+import { clusterReadsEvent, EVENTS, searchResolvedEvent, type SolanaRpc } from "@brot/sdk/read";
 
 import { createAlerter } from "../src/alert";
 import { keeperBuild, watchEvents } from "../src/event-watch";
@@ -44,11 +44,16 @@ describe("the shared reader of unknown events", () => {
     ]);
   });
 
-  test("a devnet event is known on devnet and skipped on mainnet, whose build has none of the expansion's", () => {
+  test("a mainnet service reads the expansion's events ahead (Sprint 57, A4), and still names what the SDK does not decode", () => {
     expect(readEvents(landedTx("b", [POT_CANCELLED]), "devnet")).toMatchObject({ unknown: [] });
-    const mainnet = readEvents(landedTx("b", [POT_CANCELLED, RESOLVED]), "mainnet");
-    expect(mainnet.events.map((e) => e.name)).toEqual(["CampaignResolved"]);
-    expect(mainnet.unknown.map((u) => [u.discriminator, u.why])).toEqual([[64, "not-on-cluster"]]);
+    const mainnet = readEvents(landedTx("b", [POT_CANCELLED, RESOLVED, UNKNOWN]), "mainnet");
+    expect(mainnet.events.map((e) => e.name)).toEqual(["PotCancelled", "CampaignResolved"]);
+    expect(mainnet.unknown.map((u) => [u.discriminator, u.why])).toEqual([[250, "not-decoded"]]);
+    // Nothing is "not on the cluster" any more: the read list holds every event the SDK decodes, on either cluster.
+    for (const e of EVENTS) expect([e.name, clusterReadsEvent("mainnet", e.discriminator)]).toEqual([e.name, true]);
+    // The old mainnet program's own events read the same on both: the read list changes nothing for them.
+    const own = landedTx("o", [RESOLVED]);
+    expect(readEvents(own, "mainnet")).toEqual(readEvents(own, "devnet"));
   });
 
   test("a failed transaction carries no event, known or not (the decoder's rule 1)", () => {
@@ -99,18 +104,15 @@ describe("the shared reader of unknown events", () => {
     });
     const bytes = new Uint8Array(getBase58Encoder().encode(resolved));
     expect(readEvents(landedTx("k", [resolved]), "devnet").events.map((e) => e.name)).toEqual(["CakeResolved"]);
-    // On mainnet, which has none of the Cake's events: each skipped with the owner as its campaign, no seq.
+    // On mainnet, which has none of the Cake's events yet: read ahead (Sprint 57, A4), as on devnet, owner and all.
     const zeroed = (name: string) =>
       rawEvent(disc(name).discriminator, new Array(disc(name).decoder.fixedSize).fill(0));
     const [created, recorded, released] = ["CakeCreated", "CakeRecorded", "CakeReleased"].map(zeroed);
-    const mainnet = readEvents(landedTx("l", [resolved, created!, recorded!, released!]), "mainnet").unknown;
-    // The zeroed ones' owner is the zero address (AT(1)); `CakeReleased` has none.
-    expect(mainnet.map((u) => [u.discriminator, u.why, u.campaign, u.seq])).toEqual([
-      [51, "not-on-cluster", owner, null],
-      [45, "not-on-cluster", AT(1), null],
-      [50, "not-on-cluster", AT(1), null],
-      [46, "not-on-cluster", null, null],
-    ]);
+    const cakeTx = landedTx("l", [resolved, created!, recorded!, released!]);
+    const mainnet = readEvents(cakeTx, "mainnet");
+    expect(mainnet).toEqual(readEvents(cakeTx, "devnet"));
+    expect([mainnet.unknown, mainnet.undecodable]).toEqual([[], []]);
+    expect(mainnet.events.map((e) => e.name)).toEqual(["CakeResolved", "CakeCreated", "CakeRecorded", "CakeReleased"]);
     // An undecodable one (a `CakeState` of 9): named with its owner, never the Cake, and no seq.
     bytes[2 + 32 + 32 + 8] = 9;
     const bad = readEvents(landedTx("m", [rawEvent(bytes[1]!, [...bytes.slice(2)])]), "devnet").undecodable;
@@ -164,6 +166,18 @@ describe("the keeper's watch", () => {
     expect(seen.map((u) => u.discriminator)).toEqual([250, 250, 250]);
     expect(lines.length).toBe(1);
     expect(JSON.parse(lines[0]!)).toMatchObject({ event: "alert", kind: "unknown_event", key: "250:5:not-decoded" });
+  });
+
+  test("a mainnet keeper's watch is quiet on an expansion event and still alerts on one nobody decodes (Sprint 57, A4)", async () => {
+    const seen: UnknownEvent[] = [];
+    const send = <T>(value: T) => ({ send: async () => value });
+    const rpc = {
+      getTransaction: () => send(landedTx("g", [POT_CANCELLED, UNKNOWN, RESOLVED])),
+    } as unknown as SolanaRpc;
+    await watchEvents(rpc, keeperBuild("mainnet"), (u) => void seen.push(u))
+      .getTransaction("g" as never)
+      .send();
+    expect(seen.map((u) => [u.discriminator, u.why])).toEqual([[250, "not-decoded"]]);
   });
 
   test("the keeper's build follows KEEPER_CLUSTER through the SDK's one mapper", () => {

@@ -51,22 +51,18 @@ describe("the Cake's events by build", () => {
     expect(names.map((r) => (r as { name: string }).name)).toEqual(expected);
   });
 
-  test("the mainnet build skips each, alerts, and records it with its owner and no seq", async () => {
+  test("a mainnet-configured indexer reads all four ahead of the program and skips none (Sprint 57, A4)", async () => {
     const { store, report, seen } = await ingest(CAKE_LIFE, "mainnet");
-    expect([report.unknown, report.gaps]).toEqual([4, []]);
-    expect(seen.map((u) => [u.discriminator, u.why])).toEqual([45, 50, 51, 46].map((d) => [d, "not-on-cluster"]));
-    expect(skipped(store)).toEqual([
-      { discriminator: 45, why: "not-on-cluster", campaign: C, seq: null },
-      { discriminator: 50, why: "not-on-cluster", campaign: C, seq: null },
-      { discriminator: 51, why: "not-on-cluster", campaign: C, seq: null },
-      { discriminator: 46, why: "not-on-cluster", campaign: "", seq: null },
+    expect([report.unknown, report.gaps, seen, skipped(store)]).toEqual([0, [], [], []]);
+    const names = store.db.query("SELECT name FROM events WHERE subject = ? ORDER BY slot").all(CAKE);
+    expect(names.map((r) => (r as { name: string }).name)).toEqual([
+      ...["CakeCreated", "CakeRecorded", "CakeResolved", "CakeReleased"],
     ]);
-    expect(store.db.query("SELECT count(*) AS n FROM events WHERE name LIKE 'Cake%'").get()).toEqual({ n: 0 });
   });
 });
 
 describe("a Cake's seq and its campaign's", () => {
-  test("never fills a hole of the campaign's, stored (devnet) or skipped (mainnet)", async () => {
+  test("never fills a hole of the campaign's, on either cluster (a mainnet one reads the Cake ahead)", async () => {
     const txs = [
       txOf("a", 10, [opened(C)]),
       K.txWith("b", 11, [K.cakeRecorded(CAKE, C, 1n, 0, [{ i: 0, value: 1n, time: K.OPENS }])], [CAKE, C]),
@@ -74,7 +70,7 @@ describe("a Cake's seq and its campaign's", () => {
     ];
     // The Cake's own hole (no CakeCreated stored) is a gap of its own on devnet (the fix round, coordinator L7).
     expect((await ingest(txs, "devnet")).report.gaps).toEqual([C, CAKE].sort());
-    expect((await ingest(txs, "mainnet")).report.gaps).toEqual([C]);
+    expect((await ingest(txs, "mainnet")).report.gaps).toEqual([C, CAKE].sort());
   });
 
   test("never opens one either: Cake seqs past the campaign's leave it complete", async () => {

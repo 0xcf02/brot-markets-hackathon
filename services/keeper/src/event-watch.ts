@@ -6,8 +6,8 @@
  *          way back, `simulateTransaction` and `getTransaction`, names every event its cluster does not know
  *          (unknown-events.ts) and hands each to `onUnknown` (the `unknown_event` alert); the answer itself goes to the
  *          caller unchanged, so the keeper goes on exactly as before. Every other method passes through untouched.
- * Version: 0.1.0
- * Sprint:  46 (the question expansion's services, lane qs)
+ * Version: 0.2.0 (Sprint 57, A4: the events it names are those no build the SDK lists has; the read list; 0.1.0, Sprint 46)
+ * Sprint:  46 (the question expansion's services, lane qs); 57 (lane qs)
  *
  * [PROP] The keeper's build follows `KEEPER_CLUSTER` through the SDK's one mapper: `mainnet` the mainnet build, `devnet`
  * and `local` the default (devnet) build, which a local cluster runs. A simulation's inner instructions come with

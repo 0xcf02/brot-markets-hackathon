@@ -2,7 +2,7 @@
  * Purpose: the indexer skips an event its cluster does not know (QUESTION-FORMATS-SPEC 1.0.2 sections 9 and 18, item
  *          10; Sprint 46, lane qs): an unknown discriminator is skipped and never stored, the alert fires once in its
  *          window, and the next known event is ingested; the campaign's `seq` gap it leaves is listed once, then only
- *          on a back-off (15 s, doubling), never once per refresh; a devnet event is skipped by a mainnet indexer; a known
+ *          on a back-off (15 s, doubling), never once per refresh; a mainnet indexer reads the expansion's events ahead (Sprint 57, A4); a known
  *          event whose enum value no variant names writes nothing of its signature and freezes its campaign, while the
  *          refresh goes on (the fix round; tests/undecodable.test.ts). No cluster.
  * Version: 0.2.0 (the fix round: the gap's back-off; the undecodable parked, not thrown)
@@ -90,14 +90,15 @@ describe("an event the indexer's cluster does not know", () => {
     }
   });
 
-  test("a mainnet indexer skips a devnet build's event (64 `PotCancelled`) and keeps the rest", async () => {
+  test("a mainnet indexer reads an upgraded program's event (64 `PotCancelled`) ahead, as a devnet one does (Sprint 57, A4)", async () => {
     const pot = rawEvent(64, new Array(EVENTS.find((e) => e.discriminator === 64)!.decoder.fixedSize).fill(0));
     const script: Script = { txs: [txOf("a", 10, [opened(C)]), rawTx("b", 11, [pot])] };
     const devnet = setup(script);
     const mainnet = setup(script, { cluster: "mainnet" });
     expect((await devnet.ingest.refresh()).unknown).toBe(0);
-    expect((await mainnet.ingest.refresh()).unknown).toBe(1);
-    expect(mainnet.names()).toEqual(["CampaignOpened"]);
+    expect((await mainnet.ingest.refresh()).unknown).toBe(0);
+    expect(mainnet.names()).toEqual(devnet.names());
+    expect(mainnet.names()).toEqual(["CampaignOpened", "PotCancelled"]);
   });
 
   test("a known event with an enum value no variant names writes nothing and never stops the refresh", async () => {

@@ -3,17 +3,17 @@
  *          sections 9, 15 and 18, item 10: "the indexer, the API and the keeper skip an unknown event and alert, and ship
  *          before the program"; an unknown enum value is a hard error, never a guess). Pure: one landed or simulated
  *          transaction in, read inner instruction by inner instruction under the SDK's decoder rules
- *          (`innerInstructionEvent`, `accountKeysOf`): the events the cluster's build knows (`clusterHasEvent`) out, and
+ *          (`innerInstructionEvent`, `accountKeysOf`): the events the cluster's build knows (`clusterReadsEvent`, the read list: Sprint 57's A4) out, and
  *          every other event of the program named: one the SDK does not decode (a discriminator it does not list, a
  *          size it does not know), one it decodes but the cluster's build does not have, and one whose discriminator
  *          and size it knows but whose enum value no variant names (`undecodable`: the hard error, which each service
  *          confines to what it touches). The indexer, the API and the keeper import it, as the ledger imports the
  *          keeper's alerter, so the three read the same events.
  *          Since Sprint 51 the SDK's own decoder reads a `CakeRecorded` of either length (`bookClosesAt` null for the older one).
- * Version: 0.4.0 (Sprint 51: the older `CakeRecorded`; 0.3.0, Sprint 47: the Cake's events, their campaign the `owner` after the Cake and no `seq`; 0.2.0, the fix
+ * Version: 0.5.0 (Sprint 57, A4: the read list; 0.4.0, Sprint 51: the older `CakeRecorded`; 0.3.0, Sprint 47: the Cake's events, their campaign the `owner` after the Cake and no `seq`; 0.2.0, the fix
  *          round: per inner instruction, the undecodable named instead of thrown, the conventional campaign and `seq`;
  *          red team H2, L3, M4)
- * Sprint:  46 (the question expansion's services, lane qs); 47 (lane qs)
+ * Sprint:  46 (the question expansion's services, lane qs); 47 (lane qs); 57 (lane qs)
  *
  * A skipped event is never read further than its discriminator, its size and, at the conventional place every
  * campaign event of the program opens with (its campaign, then its `seq`: tests/unknown-events.test.ts holds it for
@@ -25,7 +25,7 @@
 import { getAddressDecoder, getBase58Encoder } from "@solana/kit";
 import {
   accountKeysOf,
-  clusterHasEvent,
+  clusterReadsEvent,
   EVENT_AUTHORITY,
   EVENT_IX_TAG,
   EVENTS,
@@ -111,8 +111,10 @@ function shapeOf(ix: RpcInnerInstruction, keys: readonly string[]): Shape | null
 }
 
 /**
- * The events of `tx` that `cluster`'s build knows, in the order the transaction emitted them, and every other event of
- * the program in it, named. A failed transaction (or one without `meta`) carries none, as the decoder's rule 1 says.
+ * The events of `tx` that a service of `cluster` reads, in the order the transaction emitted them, and every other event
+ * of the program in it, named. Since Sprint 57 (A4) "reads" is the SDK's read list, the union of both builds': a mainnet
+ * service decodes the question expansion's events (45 and up) before the program is upgraded, which the old program never
+ * emits, so today nothing changes; an event the SDK does not decode at all is still named `not-decoded`. A failed transaction (or one without `meta`) carries none, as the decoder's rule 1 says.
  */
 export function readEvents(tx: RpcTransaction, cluster: Cluster): ReadEvents {
   const out: ReadEvents = { events: [], unknown: [], undecodable: [] };
@@ -134,7 +136,7 @@ export function readEvents(tx: RpcTransaction, cluster: Cluster): ReadEvents {
         if (shape) out.undecodable.push({ ...where, ...shape, why: "undecodable" });
         return;
       }
-      if (event && clusterHasEvent(cluster, event.discriminator)) {
+      if (event && clusterReadsEvent(cluster, event.discriminator)) {
         out.events.push({ ...event, key: { signature, ixIndex: group.index, innerIndex }, slot, blockTime });
         return;
       }

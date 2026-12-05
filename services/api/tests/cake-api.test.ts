@@ -73,17 +73,13 @@ describe("the read API and the Cake", () => {
     expect(leaderboardOf(history, SNAP, { limit: 10, offset: 0 }, lines).rule).not.toContain("house demonstrations"); // bit 19 off (the fix round, L6)
   });
 
-  test("the mainnet build skips the Cake's events and alerts each", async () => {
+  test("a mainnet-configured API reads the Cake's events ahead of the program, as the devnet one does (Sprint 57, A4)", async () => {
     const seen: UnknownEvent[] = [];
     const history = createHistory(chainOf(TXS), { cluster: "mainnet", onUnknown: (u) => void seen.push(u) });
     await history.refresh();
-    expect(seen.map((u) => [u.discriminator, u.why, u.campaign])).toEqual([
-      [45, "not-on-cluster", DEMO],
-      [51, "not-on-cluster", DEMO],
-      [45, "not-on-cluster", PLAIN],
-      [51, "not-on-cluster", PLAIN],
-    ]);
-    expect(history.events().some((e) => e.name.startsWith("Cake"))).toBe(false);
+    expect(seen).toEqual([]);
+    const names = history.events().map((e) => e.name);
+    expect(names.filter((n) => n.startsWith("Cake"))).toEqual(["CakeCreated", "CakeCreated"]);
   });
 
   test("the indexer's Cake route is forwarded, and nothing beside it", () => {
