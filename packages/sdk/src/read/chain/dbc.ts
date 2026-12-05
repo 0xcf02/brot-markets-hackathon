@@ -4,8 +4,8 @@
  *          second the curve completed) and its `PoolConfig` (the quote mint and the threshold). Mirrors
  *          programs/brot-markets/src/readers/dbc_graduation.rs and dbc_graduation/config.rs. Plus, for the screens
  *          only, the pool's base mint, whose symbol names the curve.
- * Version: 0.1.1 (the base mint, display only)
- * Sprint:  the sixth kind, after 05 (docs/technical/meteora-readers-plan.md)
+ * Version: 0.1.2 (Sprint 54: `openingThreshold`, shared by kinds 5 and 14; 0.1.1, the base mint, display only)
+ * Sprint:  the sixth kind, after 05 (docs/technical/meteora-readers-plan.md); 54
  *
  * Each refuses with the reader's own errors, in the program's order: `ReaderWrongOwner` before a byte is read, then
  * `ReaderBadLayout`; a `TransferHookPool`, the same layout under another discriminator, is `CurveHasTransferHook`.
@@ -14,7 +14,7 @@ import { getAddressDecoder, type Address } from "@solana/kit";
 
 import { isRefusal, refuse } from "../errors";
 import { bytesEqual } from "../bytes";
-import { DBC_PROGRAM_ID } from "../constants";
+import { DBC_PROGRAM_ID, WSOL_MINT } from "../constants";
 import { Cursor } from "./cursor";
 
 /** `sha256("account:VirtualPool")[..8]` and `sha256("account:TransferHookPool")[..8]`: both pools are 424 bytes. */
@@ -71,6 +71,24 @@ export function readCurveConfig(owner: string, data: Uint8Array): CurveConfig {
   const quoteMint = decodeAddress(c.take(32));
   c.skip(DBC_OFFSETS.threshold - DBC_OFFSETS.quoteMint - 32);
   return { quoteMint, threshold: c.u64() };
+}
+
+/**
+ * `opening_threshold`: the account is the pool's own config (compared by address before a byte is read, `CurveConfigMismatch`),
+ * a `PoolConfig` (`readCurveConfig`'s errors), priced in wrapped SOL (`CurveNotInSol`), its threshold at least `minThreshold`
+ * (`CurveTooSmall`). Returns the threshold. The program with no such account refuses `NotEnoughAccountKeys`, which has no code:
+ * the SDK's builder always passes it, so a caller that has none throws before this.
+ */
+export function openingThreshold(
+  pool: CurvePool,
+  account: { address: string; owner: string; data: Uint8Array },
+  minThreshold: bigint,
+): bigint {
+  if (account.address !== pool.config) refuse("CurveConfigMismatch");
+  const config = readCurveConfig(account.owner, account.data);
+  if (config.quoteMint !== WSOL_MINT) refuse("CurveNotInSol");
+  if (config.threshold < minThreshold) refuse("CurveTooSmall");
+  return config.threshold;
 }
 
 /** `base_mint`, the token the curve sells, after the volatility tracker, the config and the creator. */

@@ -52,10 +52,10 @@ export function winOfRow(
   return isWin(win) ? win : null;
 }
 
-/** The sides the baker held, as the screen names them: "YES", "NO" or "YES and NO". */
-export function sidesOf(w: Win): string {
-  if (w.put.yes > 0n && w.put.no > 0n) return "YES and NO";
-  return w.put.no > 0n ? "NO" : "YES";
+/** The sides the baker held, as the screen names them: "YES", "NO" or "YES and NO" (kind 19: its answers' names). */
+export function sidesOf(w: Win, names: { yes: string; no: string } = { yes: "YES", no: "NO" }): string {
+  if (w.put.yes > 0n && w.put.no > 0n) return `${names.yes} and ${names.no}`;
+  return w.put.no > 0n ? names.no : names.yes;
 }
 
 type Join = Extract<DecodedEvent, { name: "EntryAdded" | "VoucherUsed" }>;

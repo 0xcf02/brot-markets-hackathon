@@ -6,10 +6,12 @@
  *          (`currency`), token units; times are Unix seconds. `GET /api/v1/closed-campaigns?campaign=&opening=&limit=&offset=`
  *          on the indexer, forwarded unchanged by the read API; newest close first. It only adds to TP §6. The
  *          conventions are indexer.ts's.
- * Version: 0.0.2 (2026-11-13: `settle_mode`, so a refund is never shown as paid out)
- * Sprint:  08 (indexer, API, relay and points), the closed campaigns' history
+ * Version: 0.0.5 (Sprint 49: `cake`, kind 19's names; 0.0.4, Sprint 48's fix round: `house_demo` nullable; 0.0.3, Sprint 48: `house_demo`; 0.0.2, 2026-11-13: `settle_mode`, so a refund is never shown as paid out)
+ * Sprint:  08 (indexer, API, relay and points), the closed campaigns' history; 48; 49
  */
 import { z } from "zod";
+
+import { CakeItemSchema } from "./indexer-cake";
 
 const Count = z.string().regex(/^\d+$/, "a whole number as a decimal string");
 const Signed = z.string().regex(/^-?\d+$/, "an integer as a decimal string");
@@ -46,6 +48,18 @@ export const ClosedCampaignSchema = z.object({
   settle_mode: z.enum(["Split", "OneSided", "Refund"]).nullable().optional(),
   /** A creator's cancel before the first entry. */
   cancelled: z.boolean(),
+  /**
+   * Sprint 48 (lane qs): a kind 19 opening whose Cake is a house demonstration (QUESTION-FORMATS-SPEC section 7.9);
+   * false on every other kind; null when the indexer cannot tell (its `CakeCreated` not placed). Absent from an
+   * indexer older than Sprint 48.
+   */
+  house_demo: z.boolean().nullable().optional().catch(null),
+  /**
+   * Sprint 49 (lane qs): what names a kind 19 opening's answers (./indexer-cake.ts `CakeItemSchema`); null on every
+   * other kind, when the indexer cannot tell, and for a `cake` this schema does not know (one odd item never fails
+   * its page). Absent from an indexer older than Sprint 49.
+   */
+  cake: CakeItemSchema,
   pool_yes: Count,
   pool_no: Count,
   prize_lamports: Count,

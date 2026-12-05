@@ -4,7 +4,7 @@
  * Purpose: shows which parts of CI each kind of change runs (the program, the SDK, the site, a service, the keeper,
  *          the documents, an unknown path, the pipeline itself), that every run it cannot diff runs everything, and
  *          that no file the TypeScript suite runs reads a document the rules let a change skip.
- * Version: 0.1.0
+ * Version: 0.2.0 (questions/integration, 2026-11-24: I28's guard and the expansion's documents; 0.1.0)
  * Sprint:  CI minutes (2026-11-18)
  *
  * Run: node --test scripts/ci/changed-areas.test.js   (from the repository root)
@@ -93,6 +93,21 @@ test('the secret scan\'s own files run only the Repo job; the artifact scripts r
   assert.ok(classify(['scripts/ci/verifiable-build.sh']).result.rust);
 });
 
+test('I28 runs with the Rust tier: its guard, the program, the math vectors and the workspace turn it on', () => {
+  const rust = ['rust', 'ts', 'ts_full', 'chain', 'supply'];
+  for (const path of ['scripts/i28/BASE', 'scripts/i28/compare.sh', 'scripts/i28/mainnet-build.sh']) {
+    assert.deepEqual(on([path]), rust, path);
+  }
+  const inputs = ['programs/brot-markets/tests/question_formats.rs', 'tests/vectors/x.csv', 'Cargo.lock'];
+  for (const path of [...inputs, 'scripts/ci/pins.sh', '.github/workflows/ci.yml']) {
+    assert.ok(classify([path]).result.rust, path);
+  }
+  // A service or the site cannot move the mainnet build; the expansion's two documents are read by the suite.
+  assert.ok(!classify(['services/keeper/src/cycle.ts', 'app/features/home/copy.ts', 'tests/sdk/x.test.ts']).result.rust);
+  assert.deepEqual(on(['docs/technical/QUESTION-FORMATS-SPEC.md']), ['ts']);
+  assert.deepEqual(on(['docs/technical/QUESTION-EXPANSION-INVENTORY.md']), ['ts']);
+});
+
 test('a pull request diffs its merge commit against the base tip; a non-merge HEAD runs everything', () => {
   const calls = [];
   const git = (args) => {
@@ -139,6 +154,9 @@ const NOT_IN_THE_SUITE = /^(tests\/e2e(-v5)?\/|scripts\/(ci|test)\/|scripts\/(os
 const NAMED_NOT_READ = [
   // The IDL census scripts write their report there; they run by hand and no test reads it.
   /^knowledge-base\/tecnologia(\/idl-census|\/?$)/,
+  // The catalogue's notes name each later row's draft for a person to open (packages/sdk/src/read/catalogue); no
+  // code or test opens the folder.
+  /^docs\/technical\/mainnet-reader-drafts(\/|$)/,
 ];
 const DOC = '(?:docs|knowledge-base|session-log|prototype-lab|templates|stack-packs|android)';
 // "docs/wiki/x.md" written out, and join(root, "docs", "wiki"): the second argument a path segment, with no spaces or

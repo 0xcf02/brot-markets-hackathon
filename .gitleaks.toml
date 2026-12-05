@@ -143,6 +143,40 @@ condition = "AND"
 paths = ['''^services/socio/tests/helpers\.ts$''']
 regexes = ['''^test-key-0123456789abcdefghijklmnop$''']
 
+# The Cake's question-key vectors pin `"key": "<64 hex>"`, a SHA-256 digest of each question's public content, which
+# the generic rule reads as an API key. A digest of public data is never a credential (Sprint 47 lane qp; Ronaldo,
+# 2026-11-24). Exempt that one value shape, in that one file, for that one rule. Sprint 49 lane qp: the pot's
+# question-key vectors have the same fields, the same digests of public content, and the same exemption, for the
+# orchestrator's approval.
+[[allowlists]]
+description = "SHA-256 digests in the Cake's and the pot's question-key vectors, not keys"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^tests/vectors/(cake|pot)-question-keys\.json$''']
+regexes = ['''^[0-9a-f]{64}$''']
+
+# The ledger count's fixtures are a public devnet node's `getBlock` answers, fetched with no key. Their account
+# keys and lookup-table addresses are 32-byte base58 values, which the generic rule reads as API keys: 79 matches,
+# each checked to be an address of its own block (Sprint 55's code audit and red team; Ronaldo, 2026-11-25).
+# Exempt that one value shape, in those block files, for that one rule.
+[[allowlists]]
+description = "Public addresses in the ledger count's captured devnet blocks, not keys"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^services/ledger-count/tests/fixtures/block-[0-9]+\.json$''']
+regexes = ['''^[1-9A-HJ-NP-Za-km-z]{32,44}$''']
+
+# The ledger count's `post` tests check that a keyed RPC address is never printed, with made-up loopback addresses whose
+# password is SECRETKEY0002 or SECRETKEY0006 (a value that unlocks nothing), which the password-in-URL rule reads as a
+# credential. gitleaks walks every commit of a branch, so the commits that added them (b8ba7191, dc2512ca) cannot be fixed
+# forward (Sprint 55's train; Ronaldo, 2026-12-04: "Exceção estreita"). Exempt that one value shape, in those two files, for that one rule.
+[[allowlists]]
+description = "Made-up keyed RPC addresses in the ledger count's redaction tests, not credentials"
+targetRules = ["url-userinfo-password"]
+condition = "AND"
+paths = ['''^services/ledger-count/tests/post-(checks|send)\.test\.ts$''']
+regexes = ['''^SECRETKEY000[0-9]$''']
+
 # The Pyth pusher's feed list says why one feed is missing: "the Hermes key is entitled to it: FARTCOIN/USD is not",
 # which the generic rule reads as an API key whose value is `FARTCOIN/USD`. A public Pyth feed's name, never a
 # credential (PR #174, 2026-11-20). Exempt that one value, in that one file, for that one rule.

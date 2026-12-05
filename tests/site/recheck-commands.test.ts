@@ -3,8 +3,8 @@
  *          the byte range each command asks for decodes to the same value the SDK's reader takes from the whole
  *          account. The commands carry only public data: the account, the campaign and the RPC URL given.
  *          Filter: `bun test tests/ -t "the re-check commands"`.
- * Version: 0.1.0
- * Sprint:  11 (site: campaign page and entry)
+ * Version: 0.1.1 (Sprint 46's fix round: a stake share's request unfiltered, for the network's total)
+ * Sprint:  11 (site: campaign page and entry); 46
  */
 import { describe, expect, test } from "bun:test";
 
@@ -17,7 +17,7 @@ import {
   SPL_TOKEN_PROGRAM_ID,
 } from "@brot/sdk/read";
 
-import { recheckCommands, SLICE } from "../../app/features/campaign-page/recheck-commands";
+import { DECODE, recheckCommands, SLICE } from "../../app/features/campaign-page/recheck-commands";
 import { FIXTURES, fixtureBytes } from "../brot/readers";
 
 const BTC_USD_FEED_HEX = "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43";
@@ -74,5 +74,16 @@ describe("the re-check commands", () => {
       cluster: "local",
     });
     expect(stake[0].text).toContain(`"getVoteAccounts","params":[{"votePubkey":"${account}"`);
+    // Sprint 46's fix round: a share needs the network's total, so its request lists every vote account.
+    const share = recheckCommands({
+      kind: "stake-share",
+      account,
+      campaign: "c",
+      rpcUrl: "http://x",
+      cluster: "local",
+    });
+    expect(share[0].text).toContain(`"getVoteAccounts","params":[{"commitment":"confirmed"}]`);
+    expect(share[0].text).not.toContain("votePubkey");
+    expect(DECODE["stake-share"]).toContain("summed over every entry, current and delinquent");
   });
 });

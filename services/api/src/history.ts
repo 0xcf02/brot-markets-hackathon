@@ -4,10 +4,12 @@
  *          the first one, then each landed transaction through `getTransaction`, decoded by the SDK under its four
  *          decoder rules. Only the events the points rule reads are kept, each once. In memory: a restart reads the
  *          history again, and nothing about a visitor is ever stored.
- * Version: 0.4.1 (Sprint 34: `VoucherUsed` kept for the leaderboard; 0.4.0, Sprint 16, the review's F1: every
- *          transaction version the cluster serves, and one it cannot return in a version this client reads skipped at
- *          once and counted; 0.3.0, a 429 spends no try)
- * Sprint:  13 (site: ranking, notices and copy); the 429 fix after the 2026-10-13 release; 16; 34
+ *          Since Sprint 46 (lane qs; QUESTION-FORMATS-SPEC 1.0.2 sections 9, 18), only the events the API's build knows
+ *          (`cluster`) are kept; an unknown one, or one whose enum value no variant names, is skipped and handed to
+ *          `onUnknown` (its `why` tells them apart for the alert), and the read goes on.
+ * Version: 0.5.2 (Sprint 47: `CakeCreated` kept; 0.5.1, the fix round: the undecodable alerted; 0.5.0, Sprint 46:
+ *          unknown events; 0.4.1, Sprint 34: `VoucherUsed`; 0.4.0, Sprint 16: every version; 0.3.0, a 429 spends no try)
+ * Sprint:  13 (site: ranking, notices and copy); the 429 fix after the 2026-10-13 release; 16; 34; 46; 47
  *
  * Incremental: a refresh asks only for signatures newer than the newest one listed (`until`), paging back until a page
  * comes back empty, and remembers every signature listed, so a node that ignores `until` costs a re-listing but never a
@@ -26,28 +28,28 @@ import {
   type Signature,
 } from "@solana/kit";
 import {
-  decodeTransactionEvents,
   isUnsupportedVersion,
   MAX_TRANSACTION_VERSION,
   PROGRAM_ID,
   uniqueEvents,
+  type Cluster,
   type DecodedEvent,
   type RpcTransaction,
   type SolanaRpc,
 } from "@brot/sdk/read";
 
+import { readEvents, type UnknownEvent } from "../../keeper/src/unknown-events";
+
 /**
  * The events the points rule reads (`pointsTable`, `finalResults`); `CampaignOpened` splits a reused address. Since
- * Sprint 34 `VoucherUsed` too: the leaderboard reads a voucher join as its baker's entry (leaderboard.ts).
+ * Sprint 34 `VoucherUsed` (a voucher join is its baker's entry), since Sprint 47 `CakeCreated` (its flags name a house
+ * demonstration, which scores nothing): leaderboard.ts.
  */
 const KEPT = new Set([
-  "CampaignOpened",
-  "EntryAdded",
-  "VoucherUsed",
-  "LateTallied",
-  "CampaignResolved",
-  "CampaignVoided",
-  "CampaignFinalized",
+  ...["CampaignOpened", "EntryAdded", "VoucherUsed", "LateTallied"],
+  ...["CampaignResolved", "CampaignVoided", "CampaignFinalized", "CakeCreated"],
+  // Sprint 50: what a pot's point reads (the indexer's pot-points.ts): its opening, its joins and its snapshot.
+  ...["PotOpened", "PotJoined", "PotFinalized"],
 ]);
 const PAGE = 1_000;
 const AT_ONCE = 4;
@@ -62,7 +64,13 @@ const TX = {
 const throttled = (error: unknown) =>
   isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR) && error.context.statusCode === 429;
 
-export type HistoryOptions = { perRefresh?: number; timeoutMs?: number };
+/** Sprint 46: `cluster`, the build whose events are kept (devnet's by default); `onUnknown`, each one skipped. */
+export type HistoryOptions = {
+  perRefresh?: number;
+  timeoutMs?: number;
+  cluster?: Cluster;
+  onUnknown?: (event: UnknownEvent) => void;
+};
 
 export type History = {
   /** The kept events in chain order (the order the program's signatures were listed, oldest first), each once. */
@@ -81,6 +89,7 @@ export type History = {
 export function createHistory(rpc: SolanaRpc, options: HistoryOptions = {}): History {
   const perRefresh = options.perRefresh ?? 200;
   const timeoutMs = options.timeoutMs ?? 20_000;
+  const cluster = options.cluster ?? "devnet";
   const send = () => ({ abortSignal: AbortSignal.timeout(timeoutMs) });
   let events: DecodedEvent[] = [];
   let version = 0;
@@ -119,7 +128,12 @@ export function createHistory(rpc: SolanaRpc, options: HistoryOptions = {}): His
   async function eventsOf(sig: string): Promise<DecodedEvent[] | null | "throttled" | "unreadable"> {
     try {
       const tx = await rpc.getTransaction(toSignature(sig), TX).send(send());
-      return tx ? decodeTransactionEvents(tx as unknown as RpcTransaction).filter((e) => KEPT.has(e.name)) : null;
+      if (!tx) return null;
+      // A known event with an enum value its decoder does not list is named (`undecodable`) and alerted, never guessed;
+      // the transaction's other events are kept.
+      const { events: known, unknown, undecodable } = readEvents(tx as unknown as RpcTransaction, cluster);
+      for (const event of [...unknown, ...undecodable]) options.onUnknown?.(event);
+      return known.filter((e) => KEPT.has(e.name));
     } catch (error) {
       return throttled(error) ? "throttled" : isUnsupportedVersion(error) ? "unreadable" : null;
     }

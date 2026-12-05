@@ -12,27 +12,42 @@
  *          keeps the refusal hold (refusal-hold.ts): a price campaign's stable proof refusal is not simulated again
  *          until something it depends on changes or its wait ends. Since round 3 (2026-11-23) the report says how
  *          soon the next cycle must run (pace.ts).
- * Version: 0.5.2 (round 3: the pace; 0.5.1, round 2: the refusal hold; 0.5.0, RPC audit: the directory; 0.4.0,
- *          Sprint 43: the pool-price windows
- *          tracked and closed; 0.3.0,
- *          Sprints 14 and 15: the stage-1 re-read; the lapse and the sealed fees through the settlement)
- * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K); 43; RPC audit, 2026-11-18
+ *          Since Sprint 46 (lane qs): the prefilter reads the keeper's build (kinds 9 and 10, P-1c's wait), and the
+ *          Clock duties plan first, right after the chain read and before the resolve loop (clock-duty.ts); the loop
+ *          leaves the campaigns they hold alone, and reports P-1c's wait reaching its bound (`feed_wait_ended`).
+ *          Since Sprint 47 (lane qs): last, the cycle kicks kind 19's Cake duties in their own loop (cake-runner.ts) and
+ *          reports the last finished run; they never hold the cycle (its fix round, diff audit H1).
+ *          Since Sprint 50 the view holds the pots (pot-chain.ts) and the same loop runs their duties (pot-duty.ts).
+ *          Sprint 53's fix round: the cycle gives the pace and the pots' read the budget's `calm` (call-budget.ts), so a spent day stops holding it at 15 s.
+ * Version: 0.8.1 (Sprint 53's fix round: `calm`; 0.8.0, merge of `main`: round 3's pace, round 2's hold and the RPC audit's directory, on Sprint 50's fix
+ *          round; 0.7.1, the pots read after the Clock duties' plan; 0.7.0, Sprint 50: the pots; 0.6.1, Sprint 47's
+ *          fix round: the Cake duties kicked off the cycle; 0.6.0, Sprint 47: the Cake duties; 0.5.1, the fix round:
+ *          the duties planned first, red team M1; 0.5.0, Sprint 46: the build and the Clock duties; 0.4.0, Sprint 43:
+ *          the pool-price windows; 0.3.0, Sprints 14 and 15)
+ * Sprint:  06 (server and primary keeper); 07 carry-over; 14 and 15 (lane L14K); 43; 46; 47; 50; RPC audit, 2026-11-18
  */
-import { Status } from "@brot/sdk/read";
+import { Status, type Cluster } from "@brot/sdk/read";
 
+import type { CakeRunReport, CakeRunner } from "./cake-runner";
 import type { ChainWatch } from "./chain-watch";
-import { contestTask, type ContestDeps, type ContestReport } from "./contest";
+import type { ClockDuties } from "./clock-duty";
+import type { ContestReport } from "./contest";
+import type { PotContestDeps } from "./pot-contest";
 import { readChainView, type ChainView } from "./chain";
+import type { Day } from "./day-wire";
 import type { Directory } from "./directory";
 import type { LandingContext } from "./landing";
+import { guardDay } from "./day-guard";
 import { log } from "./log";
-import { worthSimulating } from "./prefilter";
-import { poolTask, type PoolMemory } from "./pool-window";
+import type { PoolMemory } from "./pool-window";
+import type { PotScan } from "./pot-chain";
+import { readPotsCached } from "./pot-pace";
 import type { PythReport, PythWatch } from "./pyth-watch";
 import { paceOf, type Pace } from "./pace";
-import { holdable, holdState, type RefusalHold } from "./refusal-hold";
-import { tryResolve, type Attempt, type AttemptResult } from "./resolve";
+import type { RefusalHold } from "./refusal-hold";
+import type { Attempt } from "./resolve";
 import { settleTask, type SettleContext, type SettleReport } from "./settle";
+import { contestReport, errorText, poolReport, pythReport, resolveOpen } from "./cycle-tasks";
 import { exposureOf, openCampaignsUsage } from "./watch-rules";
 
 export type CycleContext = {
@@ -41,15 +56,25 @@ export type CycleContext = {
   watch: ChainWatch | null;
   pyth: PythWatch | null;
   /** The stage-1 re-read, only with RPC B configured (the standby's independent read); absent: none. */
-  contest?: ContestDeps | null;
+  contest?: PotContestDeps | null;
   /** Sprint 43: the pool-price windows' memory (the last track of each); absent: the pool task is off. */
   pool?: PoolMemory | null;
+  /** Sprint 46: the program build the keeper reads (event-watch.ts's `keeperBuild`); devnet's when absent. */
+  build?: Cluster;
+  /** Sprint 46: the Clock duties of kinds 9 and 10; absent: only the cycle resolves them, up to a cycle late. */
+  clock?: ClockDuties | null;
+  /** Sprint 47: kind 19's Cake duties (records, pools, resolution) and their hourly scan, in their own loop. */
+  cake?: CakeRunner | null;
+  /** Sprint 50: the pots' discovery (pot-chain.ts); absent: no pot is read (KEEPER_POTS=off). */
+  pots?: PotScan | null;
   /** RPC audit: the campaigns kept between cycles; absent: every cycle lists them. */
   directory?: Directory | null;
   /** Round 2: stable proof refusals held back; absent: every refused campaign is simulated each cycle. */
   refusals?: RefusalHold | null;
   /** Round 3's review: the head batch is read at this slot or later (the pusher's signal, wake-slot.ts). */
   minContextSlot?: bigint | null;
+  /** Sprint 54, the keeper's day (stage 1: it only counts and tells): the head batch's witness and the view's reserves; absent: none. */
+  day?: Pick<Day, "observeHead" | "seen"> | null;
 };
 
 export type CycleReport = {
@@ -74,6 +99,8 @@ export type CycleReport = {
   pyth: PythReport | { error: string } | null;
   /** Sprint 43: the windows tracked and closed this cycle. */
   pool: { landed: number; failed: number } | { error: string } | null;
+  /** Sprint 47: the Cake duties' last finished run (they run in their own loop, cake-runner.ts). */
+  cake?: CakeRunReport | null;
   readBatches: number;
   /** RPC audit: the campaigns were listed this cycle (`getProgramAccounts`), not read from the head batch. */
   listed: boolean;
@@ -82,80 +109,34 @@ export type CycleReport = {
   pace: Pace;
 };
 
-const ACTIONS: readonly Attempt[] = ["resolved", "wouldResolve", "refused", "failed"];
-
-async function resolveOpen(landing: LandingContext, view: ChainView, hold: RefusalHold | null, now: number) {
-  const counts: Record<Attempt, number> = { resolved: 0, wouldResolve: 0, notYet: 0, refused: 0, failed: 0 };
-  const attempts: AttemptResult[] = [];
-  let skipped = 0;
-  let held = 0;
-  const opens = view.campaigns.filter((item) => item.campaign.status === Status.Open);
-  hold?.keepOnly(new Set(opens.map((open) => String(open.address))));
-  for (const open of opens) {
-    const metric = view.metrics.get(open.campaign.metricAccount) ?? null;
-    if (!worthSimulating(open.campaign, metric, view.chain).simulate) {
-      skipped++;
-      continue;
-    }
-    const state = hold ? holdState(open.campaign, metric, view.chain) : null;
-    if (hold && !hold.ready(open.address, state, now)) {
-      held++;
-      continue;
-    }
-    let result: AttemptResult;
-    try {
-      result = await tryResolve(landing, open);
-    } catch (error) {
-      result = { attempt: "failed", campaign: open.address, detail: errorText(error) };
-    }
-    counts[result.attempt]++;
-    attempts.push(result);
-    if (ACTIONS.includes(result.attempt)) log(result.attempt, { campaign: result.campaign, detail: result.detail });
-    const reason = result.attempt === "refused" ? result.detail : null;
-    hold?.record(open.address, state, reason, holdable(reason, open.campaign, metric, view.chain), now);
-  }
-  return { counts, attempts, skipped, held };
-}
-
-/** Sprint 43: the windows' lead is the gap cap's ceiling, 600 s, so the heartbeat and the first track precede it. */
-const POOL_LEAD = 600n;
-const POOL_TRACK_EVERY = 600n;
-
-async function poolReport(ctx: CycleContext, landing: LandingContext, view: ChainView): Promise<CycleReport["pool"]> {
-  if (!ctx.pool) return null;
-  try {
-    const results = await poolTask(landing, view.campaigns, view.chain.unixTimestamp, ctx.pool, {
-      lead: POOL_LEAD,
-      trackEverySecs: POOL_TRACK_EVERY,
-    });
-    for (const r of results.filter((x) => x.outcome === "failed" || x.outcome === "refused")) log("pool", r);
-    return {
-      landed: results.filter((r) => r.outcome === "landed" || r.outcome === "wouldSend").length,
-      failed: results.filter((r) => r.outcome === "failed" || r.outcome === "refused").length,
-    };
-  } catch (error) {
-    return { error: errorText(error) };
-  }
-}
-
-async function pythReport(ctx: CycleContext, landing: LandingContext): Promise<CycleReport["pyth"]> {
-  if (!ctx.pyth) return null;
-  try {
-    return await ctx.pyth.check(landing.rpc);
-  } catch (error) {
-    return { error: errorText(error) };
-  }
-}
-
 export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<CycleReport> {
   const started = Date.now();
   const landing: LandingContext = { ...ctx.landing, dryRun };
   const view = await readChainView(landing.rpc, landing.payer.address, ctx.directory ?? undefined, ctx.minContextSlot);
-  const { counts, attempts, skipped, held } = await resolveOpen(landing, view, ctx.refusals ?? null, started);
+  // The day's counting and telling never end a cycle (day-guard.ts): a throw is logged once and the cycle goes on.
+  guardDay("cycle", () => (ctx.day?.observeHead(view.chain.unixTimestamp), ctx.day?.seen(view, ctx.clock?.armed().length ?? 0)), undefined);
+  if (ctx.clock) {
+    // The duties plan first: a long resolve loop, or the pots' read after, never delays an armed moment (red team M1).
+    const open = view.campaigns.filter((item) => item.campaign.status === Status.Open);
+    await ctx.clock.plan(open, view.chain, view.chainReadAt ?? started).catch((error: unknown) => {
+      log("clock-duty-error", { detail: errorText(error) });
+    });
+  }
+  if (ctx.pots) {
+    // Sprint 52's fix round (red team H2): a quiet list of pots is kept up to 10 minutes and read by no call (pot-pace.ts).
+    const observe = { log, alerter: ctx.settle.alerter };
+    await readPotsCached(landing.rpc, ctx.pots, view.config, Date.now(), view.chain, observe, ctx.cake?.waiting, ctx.cake?.calm())
+      .then((pots) => void (view.pots = pots))
+      .catch((error: unknown) => log("pot-read", { detail: errorText(error) }));
+  }
+  const clockHeld = new Set(ctx.clock?.armed() ?? []);
+  const { counts, attempts, skipped, held } = await resolveOpen(ctx, landing, view, clockHeld, started);
   const contest = await contestReport(ctx, landing, view);
   const settle = await settleTask({ ...ctx.settle, landing }, view);
   const pyth = await pythReport(ctx, landing);
   const pool = await poolReport(ctx, landing, view);
+  ctx.cake?.kick(view, landing);
+  const cake = ctx.cake?.last() ?? null;
   const alerts = ctx.watch ? ctx.watch.observe(view, attempts, ctx.settle.enabled).length : 0;
   const byStatus: Record<string, number> = { Open: 0, InReview: 0, Contested: 0, Settling: 0, Settled: 0 };
   for (const { campaign } of view.campaigns)
@@ -176,20 +157,12 @@ export async function runCycle(ctx: CycleContext, dryRun: boolean): Promise<Cycl
     contest,
     pyth,
     pool,
+    cake,
     readBatches: view.batches,
     listed: view.listed ?? true,
     alerts,
-    pace: paceOf(view, { counts, settle, contest, pool }),
+    pace: paceOf(view, { counts, settle, contest, pool, cake }, ctx.cake?.waiting, ctx.cake?.calm()),
   };
 }
 
-async function contestReport(ctx: CycleContext, landing: LandingContext, view: ChainView) {
-  if (!ctx.contest) return null;
-  try {
-    return await contestTask(ctx.contest, landing, view, ctx.settle.enabled);
-  } catch (error) {
-    return { error: errorText(error) };
-  }
-}
-
-export const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+export { errorText };

@@ -11,7 +11,9 @@
  */
 import { address, getAddressEncoder, getProgramDerivedAddress, type Address } from "@solana/kit";
 
+import { IX_QUESTIONS, LAYOUT_VERSION_QUESTIONS, READER_KIND_QUESTIONS } from "./program-questions";
 import { IX_V5, LAYOUT_VERSION_V5 } from "./program-v5";
+export * from "./program-questions";
 export { ACCOUNT_TAG_V5, Currency, ENTRY_FLAG, FEATURE, JOIN_FLAG, Tier, VoidReason } from "./program-v5";
 
 export const PROGRAM_ID = address("6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt");
@@ -104,6 +106,7 @@ export const IX = {
   ADMIN_SET_SWITCHES: 31,
   ADMIN_SET_KIND_PARAMS: 32,
   ...IX_V5,
+  ...IX_QUESTIONS,
   EMIT_EVENT: 0xff,
 } as const;
 
@@ -119,6 +122,8 @@ export const ReaderKind = {
   PoolPriceAverage: 7,
   // Catalogue V3: Pyth's first price at or after the deadline.
   PriceAtClose: 8,
+  // Sprint 44: kinds 9 to 19, the question expansion's (devnet build only).
+  ...READER_KIND_QUESTIONS,
 } as const;
 export const Status = { Open: 0, InReview: 1, Contested: 2, Settling: 3, Settled: 4 } as const;
 export const Outcome = { Unresolved: 0, Yes: 1, No: 2, Void: 3 } as const;
@@ -138,6 +143,8 @@ export const ConfigChange = {
   Switches: 9,
   KindParams: 10,
   Usdc: 11,
+  // Sprint 44: `admin_set_formats` (devnet build only).
+  Formats: 12,
 } as const;
 /** How a campaign was opened (Sprint 23): a team key's free opening is `House`, any paid one `Paid`. */
 export const Origin = { Paid: 0, Credit: 1, House: 2 } as const;
@@ -152,6 +159,7 @@ export const LAYOUT_VERSION = {
   ReferralLink: 1,
   SealedFee: 1,
   ...LAYOUT_VERSION_V5,
+  ...LAYOUT_VERSION_QUESTIONS,
 } as const;
 
 const text = (s: string) => new TextEncoder().encode(s);

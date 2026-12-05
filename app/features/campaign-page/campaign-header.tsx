@@ -9,19 +9,21 @@
  *          label, once read: icon, ticker and mint, copyable, with its explorer link (TokenLabel). A check-in campaign
  *          names its event and day, and says unfolded that the count is Brot's copy. A USDC campaign's header says so
  *          ("Pot in USDC"), since a house campaign's line names no amount (2026-11-11). Since 2026-11-17 the top line
- *          ends with Share (features/campaign-share), unless the team unlisted the campaign (`listed`).
- * Version: 0.3.9 (2026-11-17: Share; 0.3.8, Sprint 43: the token's label; 0.3.7, 2026-11-11: the USDC tag; 0.3.6, 2026-11-10: an event theme's
+ *          ends with Share (features/campaign-share), unless the team unlisted the campaign (`listed`). Since Sprint 44
+ *          a campaign whose source a third party or its operator moves cheaply says who can (./copy-questions.ts).
+ * Version: 0.4.2 (Sprint 46: kind 9's rule by what it counts, no creator notice on the Clock; 0.4.1, Sprint 45: the closed-day flag, drawn once confirmed; 0.4.0, Sprint 44: the manipulable sentence by rule; 0.3.9, 2026-11-17: Share; 0.3.8, Sprint 43: the token's label; 0.3.7, 2026-11-11: the USDC tag; 0.3.6, 2026-11-10: an event theme's
  *          accent on the question's last words; 0.3.5, 2026-11-09: the check-in kind's event, day and copy notice;
  *          0.3.4, Sprint 23's scaffold review: the team chip by the creator against the config's team; 0.3.3, the
  *          deadline as a countdown; 0.3.2, the curve's name; 0.3.1, Ronaldo, 2026-10-11: the rule in one line, the
  *          rest folded, the opening linked on Solscan; 0.2.0, the approved prototype's `.cp-head`)
- * Sprint:  11 (site: campaign page and entry); 23; 43
+ * Sprint:  11 (site: campaign page and entry); 23; 43; 44; 45; 47 (kind 19's lines, features/cake; the creator notice
+ *          in ./creator-note.tsx, its sides by the page's answer names)
  */
 "use client";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowUpRight, ChevronDown, Info, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronDown, Info } from "lucide-react";
 
 import { StateChip } from "@/components/ui/state-chip";
 import { openedByTeam, teamOf } from "@brot/sdk/read";
@@ -29,14 +31,21 @@ import { shortAddress } from "@/lib/brot";
 import { solscanTx } from "@/lib/config";
 import { rpc } from "@/lib/rpc";
 import { CURRENCY } from "@/features/usdc/copy-usdc";
-import { exactOf, figure, moneyOf } from "@/features/usdc/money";
+import { exactOf, moneyOf } from "@/features/usdc/money";
+import { CakeNotes } from "@/features/cake/cake-notes";
+import { CAKE_COPY } from "@/features/cake/copy";
+import { cakeFlags, cakeOf, cakeTermsOf } from "@/features/cake/view";
 import { KINDS } from "@/features/campaigns/card-parts";
 import { TokenLabel } from "@/features/tokens/token-label";
 import type { TokenRef } from "@/features/tokens/token-ref";
 import { checkinDayText, checkinEventOf } from "@/features/campaigns/checkin-day";
+import { clockCounts } from "@/features/campaigns/sentence-questions";
 import { CampaignShare } from "@/features/campaign-share/campaign-share";
-import { CREATOR_NOTICE, KIND_NAME, PAGE, creatorHasEntry, ruleText } from "./copy";
+import { ClosedDayNote } from "@/features/feed-hours/closed-day-note";
+import { KIND_NAME, PAGE, ruleText } from "./copy";
 import { CHECKIN_COPY } from "./copy-checkins";
+import { CreatorNote } from "./creator-note";
+import { ManipulableNote } from "./manipulable-note";
 import { accentParts, eventThemeOf } from "./event-theme";
 import { local, priceAsset, stateChip, utc, valueText } from "./format";
 import type { PageData } from "./load";
@@ -78,6 +87,7 @@ export function CampaignHeader({
   listed?: boolean;
 }) {
   const c = data.campaign;
+  const cake = cakeOf(c, data.metric);
   const checkins = proof.kind === "checkins";
   const event = checkins ? checkinEventOf(c.metricAccount) : null;
   const name = proof.price?.symbol ?? accountName ?? event ?? shortAddress(c.metricAccount);
@@ -89,6 +99,8 @@ export function CampaignHeader({
     deadline: `${utc(c.deadlineAt)} (${local(c.deadlineAt)})`,
     epoch: c.epoch.toString(),
     day: checkins ? (checkinDayText(c.deadlineAt) ?? undefined) : undefined,
+    counts: proof.kind === "clock" ? (clockCounts(c.metricAccount) ?? undefined) : undefined,
+    ...cakeTermsOf(c, cake),
   };
   // The line links the transaction that opened the campaign, once its history names it (opening.ts).
   const [opening, setOpening] = useState<string | null>(null);
@@ -108,15 +120,6 @@ export function CampaignHeader({
   const opened = `${
     byTeam ? PAGE.openedByTeam : PAGE.openedBy(shortAddress(c.creator), exactOf(c.prizeLamports, money), money)
   } · ${utc(c.opensAt)}`;
-  const creator = data.creatorEntry;
-  const creatorSides = creator
-    ? [
-        creator.amountYes > 0n && `YES ${figure(creator.amountYes, money)} ${money}`,
-        creator.amountNo > 0n && `NO ${figure(creator.amountNo, money)} ${money}`,
-      ]
-        .filter(Boolean)
-        .join(" and ")
-    : "";
   return (
     <header className="cp-head">
       <Link href="/" className="cp-back">
@@ -126,7 +129,7 @@ export function CampaignHeader({
       <div className="cp-eyebrow">
         <span className={`chip cp-kind kind-${proof.kind}`}>
           <span aria-hidden="true">{KINDS[proof.kind].tile}</span>
-          {KIND_NAME[proof.kind]}
+          {proof.kind === "cake" ? CAKE_COPY.kindOf(cake?.format) : KIND_NAME[proof.kind]}
         </span>
         {token ? <TokenLabel token={token} className="cp-name" /> : <span className="cp-name">{name}</span>}
         <span className="cp-state">
@@ -159,15 +162,17 @@ export function CampaignHeader({
           opened
         )}
       </p>
-      {proof.kind !== "price" && proof.kind !== "close" ? (
-        <div role="note" className="cp-creator mt-3">
-          <TriangleAlert className="size-4" aria-hidden="true" />
-          <p>
-            <b>{CREATOR_NOTICE}</b>
-            {creatorSides ? ` ${creatorHasEntry(creatorSides)}` : null}
-          </p>
-        </div>
-      ) : null}
+      <CreatorNote kind={proof.kind} entry={data.creatorEntry} money={money} demo={cakeFlags(cake).demo} />
+      {/* Sprint 44: who can move the number this campaign reads, by its source (QUESTION-FORMATS-SPEC 3.2, 14). */}
+      <ManipulableNote kind={c.kind} />
+      {/* Sprint 47: kind 19's period, elapsed time, Cake, demonstration and manipulable lines (features/cake). */}
+      <CakeNotes cake={cake} cakeAddress={c.metricAccount} 
+        open={data.view.state === "Open"}
+        chainNow={data.chain.unixTimestamp}
+        chainEpoch={data.chain.epoch}
+      />
+      {/* Sprint 45 (P-1c): a gold or stock deadline when its price is not updated; drawn once its words are confirmed. */}
+      <ClosedDayNote campaign={c} />
       {checkins ? (
         <div role="note" className="cp-creator mt-3">
           <Info className="size-4" aria-hidden="true" />

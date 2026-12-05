@@ -13,6 +13,18 @@ counted by the ledger (`services/ledger/src/keys/`, `LEDGER_KEYS_ENABLED`) throu
 the API fails closed when the ledger cannot say. The keyless routes below do not change. Reference: `docs/api/`;
 operations: `deploy/vps/runbooks/api-keys.md`; the limits' measurement: `bench/keyed-load.ts`.
 
+## The question expansion (Sprint 46, lane qs)
+
+QUESTION-FORMATS-SPEC 1.0.2 sections 9, 15 and 18. The leaderboard's history keeps only the events of the build it reads
+(`API_CLUSTER` through the SDK's `clusterFromName`: devnet's for both of its names, since a local cluster runs the
+default build [PROP]); any other event of the program is skipped and raises `unknown_event` through the keeper's alerter
+(`deploy/vps/runbooks/unknown-event.md`), and the history goes on. A known event whose enum value no variant names never
+reaches the board: since the fix round it is named and raises `undecodable_event` (with its campaign and `seq`), and
+its transaction's other events are kept. The snapshot decodes kinds 9 and 10 by name and never lists an account whose
+enum byte no variant names; such an account raises `undecodable_event` too (keyed by its address, with its kind and the
+refusal's name; `deploy/vps/runbooks/undecodable-event.md`). No campaign's JSON carries `observed` (a kind 9 tie stores the
+Clock's slot there): `tests/questions-dto.test.ts` holds it, with every captured devnet campaign decoded byte for byte.
+
 ## USDC (Sprint 37, behind the switch)
 
 A campaign's `currency` (`Sol` or `Usdc`, from its account, since Sprint 31) says what its amounts count: lamports, or
@@ -37,7 +49,7 @@ in use at the campaign's `CampaignOpened`, read after each snapshot from the ind
 `/api/v1/openings?closed=false` and matched by address, id and opening time. The config's current team is never read
 for it, so a key added to the team later relabels nothing. While the indexer has no row for an opening (not read yet,
 off, failing), only a house opening is the team's, and `creator_is_team_from` says `origin` instead of `indexer`;
-health's `team_labels_error` names the last failure. **No GET route takes a wallet:** `?wallet=` is an unknown parameter
+health's `team_labels_error` names the last failure. **Kind 19's names** (Sprint 49): from the same answer, with no other request, a kind 19 campaign's `cake` (its format, its subjects by group, `order_desc`, the line and its unit, the epochs; `src/cake-names.ts` checks each field and `services/indexer/src/api/cake-names.ts` says what each means), `null` on every other kind and while the indexer has none for the opening. **No GET route takes a wallet:** `?wallet=` is an unknown parameter
 (400). A Crumbs balance reaches its owner only through the signed POST routes below (V5-PROGRAM-SPEC 1.0 §9.3).
 
 ## Endpoints (`/api/v1`, GET only but the Crumbs routes)
@@ -50,7 +62,7 @@ health's `team_labels_error` names the last failure. **No GET route takes a wall
 | `/leaderboard`        | devnet points (Sprint 13), correct calls: `rows` (`rank`, `wallet`, `points`; no `entered` since 2026-10-29, the one field the API ever dropped) of every wallet with an entry (since D20, Sprint 34: a wallet with no correct call at 0, `rank` null; seeder joins left out; a voucher join counted as the baker's), with `total`, `offset`, `limit`, `complete`, `rule`, `both_sides_score` (false: the founder's answer 3a, which also leaves out refunded pots and the creator's own wallet on a burn, lock or stake campaign), `as_of_slot`, `chain_time`. `limit` 1 to 100 (default 50); `offset`. No `wallet` parameter, no success rate and no count of campaigns entered (the privacy review). 503 until the history's first read |
 | `/names`              | `names` (`address`, `kind`, `name`: the reviewed names of `content/account-names.json`, checked by the SDK's `parseAccountNames`) and `feeds` (`feed_id`, `symbol`, `account`: the Pyth feeds the program lists, each with its sponsored account), with `chain_time`. No parameters (a query is a 400)                                                                                                                                                                                       |
 | `/price`              | `price`: SOL in US$ for display only (`usd`, `source` `pyth`, `published_at`, `fetched_at`, `stale`, `attribution`, `use`), with `chain_time`; 503 until a first price. No parameters                                                                                                                                                                                                                                                                                         |
-| `/activity`, `/ranking`, `/wallets/:address/entries`, `/campaigns/:address/activity`, `/campaigns/:address/chance`; since Sprint 37 `/campaigns/:address/payouts` and `/wallets/:address/escrows`; since 2026-11-12 `/closed-campaigns` (the campaigns the program closed, paid or void) | the indexer's read routes, forwarded to `API_INDEXER_URL` (below) with the path and query unchanged; the indexer's status, body, `content-type` and `cache-control` come back with the API's CORS |
+| `/activity`, `/ranking`, `/wallets/:address/entries`, `/campaigns/:address/activity`, `/campaigns/:address/chance`; since Sprint 37 `/campaigns/:address/payouts` and `/wallets/:address/escrows`; since 2026-11-12 `/closed-campaigns` (the campaigns the program closed, paid or void); since Sprint 47 `/campaigns/:address/cake` (a kind 19 opening's Cake) | the indexer's read routes, forwarded to `API_INDEXER_URL` (below) with the path and query unchanged; the indexer's status, body, `content-type` and `cache-control` come back with the API's CORS |
 
 **The Crumbs routes (Sprint 34; V5-PROGRAM-SPEC 1.0 §9.3; Sprint 32's privacy review).** `POST /api/v1/crumbs/challenge`,
 `/balance` and `/redeem` go to the ledger (`services/ledger`, its loopback port) at `API_LEDGER_URL` (`off` by default:

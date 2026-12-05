@@ -8,8 +8,9 @@
 #
 # Usage, from the root of a clean checkout of the published commit:
 #   MAINNET_FEATURES=mainnet bash scripts/ci/verifiable-build.sh <empty output folder>
-# Writes brot_markets.so (default features: the devnet artifact), brot_markets.mainnet.so (--features
-# $MAINNET_FEATURES: the mainnet artifact), cpi_proxy.so (test-only, never published) and SHA256SUMS. Needs
+# Writes brot_markets.so (default features: the devnet artifact), brot_markets.mainnet.so (--no-default-features
+# --features $MAINNET_FEATURES: the mainnet artifact; since Sprint 44 the default features are the devnet build's
+# question expansion, which `mainnet` refuses), cpi_proxy.so (test-only, never published) and SHA256SUMS. Needs
 # Docker and solana-verify 0.5.2 (bash scripts/ci/install-pinned.sh solana-verify).
 # shellcheck source-path=SCRIPTDIR
 set -euo pipefail
@@ -64,9 +65,9 @@ build() {
   cp "target/deploy/$library.so" "$out/$name"
 }
 
-# 2. The three builds. The mainnet one passes the feature list and nothing else.
+# 2. The three builds. The mainnet one drops the default features and passes the feature list, nothing else.
 build brot_markets brot_markets.so
-build brot_markets brot_markets.mainnet.so -- --features "$features"
+build brot_markets brot_markets.mainnet.so -- --no-default-features --features "$features"
 build cpi_proxy cpi_proxy.so
 clean_target
 dirty="$(git status --porcelain --untracked-files=no)"

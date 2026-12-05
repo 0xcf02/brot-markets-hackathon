@@ -9,6 +9,7 @@
  *          Sprints 14–15 (2026-10-13) the five events of the referral, the contest and the sealed entry; 23; 43
  */
 import { EVENTS_FORNADA } from "./events-fornada";
+import { EVENTS_QUESTIONS } from "./events-questions";
 import { EVENTS_POOL } from "./events-pool";
 import { CAMPAIGN_OPENED, ENTRY_ADDED, EVENTS_V5 } from "./events-v5";
 import type { Layout } from "./layouts";
@@ -143,4 +144,6 @@ export const EVENTS: Record<string, { discriminator: number; layout: Layout }> =
   ...EVENTS_V5,
   ...EVENTS_FORNADA,
   ...EVENTS_POOL,
+  // Sprint 44: 45 to 65, the question expansion's (devnet build only; nothing emits them yet).
+  ...EVENTS_QUESTIONS,
 };

@@ -29,6 +29,7 @@ import {
   type PoolAccounts,
   type QuestionArgs,
 } from "./opening-accounts";
+import { withLedgerJoin } from "./ledger";
 import { campaignTail, ataAddress, withAccounts, type Usdc } from "./token-tail";
 
 export { DEFAULT_QUESTION_GRID_SECS } from "./opening-accounts";
@@ -55,7 +56,9 @@ type V1Opening = { coCreator?: CoCreator; usdc?: Usdc };
  * name theirs. The question marker is the PDA of the key the program computes (V5-PROGRAM-SPEC section 5.9) at the
  * config's `question_deadline_grid_secs` (`questionGridSecs`, 300 by default; a marker at any other address is
  * `PdaMismatch`). `DbcGraduated` also passes its pool's `PoolConfig`, read-only, after the ten listed accounts, and
- * `PoolPriceAverage` the pool's record, its token's mint and its two vaults (Sprint 43); no other kind does.
+ * `PoolPriceAverage` the pool's record, its token's mint and its two vaults (Sprint 43); no other kind does. It adds no `SetComputeUnitLimit`: a
+ * price opening's cost grows with its feed's place in the list, so a caller puts `openingComputeLimit()` (../opening-budget.ts) in front, as
+ * `prepareOpenCampaign` does.
  */
 export async function buildOpenCampaign(
   a: {
@@ -123,22 +126,27 @@ export async function buildJoinCampaign(a: {
   maxTurboLamports?: bigint;
   /** Sprint 29: a USDC campaign's mint; the tail pays from the baker's ATA. */
   usdc?: Usdc;
+  /** Sprint 55's fix round: an R3 campaign (a kind 19 Cake with the ledger flag): `LedgerRules` leads the tail, before a USDC tail. */
+  r3?: boolean;
 }): Promise<Instruction> {
-  const ix = getUserJoinCampaignInstruction({
-    baker: a.baker,
-    config: await configAddress(),
-    campaign: a.campaign,
-    vault: await vaultAddress(a.campaign),
-    entry: await entryAddress(a.campaign, a.baker.address),
-    metricAccount: a.metricAccount,
-    join: await joinAddress(a.campaign, a.baker.address, a.joinIndex),
-    solUsdPrice: SOL_USD_ACCOUNT,
-    side: a.side,
-    amount: a.amount,
-    minReturnBps: a.minReturnBps,
-    expectedEntryTotal: a.expectedEntryTotal,
-    maxTurboLamports: a.maxTurboLamports ?? 0n,
-  });
+  const ix = await withLedgerJoin(
+    getUserJoinCampaignInstruction({
+      baker: a.baker,
+      config: await configAddress(),
+      campaign: a.campaign,
+      vault: await vaultAddress(a.campaign),
+      entry: await entryAddress(a.campaign, a.baker.address),
+      metricAccount: a.metricAccount,
+      join: await joinAddress(a.campaign, a.baker.address, a.joinIndex),
+      solUsdPrice: SOL_USD_ACCOUNT,
+      side: a.side,
+      amount: a.amount,
+      minReturnBps: a.minReturnBps,
+      expectedEntryTotal: a.expectedEntryTotal,
+      maxTurboLamports: a.maxTurboLamports ?? 0n,
+    }),
+    a.r3,
+  );
   if (!a.usdc) return ix;
   return withAccounts(ix, await campaignTail(a.usdc, a.campaign, [await ataAddress(a.baker.address, a.usdc.mint)]));
 }

@@ -5,15 +5,19 @@
  *          to bakers, and the four dates (opened, entries closed, deadline, closed). Amounts in the campaign's
  *          currency. Pure, so the words are tested without a browser. Since 2026-11-13 a YES or NO the program
  *          settled as a refund (one side only, or nobody entered) is "Refunded" with the live page's rule, not "Paid".
- * Version: 0.2.0
- * Sprint:  11 (site: campaign page and entry); 12; the closed campaigns' history
+ * Version: 0.2.2 (Sprint 48: kind 19's result by its Cake route's names; 0.2.1, Sprint 46's fix round: the void's
+ *          reason by the campaign's kind)
+ * Sprint:  11 (site: campaign page and entry); 12; the closed campaigns' history; 46; 48
  */
 import { VoidReason } from "@brot/sdk/read";
 import type { ClosedCampaign } from "@brot/sdk/schemas";
 
+import { KIND_NAME } from "../campaigns/readings";
 import { figure, moneyOfApi, type Money } from "../usdc/money";
+import { voidReasonOf } from "./copy-clock-stake";
 import { STATES, VOID_REASON } from "./copy-states";
 import { utc } from "./format";
+import { kindAnswers, type AnswerNames } from "@/features/cake/view";
 
 export const CLOSED = {
   result: "Result",
@@ -37,13 +41,22 @@ export const CLOSED = {
   historyFailed: "This campaign's history could not be read right now.",
 } as const;
 
-const OUTCOME: Record<ClosedCampaign["outcome"], "YES" | "NO" | "Voided"> = { Yes: "YES", No: "NO", Void: "Voided" };
+/**
+ * A closed campaign's result word: kind 19's by its Cake route's names when given (Sprint 48), else the neutral pair,
+ * its Cake being released (red team H1).
+ */
+const outcomeOf = (outcome: ClosedCampaign["outcome"], kind: string, names?: AnswerNames | null): string =>
+  outcome === "Void" ? "Voided" : (names ?? kindAnswers(kind))[outcome === "Yes" ? "yes" : "no"];
 
-/** A void's public reason in the live page's words; `null` for a YES or NO, or a reason this site does not know. */
-export function voidWhy(reason: string | null): string | null {
+/**
+ * A void's public reason in the live page's words; `null` for a YES or NO, or a reason this site does not know. Since
+ * Sprint 46's fix round by the campaign's kind (the API's name), so kinds 9 and 10 carry their own `MissedWindow`.
+ */
+export function voidWhy(reason: string | null, kind?: string): string | null {
   if (reason === null) return null;
   const code = (VoidReason as unknown as Record<string, number | undefined>)[reason];
-  return code === undefined ? null : (VOID_REASON[code as VoidReason] ?? null);
+  if (code === undefined) return null;
+  return kind === undefined ? (VOID_REASON[code as VoidReason] ?? null) : voidReasonOf(KIND_NAME[kind] ?? kind, code);
 }
 
 const big = (value: string) => BigInt(value);
@@ -70,7 +83,8 @@ const at = (value: string | null) => (value === null ? CLOSED.unknownDate : utc(
 export type ClosedFacts = {
   money: Money;
   chip: "paid" | "refunded" | "void";
-  result: "YES" | "NO" | "Voided";
+  /** "YES", "NO" or "Voided"; on kind 19 its answers' names. */
+  result: string;
   why: string | null;
   /** A refund's rule in the live page's words; empty for a split or a void. */
   rule: readonly string[];
@@ -88,8 +102,8 @@ export type ClosedFacts = {
   dates: readonly (readonly [label: string, value: string])[];
 };
 
-/** The page's numbers and words for one closed campaign. */
-export function closedFacts(i: ClosedCampaign): ClosedFacts {
+/** The page's numbers and words for one closed campaign; `names`, a kind 19 campaign's from its Cake route. */
+export function closedFacts(i: ClosedCampaign, names?: AnswerNames | null): ClosedFacts {
   const money = moneyOfApi(i.currency);
   const f = (value: bigint) => figure(value, money);
   const [yes, no, prize, sponsor] = [
@@ -101,8 +115,8 @@ export function closedFacts(i: ClosedCampaign): ClosedFacts {
   return {
     money,
     chip: closedChip(i),
-    result: OUTCOME[i.outcome],
-    why: i.outcome === "Void" ? voidWhy(i.void_reason) : null,
+    result: outcomeOf(i.outcome, i.kind, names),
+    why: i.outcome === "Void" ? voidWhy(i.void_reason, i.kind) : null,
     rule: refundRule(i),
     paidLabel: closedChip(i) === "refunded" ? CLOSED.paidBack : CLOSED.paidOut,
     yes: f(yes),

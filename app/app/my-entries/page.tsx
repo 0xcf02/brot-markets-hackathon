@@ -5,11 +5,13 @@
  * Sprint:  09 (site shell, theme and wallet); 12 (content)
  */
 import { MyEntries } from "@/features/my-entries/my-entries";
+import { PotsMine } from "@/features/pot/pot-lists";
 
 export default function Page() {
   return (
     <section className="py-2">
       <MyEntries />
+      <PotsMine />
     </section>
   );
 }

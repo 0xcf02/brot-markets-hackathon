@@ -54,13 +54,13 @@ export async function startUsdcWorld(): Promise<UsdcWorld> {
   const sections = readInitSections("deploy/devnet/init-params.json");
   const plan = { authority: world.upgradeAuthority, admin: admin.address, feeRecipient: admin.address };
   await initializeConfig(rpc, world.upgradeAuthority, { ...plan, params, sections });
-  await setTeam(rpc, admin, admin, [team.address]);
+  await setTeam(rpc, admin, admin, [team.address], "local");
   const roles = {
     creditsAuthority: SYSTEM_PROGRAM_ID,
     houseOpener: SYSTEM_PROGRAM_ID,
     voucherAuthority: voucherAuthority.address,
   };
-  expectOk(await send(rpc, admin, [await buildSetRoles({ admin, roles })]), "admin_set_roles");
+  expectOk(await send(rpc, admin, [await buildSetRoles({ admin, roles, cluster: "devnet" })]), "admin_set_roles");
   const read = decodeGlobalConfig((await account(rpc, await configAddress()))!);
   const switches = { ...read.switches, featuresEnabled: read.switches.featuresEnabled | V1_SWITCHES };
   expectOk(await send(rpc, admin, [await buildSetSwitches({ admin, switches })]), "admin_set_switches");

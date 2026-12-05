@@ -15,13 +15,25 @@
  */
 import { creatorCanControl, ReaderKind } from "@brot/sdk/read";
 
+import { oncePerOpening } from "./api/cake-names";
 import type { Store } from "./db/store";
 
 /**
  * The creator's own entry (below); since Sprint 37 lane s37c, a switch flip (switch-alerts.ts) and a voucher reclaimed
- * while VOUCHER is off (voucher-alerts.ts).
+ * while VOUCHER is off (voucher-alerts.ts); since Sprint 46 lane qs, an event the indexer's cluster does not know,
+ * skipped (ingest.ts, keeper/src/unknown-events.ts), and since its fix round an undecodable one, which parks its
+ * signature and freezes its campaigns (parking.ts), and a live campaign whose P-1 byte the events did not rebuild
+ * (p1-check.ts); and since Sprint 49's fix round a kind 19 opening whose stored `CakeCreated` does not decode on a
+ * list (api/cake-names.ts: its item says `null` and the page answers; once per opening).
  */
-export type AlertKind = "creator_own_entry" | "switch_changed" | "voucher_reclaimed_off";
+export type AlertKind =
+  | "creator_own_entry"
+  | "switch_changed"
+  | "voucher_reclaimed_off"
+  | "unknown_event"
+  | "undecodable_event"
+  | "void_class_mismatch"
+  | "cake_unreadable";
 export type AlertDetail = Record<string, string | number | boolean | null>;
 export type Alerter = { alert(kind: AlertKind, key: string, detail: AlertDetail): boolean };
 
@@ -65,6 +77,10 @@ export function createAlerter(
     },
   };
 }
+
+/** The lists' `onCakeUnreadable`: one `cake_unreadable` alert per opening (api/cake-names.ts; runbook cake-unreadable.md). */
+export const cakeUnreadableAlert = (alerter: Alerter) =>
+  oncePerOpening((u) => void alerter.alert("cake_unreadable", `${u.campaign}:${u.opening}`, { ...u }));
 
 type CreatorEntry = {
   signature: string;

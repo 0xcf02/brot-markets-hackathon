@@ -2,9 +2,9 @@
  * Purpose: a LiteSVM world for the program's tests: the binary loaded, the clock set next to the
  *          captured Pyth prices, the upgrade authority recorded, funded wallets, and one `send`
  *          that returns the custom error code and the decoded events.
- * Version: 0.0.3
+ * Version: 0.0.4 (Sprint 45's fix round: other bytes, recorded, inside `withProgram`, ./setup-program.ts)
  * Sprint:  02 (pot core on Pinocchio); Sprint 03 lets a test set a price's posted slot; Sprint 05
- *          decodes the events through the SDK (tests/brot/sent-events.ts)
+ *          decodes the events through the SDK (tests/brot/sent-events.ts); 45
  */
 import { readFileSync } from "node:fs";
 
@@ -30,6 +30,8 @@ import { generatedSigner } from "@solana/kit-plugin-signer";
 import { BrotError, type BrotErrorName } from "./errors";
 import * as P from "./program";
 import { sentEvents, type Event } from "./sent-events";
+import { withLedgerRules } from "./ledger-rules-tail";
+import { loadOverride } from "./setup-program";
 
 /** Unix time the captured SOL/USD and BTC/USD devnet accounts were published (fixture index). */
 export const FIXTURE_PUBLISH_TIME = 1_791_216_173n;
@@ -42,7 +44,7 @@ export type World = { client: Client; upgradeAuthority: KeyPairSigner };
 
 export async function createWorld(): Promise<World> {
   const client = await makeClient();
-  client.svm.addProgramFromFile(P.PROGRAM_ID, P.PROGRAM_SO);
+  if (!loadOverride(client)) client.svm.addProgramFromFile(P.PROGRAM_ID, P.PROGRAM_SO);
   client.svm.warpToSlot(1n);
   setTime(client, START_TIME);
   client.svm.airdrop(client.payer.address, lamports(1_000n * P.SOL));
@@ -98,10 +100,7 @@ export const PRICE_OFFSETS = {
   postedSlot: 125,
 };
 
-/**
- * Writes a captured Pyth account at `address`, publish time moved to `START_TIME − 5` unless given,
- * with any field changed in memory (the fixture file itself is never edited).
- */
+/** Writes a captured Pyth account at `address`, publish time `START_TIME − 5` unless given, any field changed in memory. */
 export function setPriceAccount(
   client: Client,
   address: Address,
@@ -119,7 +118,10 @@ export function setPriceAccount(
     prevPublishTime?: bigint;
   } = {},
 ) {
-  const data = new Uint8Array(readFileSync(`tests/fixtures/${fixture}.bin`));
+  // `name@<64 hex>`: capture `name` as another feed (a race's fourth subject has none of its own).
+  const [name, asFeed] = fixture.split("@");
+  const data = new Uint8Array(readFileSync(`tests/fixtures/${name}.bin`));
+  if (asFeed) data.set(Buffer.from(asFeed, "hex"), PRICE_OFFSETS.feedId);
   const view = new DataView(data.buffer);
   view.setBigInt64(PRICE_OFFSETS.publishTime, change.publishTime ?? START_TIME - 5n, true);
   if (change.price !== undefined) view.setBigInt64(PRICE_OFFSETS.price, change.price, true);
@@ -140,8 +142,10 @@ export type Sent =
   | { ok: true; logs: string[]; events: Event[]; computeUnits: bigint }
   | { ok: false; logs: string[]; code: number | null; error: string };
 
-/** Sends `ixs` paid by the world's payer; signers ride on the instructions' account metas. */
-export async function send(w: { client: Client }, ixs: Instruction[]): Promise<Sent> {
+/** Sends `ixs` paid by the world's payer; signers ride on the instructions' account metas. `bare` sends them as built. */
+export async function send(w: { client: Client }, ixs: Instruction[], opts: { bare?: boolean } = {}): Promise<Sent> {
+  // The devnet build's `LedgerRules` accounts (./ledger-rules-tail.ts), unless the test asks for the instructions as built.
+  if (!opts.bare) ixs = await withLedgerRules(w.client.svm, ixs);
   const message = pipe(
     createTransactionMessage({ version: 0 }),
     (m) => setTransactionMessageFeePayerSigner(w.client.payer, m),

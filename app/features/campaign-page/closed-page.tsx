@@ -8,8 +8,8 @@
  *          (one side only, or nobody entered) says so, with the live page's rule, instead of "Paid". Since 2026-11-14 the
  *          connected wallet's paid win shows here too, with the Victory Screen (features/victory/closed-win.tsx). Since
  *          2026-11-17 the header ends with Share, its link naming this opening; none when the team unlisted it.
- * Version: 0.4.0 (Share; 0.3.0, the win)
- * Sprint:  11 (site: campaign page and entry); 12; the closed campaigns' history
+ * Version: 0.5.0 (Sprint 48: kind 19 named from its Cake route, features/cake/route-names.ts; 0.4.0, Share; 0.3.0)
+ * Sprint:  11 (site: campaign page and entry); 12; the closed campaigns' history; 48
  */
 "use client";
 
@@ -40,6 +40,8 @@ import { ClosedEscrow } from "./closed-escrow";
 import { KIND_NAME, PAGE, POT } from "./copy";
 import { SPONSOR } from "./copy-v5";
 import { utc } from "./format";
+import { kindAnswers } from "@/features/cake/view";
+import { useClosedCake } from "@/features/cake/route-names";
 
 const row = (label: string, value: string, testid?: string) => (
   <p className="cp-total" key={label}>
@@ -61,13 +63,15 @@ export function ClosedCampaignPage(props: {
   const { item } = props;
   const kind = kindName(item);
   const pool = TOKEN_KINDS.includes(item.kind) ? item.metric_account : null;
+  const cake = useClosedCake(item);
   const curves = useCurveTokens(pool ? [pool] : []);
   const [curve, token, unit] = pool
     ? [curves.nameOf(pool), curves.tokenOf(pool), curves.unitOf(pool)]
     : [null, null, null];
   const question = questionOf({
     ...{ kind: item.kind, direction: item.direction, feedIdHex: item.feed_id, target: item.target },
-    ...{ priceExponent: item.price_exponent, metricAccount: item.metric_account, accountName: curve },
+    ...{ priceExponent: item.price_exponent, metricAccount: item.metric_account },
+    accountName: curve ?? cake?.sentence ?? null,
     deadlineAt: BigInt(item.deadline_at),
     poolUnit: unit,
   });
@@ -76,13 +80,14 @@ export function ClosedCampaignPage(props: {
     ((kind === "price" || kind === "close" ? assetOf(item.feed_id) : null) ||
       (kind === "checkins" ? checkinEventOf(item.metric_account) : null) ||
       shortAddress(item.metric_account));
-  const f = closedFacts(item);
+  const f = closedFacts(item, cake?.names);
   const odds = chance(BigInt(item.pool_yes), BigInt(item.pool_no));
+  const names = cake?.names ?? kindAnswers(item.kind); // kind 19: its Cake route's names, else the neutral pair
   const side = (key: "yes" | "no", amount: string) => (
     <div key={key} className={key === "yes" ? "cp-side-yes" : "cp-side-no"}>
-      <small>{key.toUpperCase()}</small>
+      <small>{names[key]}</small>
       <strong className="num">{odds ? `${odds[key]}%` : "–"}</strong>
-      <span>{POT.onSide(amount, key.toUpperCase(), f.money)}</span>
+      <span>{POT.onSide(amount, names[key], f.money)}</span>
     </div>
   );
   const opened = `${
@@ -101,7 +106,7 @@ export function ClosedCampaignPage(props: {
         <div className="cp-eyebrow">
           <span className={`chip cp-kind kind-${kind}`}>
             <span aria-hidden="true">{KINDS[kind].tile}</span>
-            {KIND_NAME[kind]}
+            {cake?.kindName ?? KIND_NAME[kind]}
           </span>
           {token ? <TokenLabel token={token} className="cp-name" /> : <span className="cp-name">{name}</span>}
           <span className="cp-state">
@@ -145,6 +150,7 @@ export function ClosedCampaignPage(props: {
           no={Number(item.pool_no)}
           prize={Number(item.prize_lamports)}
           sponsor={Number(item.sponsor_prize_lamports)}
+          names={names}
         />
         {f.prize ? <p className="cp-prize">{POT.prize(f.prize, f.money)}</p> : null}
         {f.sponsor ? <p className="cp-prize">{SPONSOR.added(f.sponsor, f.money)}</p> : null}

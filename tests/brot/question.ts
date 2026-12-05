@@ -3,11 +3,11 @@
  *          SDK's pure-TypeScript `questionKey` (packages/sdk/src/read/math/question.ts), so a test that compares the two
  *          checks both against programs/brot-markets/src/math/question.rs; a marker written into the world; and the
  *          kit's `creator_cancel_campaign` (section 5.10).
- * Version: 0.0.1
- * Sprint:  24 (one campaign per question)
+ * Version: 0.0.2 (Sprint 46: kind 10 leaves the deadline out too)
+ * Sprint:  24 (one campaign per question); 46
  *
  * The bytes hashed, in order: the kind and the direction bytes, the metric account's 32 bytes, the target as i128
- * little-endian, the deadline rounded down to the grid as i64 little-endian (left out for the two epoch kinds), the
+ * little-endian, the deadline rounded down to the grid as i64 little-endian (left out for the epoch kinds), the
  * epoch as u64 little-endian, and the currency byte (0, `Sol`).
  */
 import { createHash } from "node:crypto";
@@ -60,7 +60,13 @@ export const onGrid = (deadlineAt: bigint, grid: number) => {
  * (StakePoolTvlAtLeast, StakeAtLeast) leave the deadline out (Ronaldo, 2026-10-25, the audit's F-2).
  */
 export function questionKeyOf(q: QuestionOf, grid = 300): Uint8Array {
-  const byEpoch = q.kind === P.ReaderKind.StakePoolTvlAtLeast || q.kind === P.ReaderKind.StakeAtLeast;
+  // Sprint 46: kind 10 (`StakeShareAtLeast`) is read in its epoch too (QUESTION-FORMATS-SPEC section 5.3).
+  const epochKinds: number[] = [
+    P.ReaderKind.StakePoolTvlAtLeast,
+    P.ReaderKind.StakeAtLeast,
+    P.ReaderKind.StakeShareAtLeast,
+  ];
+  const byEpoch = epochKinds.includes(q.kind);
   const hash = createHash("sha256")
     .update(Uint8Array.of(q.kind, q.direction))
     .update(getAddressEncoder().encode(q.metric) as Uint8Array)

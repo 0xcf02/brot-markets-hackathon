@@ -1,0 +1,729 @@
+{
+  "capturedAt": "2026-11-24T07:58:00.450Z",
+  "cluster": "devnet",
+  "rpc": "public",
+  "slot": 525722609,
+  "clock": {
+    "slot": "525722612",
+    "unixTimestamp": "1795507078"
+  },
+  "program": {
+    "id": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "programData": "GsqsJVPQFNF6WrTZ2aKnbWXqYDxxGMrUjL1Jhf7t3rZC",
+    "programDataSha256": "7192fdee594b15c48bff7e860cd63027fbce81f9cd7cca1107f3bfff06e4bfdf",
+    "programDataLength": 538341
+  },
+  "deployed": {
+    "slot": "521322055",
+    "sha256": "efd38c73232d8f40011588f58f7a993faebef34d680024a88b4ebaa421c9a827",
+    "length": 535368
+  },
+  "campaigns": [
+    {
+      "address": "YuzePxK9x3Bzady5QwBKWMSDywDhW24BL6nn1KbMh7n",
+      "kind": 0,
+      "status": 0,
+      "currency": 1,
+      "deadline": "1795577160",
+      "p1Byte": 0
+    },
+    {
+      "address": "2xVpdu1ix75FFL7aEgaYWAeeMnRMUYtrvn2QCzvdMwvz",
+      "kind": 1,
+      "status": 0,
+      "currency": 0,
+      "deadline": "1796070240",
+      "p1Byte": 0
+    },
+    {
+      "address": "4h6FYbK7f75c1vKxGdu83yWi2H31diLjxS1xbQGhMap9",
+      "kind": 1,
+      "status": 0,
+      "currency": 1,
+      "deadline": "1798001880",
+      "p1Byte": 0
+    },
+    {
+      "address": "4jGCtLLx55swmFYhMdiMvoQvfdCVtSMy1XGy4VKtYHCH",
+      "kind": 0,
+      "status": 0,
+      "currency": 0,
+      "deadline": "1796932380",
+      "p1Byte": 0
+    },
+    {
+      "address": "7Vh5ckTN9pDfEiMm6yzNsvFbqchLsFPdiaXaB1TuJSEP",
+      "kind": 0,
+      "status": 0,
+      "currency": 1,
+      "deadline": "1797119700",
+      "p1Byte": 0
+    }
+  ],
+  "accounts": {
+    "222yM6Hzivi1DRPnhJZ1V8tSBWkpn1xNhC6skmvmXsPQ": {
+      "role": "baker",
+      "owner": "11111111111111111111111111111111",
+      "lamports": "5143380277",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "2ntAJoGXFFtK8JsGNPk7tNMLapoZ4Qfqg82Gs24HbbNn": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "1bb5c690b8e9b0db41d051c2dcdc42f1e8651fda790fad55805715d8c428cdc2"
+    },
+    "2qqfb42aNyoUHLfKLmSCXL8QQ2jZHk8PMDA9LTpimvGt": {
+      "role": "vault",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "10354968639",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "2vorMdn4VubpkfwAmNAcJUcqM3F2GWa7Q3VSCpXhkeaf": {
+      "role": "vault-token",
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "lamports": "1488440",
+      "executable": false,
+      "length": 165,
+      "sha256": "3dc978e09a1c464f1cd4a4aa021aa8b6600e9d1d4401c0ef64fcde84fb394dd2"
+    },
+    "2wb75RN15sKmb1gmSobVnkgG9bAX9znT5DkA9VChN5g3": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "5163d9c2994791137b4b36a250d1898a1c078f50f5ddd78e353bc867d4f83035"
+    },
+    "2xVpdu1ix75FFL7aEgaYWAeeMnRMUYtrvn2QCzvdMwvz": {
+      "role": "campaign",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "5852160",
+      "executable": false,
+      "length": 1024,
+      "sha256": "dbc230356c25d14e4c6c6d88bc16ab48fe2319e75c28dda5ad7e014fd197a7a5"
+    },
+    "3m83pWFN37fvBYdDQacgKWEfq7yQMUFrUk7fe4cBNRdD": {
+      "role": "credits",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1300480",
+      "executable": false,
+      "length": 128,
+      "sha256": "8bca94d27a4bd9579a01cbdb0e95c8157a96e01e011f65e66df29ca8fb57557d"
+    },
+    "3YgAHrfPZ8zQyGWyKLS7nDpff8Rq3L6NrwzCGbRb3ArX": {
+      "role": "creator",
+      "owner": "11111111111111111111111111111111",
+      "lamports": "6573561265",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "3yuYByefHrZ6nSpPWaGPifr7yGZbMpSdvNLhaz4VjmQL": {
+      "role": "question",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1056640",
+      "executable": false,
+      "length": 80,
+      "sha256": "398b1cfe7ba8d58437959e1996f13555110729a43c27ddd6ce30571da70b098a"
+    },
+    "4h6FYbK7f75c1vKxGdu83yWi2H31diLjxS1xbQGhMap9": {
+      "role": "campaign",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "5852160",
+      "executable": false,
+      "length": 1024,
+      "sha256": "56ab78389f2f431d54795765c5e91077b2638f24c7d96c751940847829849839"
+    },
+    "4jGCtLLx55swmFYhMdiMvoQvfdCVtSMy1XGy4VKtYHCH": {
+      "role": "campaign",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "5852160",
+      "executable": false,
+      "length": 1024,
+      "sha256": "6b0d901037bfdb19e0af62cb36ada691d9d4fcee6c99a489ccb9bcfe936a1fff"
+    },
+    "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU": {
+      "role": "mint",
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "lamports": "497025905289",
+      "executable": false,
+      "length": 82,
+      "sha256": "54250a7dbeab49c6553d5b766b58982d1631f063423605c8919dc4a012e79401"
+    },
+    "5juo1Yjps1ZBuFHQpgr6DsxrmP4pATaqod7WACdFHjRX": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "88af3b7f958fa9a475cb44ead732dfee087a9102be12c9c5bb8c334ac9f6f320"
+    },
+    "5rDXSaTWFhX7C1cNbjdxzEdsMWTLso8JnDWjqLitWh9o": {
+      "role": "vault",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "650240",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "5XxBNeEXBg5h31Cofa5mAdXtZqS5JYoTU4L5EbMuzp1A": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "4bb2392bfa549cbf135fe8f72e98c096cc49ba3da6d1325fffcae60bd0c77f0b"
+    },
+    "65g8gPGkHH5Ss5YPJNCxRAa9dnvp37khzeY7tbbe3ntw": {
+      "role": "metric",
+      "owner": "rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp",
+      "lamports": "1823520",
+      "executable": false,
+      "length": 134,
+      "sha256": "4f15bb3ff4143467e5cdd9c64ff6248313e5468a24d16e972b27e5b1ad119a05"
+    },
+    "6bzs8FSTHN4KL1foTtYMFjJgj8pKfnrALLZdnebsvzCY": {
+      "role": "creator",
+      "owner": "11111111111111111111111111111111",
+      "lamports": "15183139178",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "6d3Buk7oFhVFZhsjKLMoQsn3fHSucj7bfRq1KY9v2jxm": {
+      "role": "payee-ata",
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "lamports": "1488440",
+      "executable": false,
+      "length": 165,
+      "sha256": "0ced0314887248f1fd43387461d880cca1792a9d4b6c5296b43ec64d49c7abe3"
+    },
+    "6jWb39nHi2vkYju9VnKyvm72NdrXLkVium1j8YnLJWbt": {
+      "role": "credits",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1300480",
+      "executable": false,
+      "length": 128,
+      "sha256": "1df10d31f45918ea5d733934a7bde0e66aab0a48b23f074b26dbad75a14438f8"
+    },
+    "6t4CFYTwYBnfHtEkDyjJLZWK6bVcxvSB7BzXXsiBmSsw": {
+      "role": "payee-ata",
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "lamports": "1488440",
+      "executable": false,
+      "length": 165,
+      "sha256": "3a080ef33fe4a7cb46024250f293f7c801a6841f902119c223788439c40fed5c"
+    },
+    "6t6zasn8cqsQemeGF2dkHZAqpDafAbaMxDBBs4uxjPuB": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "1769bc1ae5945d6559d69f2e6a4482417799283c1e2a462697b489c1518c9792"
+    },
+    "6vqXVzWJANukLUnCik4xcrkRRhFyZHNw4Gzk8oA91Ddj": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "835f006c6fb8cc1b20f4a73ca1486f83ce3f5ef5b5729ebc022ab30f44a8d812"
+    },
+    "72ALD2MvME35JTCWmRUSuvXnBGzR8VtXLdzAahSdHkZx": {
+      "role": "question",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1056640",
+      "executable": false,
+      "length": 80,
+      "sha256": "fdfc003f5575e84d22573bc3b32efb15554e97c297f1b01552f9cf77d110a8db"
+    },
+    "72kGp8w6Eh2jPHhA8m9xB2MPYu3AzLFseZvcmL9NrBwM": {
+      "role": "question",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1056640",
+      "executable": false,
+      "length": 80,
+      "sha256": "727a78c444b09547ac70618b684ca4b7d7cd0f8bc4287f22c121d2f7cb0b7343"
+    },
+    "77dgZC6CDEAYLHM1dpWCAC8Ccgw5ZoDA8hvhJy8iwgaX": {
+      "role": "entry",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1625600",
+      "executable": false,
+      "length": 192,
+      "sha256": "7c2f8e9397d1aacae76076f53c0cf59161368917605f07ae0be84b7a18704186"
+    },
+    "7AviUf9nL62mcxNbQGKm4nKDQnPjswo6c5MX4D57HmyE": {
+      "role": "metric",
+      "owner": "rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp",
+      "lamports": "1823520",
+      "executable": false,
+      "length": 134,
+      "sha256": "efa37977fbfa5e243d6da790ab0bed2caae487e9252ecc4411b90672e7fd1afe"
+    },
+    "7odryi4WfoMFHtv2eubdMgP1pqQMmdiXSK1N2tqZ2nRH": {
+      "role": "metric",
+      "owner": "rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp",
+      "lamports": "1823520",
+      "executable": false,
+      "length": 134,
+      "sha256": "d8f71432ea6122b0a5d4aa3e7e33edb044837144cad80f75ef9eb648fcc1d67b"
+    },
+    "7Vh5ckTN9pDfEiMm6yzNsvFbqchLsFPdiaXaB1TuJSEP": {
+      "role": "campaign",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "5852160",
+      "executable": false,
+      "length": 1024,
+      "sha256": "f20d79b63364751e96db661d2d0749ee985e95a13d0ee2305979be5f35df95cd"
+    },
+    "891cXsSxbYvJ8BS3DhA4PFDdjcyw9H7c2KYexsqffJpb": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "bc04de2a2b26f7d9f9d4ad2a2d9c4cc5a408eae4e0b25b0bcb692da07a31cdc8"
+    },
+    "8J5VKTwnPT8yJsoDc66kZNnZbYuy1om5AHZiwMrMNz23": {
+      "role": "entry",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1625600",
+      "executable": false,
+      "length": 192,
+      "sha256": "2bb3b1882beb187f287b95b28d7870115cdc02dd49b33baa6ce6223434134564"
+    },
+    "8S132QbuqCwuCLPaMazjqNRMaA1vLHxACBgXn5u4rXuF": {
+      "role": "vault-token",
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "lamports": "1488440",
+      "executable": false,
+      "length": 165,
+      "sha256": "254c28ad70bfa5c20a33c9983752db09b57fc36a49c33ee7d273b284984029f6"
+    },
+    "8SNcriL58GcSMxXAZ6vnjHDNuhLmsgFWMKMBibTWHMmM": {
+      "role": "entry",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1625600",
+      "executable": false,
+      "length": 192,
+      "sha256": "b7819ddb3518caa86a7740e3b981b918cfe5eabdcfe2557a15500c3d403de10a"
+    },
+    "9ioqi6sMapauKrXLPnJRzycyDTnL8Z4RQe1ZVQXXYeea": {
+      "role": "credits",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1300480",
+      "executable": false,
+      "length": 128,
+      "sha256": "1df1f4e018e090496cc1c422fab5a9b9d6e5b19a3d74a56004114522af6c4510"
+    },
+    "9SJysye8KeijcW5Dy3cvjabXg586NMD4xRsLpBPr44t3": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "6ed96a2529969f3ffc83340f760fed4af19a29abf92f2f9a91fc2c4b849e4b61"
+    },
+    "9uQmJZX7xourmvb1Awfc61rNSss6zc8zvnFQZ6MHFzud": {
+      "role": "creator",
+      "owner": "11111111111111111111111111111111",
+      "lamports": "6384538720",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "9ZbwQfhfN4Uct36yCYtWCVFoJB9NwvCPFKSM5yiQW1ha": {
+      "role": "entry",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1625600",
+      "executable": false,
+      "length": 192,
+      "sha256": "7a95f2da84e567adf4902aa6dbc938216c6283a6da4ba893b26405d741f3c209"
+    },
+    "A2DguYmzysCdPA6QLquLetACv3an2Lc9RSMa61sATCJQ": {
+      "role": "payee-ata",
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "lamports": "1488440",
+      "executable": false,
+      "length": 165,
+      "sha256": "fddd141cf6997ade9c5315dfc0d9b346a34f246cc9f6ca9322691577b5a23e26"
+    },
+    "A2zaFooi2GardzfWWzTdSz2eMxuH77yb3kyus2gzgw9Z": {
+      "role": "entry",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1625600",
+      "executable": false,
+      "length": 192,
+      "sha256": "083b8a93efbadb200b9a89cf1269dd1853713ae9bdcca725bfe28ea3efeb1770"
+    },
+    "AbZ31wW4EqJnxDAy93x9nM81X9Xv7FajApAegZjR7aNP": {
+      "role": "credits",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1300480",
+      "executable": false,
+      "length": 128,
+      "sha256": "12bee01e96e57975af9656b8cc479987a5dddb5a2f96297e2324f864d80f997e"
+    },
+    "AFWZiaWzXRaQSXCzPjBVPquWUrZr5QqMAp3xVJe1oJqj": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "361864adbd797cbf91188e66b8e53b118c18e03413ea7f3f9b9c4755f8d86640"
+    },
+    "AHDnPqcn4Bt4dB2w85hbKHDtVdWYSCEZ3UyPire8W1zy": {
+      "role": "question",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1056640",
+      "executable": false,
+      "length": 80,
+      "sha256": "4bc8ea210647bc4968f61cc98b9550144e311258feeb0045dd4e71797b4d1453"
+    },
+    "AJKXSj6GkGySDwMDgf6zugEaPsnymp2gXsLXHEjZTSYP": {
+      "role": "baker",
+      "owner": "11111111111111111111111111111111",
+      "lamports": "15272578707",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "Am3opyA8hEUsPC5PkQ9UTBTKySG6Bd3WxnXwn8Vr1WHT": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "0c54e959a2fde46e4742d9823435cf5a609cd86f44c173da7053491c83cf0500"
+    },
+    "At8FmityhyiC2x22bEG6rwgwwRiearBwPsoQRuWKbeb7": {
+      "role": "entry",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1625600",
+      "executable": false,
+      "length": 192,
+      "sha256": "e5148c4e861f58c6aa0c3c33b9eef8bae9458c44430847093f1c8f14c5ac5e87"
+    },
+    "AXF3ersiDF6qK5dtQ3kbL2Mpd9nV3RMx45Uw6qaadGud": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "8677477afc9bd8222483938b9f8150915084ce7300baa078f58c11b48dae820c"
+    },
+    "B1DGCiuGhEAGbehYYNfDX3LvvRqwjDsQHu7SzyFaEhwY": {
+      "role": "entry",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1625600",
+      "executable": false,
+      "length": 192,
+      "sha256": "0880a97dd61edd4200be74783a69ac082cd7ff9ba449b5f6be8980366e576b43"
+    },
+    "B6AZk8KQJQXmfsfQg5aWh5SoFWgkwAfn4vgnsxoRjwFn": {
+      "role": "credits",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1300480",
+      "executable": false,
+      "length": 128,
+      "sha256": "7462b38bb3c1b1247d655f06a43eebaef7c0868f3e14a9be79952cead0cdd0c6"
+    },
+    "BAirtmhwg3uqKiLR5bAN6JJAj7Lh1v5JPQgTAedtFWxN": {
+      "role": "config",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "5852160",
+      "executable": false,
+      "length": 1024,
+      "sha256": "8f1e870a2f3fad174e6bcdcccea423b1cf3fc22b7cf865d1ad17461b0449144d"
+    },
+    "BkC58ESPu52gCqAawYhvYmwzFnk3RNt7d2TphWGvnMTU": {
+      "role": "vault",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "21043040",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "C3e58QbYxmVtRB2SEJSEmbswbrcSF7ptLyxFecrXJd8q": {
+      "role": "baker",
+      "owner": "11111111111111111111111111111111",
+      "lamports": "9485659200",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "CaEUS6v1DaUyZ2tSkT2bn4h7qTRCGUm422EjHyHHmWxq": {
+      "role": "credits",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1300480",
+      "executable": false,
+      "length": 128,
+      "sha256": "3442cd932b41df36b6b7f802a10efc674bf37511eff039143226fade3e796ba7"
+    },
+    "CeehYWp5KFXpZyFx8kUarjv4PPPPSPaxiZAPN3qR5tFU": {
+      "role": "baker",
+      "owner": "11111111111111111111111111111111",
+      "lamports": "4996821360",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "CJZf8PTEAez1sEgmY9C6e1XgFyuknucNfmAgiZZAzkwe": {
+      "role": "vault",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "6069068618",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "CL7jayJAad1fnkPjBcEiq25PnMb4SU1Qc6TAMYcezg7q": {
+      "role": "entry",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1625600",
+      "executable": false,
+      "length": 192,
+      "sha256": "c2aab954d29fd3676a68e147349198011939116608232f2c4237c140c620d2f7"
+    },
+    "CnZkKNZVXXvDYeS9JoPTgvC9AuoiN1BqZAf7g8fbUm7d": {
+      "role": "fee-vault-token",
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "lamports": "1488440",
+      "executable": false,
+      "length": 165,
+      "sha256": "ad159e0b49253e8dcc88cb3d6c7a6f8842cabf317ec8272630be1a094b0d6fef"
+    },
+    "CoFFJ9szq8mmCXsJNhBsNuSReUmid1D6kzHW9UxktFry": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "55cc863ac8f85dc5bad88079209072619c12b6e6d7e878bcf4d1cc2e08534bfb"
+    },
+    "CQV5sCqAmcfUKnCNAkZCeRF8h5YQyz8RGABqwBLf7x4u": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "134eb8a271ce3cd55e43b2fc39cea730880bd26822439cff95e5d1bb5ba25e23"
+    },
+    "DGNhBP4NkHXyXQmDeXUyasSqAi9WTaRFjtj4GfikB3wd": {
+      "role": "metric",
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "lamports": "1066800",
+      "executable": false,
+      "length": 82,
+      "sha256": "509c8cf899be856a40aaa65346e5b5fe0198bad0b58e8574575d6ba22e0cc912"
+    },
+    "DGNMpN4QLUMKEWzqv2SwSCF1aDcioUUwkA6UTQ8WFWVZ": {
+      "role": "metric",
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "lamports": "1066800",
+      "executable": false,
+      "length": 82,
+      "sha256": "e7ee179a85cf265809f30e3ad44986267a1143d155f7b6923fbae2ebe7f9bdd0"
+    },
+    "Dh2RwMSwVdYzm41KXkvuVXnCEPGvcqLNekn12HjZvZzk": {
+      "role": "entry",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1625600",
+      "executable": false,
+      "length": 192,
+      "sha256": "101c9b6adbcc6baf9fe2a159e1ce868c71d32aca38dfa6199c5d9d671e1d4132"
+    },
+    "DyNjnWYr9RdqBSAKEWchT9Ze9ua9fPtcE3TGv9cGf4vF": {
+      "role": "baker",
+      "owner": "11111111111111111111111111111111",
+      "lamports": "2054512378",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "EFKCKQdSJSwTSKAE4Eb58UuJmmLxEpKztptQbdfWhESj": {
+      "role": "entry",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1625600",
+      "executable": false,
+      "length": 192,
+      "sha256": "af5dfb5cdfb4d89637cd6963f0b16998b6f66a4fee9f79f049f4c8256fa929bb"
+    },
+    "EgXhXfh1G1Cu5bjUBssoYyVQd3Bdgu7zL8P9dRKsY6ho": {
+      "role": "vault",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "650240",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "En2RMQ2ifFzLowD4UuX44TMHGmTSnu8RH8Di4jvrThbf": {
+      "role": "credits",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1300480",
+      "executable": false,
+      "length": 128,
+      "sha256": "fdece4003a79dc629fd76114e9e2fa3d7137b9f7bbeba512f173f21e234b239f"
+    },
+    "ETdVQ4DSvphy5gt67uB1x7DDrB8Vq1uiS4byxiAdt1H2": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "0a1ccd0dfc298953d05d89275795bc41a4d85eb9ca0b3b4177003f702ed15b00"
+    },
+    "F93aMhAn7imyVW98sX3E74hZKDTYd3Xmp4hSeb68FUNU": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "8b4551d41f5f052fe393eda2c549167f60ec1355ac29891f5c787307137e6dfc"
+    },
+    "FHahoPibXhBNiHnfFgQkTDAG9yNgnKp5Xg6QzQCfsMLr": {
+      "role": "entry",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1625600",
+      "executable": false,
+      "length": 192,
+      "sha256": "25ee17bc57d474a975dc7ca2e45c36b257d7e61e2f72ce915a897791d9c605c6"
+    },
+    "FHiKhpR6Egzd7znNYZPgNHxx7GSggnfjBp5EXJPBAs7t": {
+      "role": "credits",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1300480",
+      "executable": false,
+      "length": 128,
+      "sha256": "9d7228ae20e1cffdfdcbf0493817a09cf233d85535beabaede076cc189ba0766"
+    },
+    "FKbcR3wdvNVdVhzg9S8iWgW4VNdBhnajskh12Mb6jHoK": {
+      "role": "creator",
+      "owner": "11111111111111111111111111111111",
+      "lamports": "14449853057",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "Ft7TdZygDQmgd3ZRgbJf95WH9S4tsNPqF6H4ER1hggtV": {
+      "role": "fee-recipient",
+      "owner": "11111111111111111111111111111111",
+      "lamports": "10877755486",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "FXvdF53xa5mTqMoYghUv39Q9opegX2ihYBZs5ghyMWev": {
+      "role": "credits",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1300480",
+      "executable": false,
+      "length": 128,
+      "sha256": "b4a667a3ec132c58ff89d8da782ed8f23ee0a80b434fb8a21842d6f440538a1b"
+    },
+    "G4W9oryV9Rw3NB7TE7tyuKo5o3viC4HJaHQseibB9zXT": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "bfa4d57210a0ccabb8862e75caae7294052a320d9a1c908edcb17aefea5a1d40"
+    },
+    "GdYVJQmbV49roNxe9YvCGfdzicqxubhSJqNNZC7QQ7N7": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "921c15f0feaecec9dd8fd369416d6eb5e5a94cad65da3045ad46ad90a3878e39"
+    },
+    "GsqsJVPQFNF6WrTZ2aKnbWXqYDxxGMrUjL1Jhf7t3rZC": {
+      "role": "program-data",
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "lamports": "2735422520",
+      "executable": false,
+      "length": 538341,
+      "sha256": "7192fdee594b15c48bff7e860cd63027fbce81f9cd7cca1107f3bfff06e4bfdf"
+    },
+    "HAjwxUJVNjM4PQ5R2Ceb1xkWLcfX2fQ55sX2VeWGQ5q4": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "51ef4ec232f65e4923fb2663b07d2f619684166df609ae86d012435915829bff"
+    },
+    "Hnm1zZyTyPg7RgjZ8b23ceBJec3inwLodFN3LvMzfxpQ": {
+      "role": "vault-token",
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "lamports": "1488440",
+      "executable": false,
+      "length": 165,
+      "sha256": "24fd43602c2058c288fefcefb73f1d042dac23ed765a9dffdb8c8f0794e48ee1"
+    },
+    "Hr2EJ3tGAGS4S2EpooxvibJgN3vpcS2masfkVHqUBVDv": {
+      "role": "vault",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "650240",
+      "executable": false,
+      "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "HX8Xwdf4rN1uFTzseB5BCeEFKs2KFgXy8QfD5jGQugxM": {
+      "role": "credits",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1300480",
+      "executable": false,
+      "length": 128,
+      "sha256": "968745092d0b942d803cd80edca88a8861e6281a7dec2d8c248dee2c81cf6aa7"
+    },
+    "JDfEW5bFuaBGWmVQYewziED6jJQta42U8Pav2dmJvaoP": {
+      "role": "question",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1056640",
+      "executable": false,
+      "length": 80,
+      "sha256": "5e0aef38d586b5ae58543eaf6d008ea8cc16c04a23800ef2014991f6bb6bd3f8"
+    },
+    "krtEzC56xUjEYZy2UaasP6dQrB3RRTammAmKwRG47Qj": {
+      "role": "join",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "1463040",
+      "executable": false,
+      "length": 160,
+      "sha256": "2699b476f977f6226acf3b4f00f9388eb405fe9adebb18856435f5e999e485c2"
+    },
+    "SysvarC1ock11111111111111111111111111111111": {
+      "role": "clock",
+      "owner": "Sysvar1111111111111111111111111111111111111",
+      "lamports": "1169280",
+      "executable": false,
+      "length": 40,
+      "sha256": "67939f9cd84c00dc49dfacd1021b1dce63ff5ed4ea9a403da6a80777e3dc278f"
+    },
+    "SysvarRent111111111111111111111111111111111": {
+      "role": "rent",
+      "owner": "Sysvar1111111111111111111111111111111111111",
+      "lamports": "1009200",
+      "executable": false,
+      "length": 17,
+      "sha256": "e6833309a1b7d9ce57849bd64d1d5834144a14cbc659346a9fda424a3e7ae219"
+    },
+    "YuzePxK9x3Bzady5QwBKWMSDywDhW24BL6nn1KbMh7n": {
+      "role": "campaign",
+      "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+      "lamports": "5852160",
+      "executable": false,
+      "length": 1024,
+      "sha256": "e14efce29f99991bd6996a8b96e59e8e1da9792ac50085d841cbd4f133e3a83e"
+    }
+  }
+}

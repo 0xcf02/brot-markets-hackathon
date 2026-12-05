@@ -16,7 +16,8 @@ export const WIN = {
   called: "You called it.",
   yourEntry: (entered: string) => `your ${entered} entry`,
   whatYouPutIn: "what you put in",
-  artAlt: (coin: string) => `Baked, the Brot mascot, in a sack of flour, handing out ${coin} coins to cheering little loaves`,
+  artAlt: (coin: string) =>
+    `Baked, the Brot mascot, in a sack of flour, handing out ${coin} coins to cheering little loaves`,
   putIn: "You put in",
   turbo: (v: string) => `Turbo ${v}`,
   voucher: (v: string) => `voucher ${v}`,
@@ -25,6 +26,8 @@ export const WIN = {
   pot: "The pot",
   won: (side: string, day: string) => `${side} won · ${day}`,
   campaignHint: (kind: string) => `${kind} campaign · see how it settled`,
+  /** [PROP, Sprint 52] A pot is not called a campaign: its tile hint is the question's kind alone. */
+  potHint: (kind: string) => `${kind} · see how it settled`,
   see: "See your win",
   toastTitle: (net: string) => `You won ${net}`,
   toastText: (multiple: string, question: string) => `${multiple} what you put in · ${question}`,
@@ -56,11 +59,11 @@ export const SHARE = {
 
 /** The X post: it follows the chips, so nothing hidden on the image is in the text. */
 export function postText(
-  card: { net: string; multiple: string; question: string; outcome: string },
+  card: { net: string; multiple: string; question: string; outcome: string; outcomeWord?: string },
   show: Show,
   url: string,
 ): string {
   const amount = show.amount ? ` (${card.net})` : "";
-  const on = show.question ? ` on “${card.question}” ${card.outcome}` : "";
+  const on = show.question ? ` on “${card.question}” ${card.outcomeWord ?? card.outcome}` : "";
   return `Called it on Brot Markets — ${card.multiple} my entry${amount}${on}.\nSettled by the chain, not by an opinion.\n${url}`;
 }

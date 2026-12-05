@@ -83,7 +83,8 @@ describe("resolve refuses", () => {
 
   test("UnknownReaderKind: a stored kind no reader has", async () => {
     const { w, c } = await resolvable();
-    const unknown = await campaignOn(w, 9, c.metric, 1_000_000n);
+    // A kind byte past the devnet build's, 0 to 19 (Sprint 44).
+    const unknown = await campaignOn(w, 20, c.metric, 1_000_000n);
     await expectRefused(w, unknown, resolveIx(unknown), "UnknownReaderKind");
   });
 

@@ -25,6 +25,7 @@ export enum VoidReason {
   CreatorCancelled,
   PoolTooQuiet,
   PoolSwapsDisabled,
+  ExponentChanged,
 }
 
 export type VoidReasonArgs = VoidReason;

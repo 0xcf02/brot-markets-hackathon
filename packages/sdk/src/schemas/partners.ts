@@ -65,6 +65,21 @@ function highlightFits(from: unknown, until: unknown): boolean {
   return length > 0n && length <= BigInt(HIGHLIGHT_MAX_SECONDS);
 }
 
+/**
+ * A pot a partner opened (Sprint 52, carried from 51; lane qs's `PartnerWithPots`): named by its address, public chain data, and
+ * which opening of that address it is (a closed pot's address is opened again by the same question). Unlike a campaign, which the
+ * file names by id and opening time and never by address: whether a public Git file may carry a pot's address is Ronaldo's call.
+ */
+export const PartnerPotSchema = z
+  .object({
+    pot: z
+      .string()
+      .regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/, "a Solana address, base58, 32 to 44 characters")
+      .describe("The pot's address (its PDA), public chain data"),
+    opening: z.number().int().positive().describe("Which opening of that address: a positive whole number"),
+  })
+  .strict();
+
 export const PartnerSchema = z
   .object({
     partner: Slug.describe("A stable key for the partner: the partner report's file names start with it"),
@@ -79,6 +94,12 @@ export const PartnerSchema = z
       .array(PartnerCampaignSchema)
       .max(50)
       .describe("The partner's campaigns, each opened by a team key (P-3); empty for a sponsor with no campaign"),
+    pots: z
+      .array(PartnerPotSchema)
+      .max(50)
+      .nullable()
+      .optional()
+      .describe("The partner's pots (questions with several answers), by address and opening; absent or null for none"),
   })
   .strict();
 
@@ -88,6 +109,7 @@ export const PartnersFileSchema = z
   .superRefine((partners, ctx) => {
     const keys = new Set<string>();
     const campaigns = new Set<string>();
+    const pots = new Set<string>();
     partners.forEach((p, i) => {
       if (keys.has(p.partner))
         ctx.addIssue({ code: "custom", message: "a partner key appears twice", path: [i, "partner"] });
@@ -102,10 +124,17 @@ export const PartnersFileSchema = z
           });
         campaigns.add(key);
       });
+      (p.pots ?? []).forEach((pot, j) => {
+        const key = `${pot.pot}|${pot.opening}`;
+        if (pots.has(key))
+          ctx.addIssue({ code: "custom", message: "a pot belongs to one partner, once", path: [i, "pots", j] });
+        pots.add(key);
+      });
     });
   });
 
 export type PartnerCampaign = z.infer<typeof PartnerCampaignSchema>;
+export type PartnerPot = z.infer<typeof PartnerPotSchema>;
 export type Partner = z.infer<typeof PartnerSchema>;
 
 /** The checked list, or a thrown error naming the first problem's place (`partners[0].campaigns[1].highlightUntil`). */

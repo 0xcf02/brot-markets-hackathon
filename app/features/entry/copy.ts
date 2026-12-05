@@ -167,6 +167,7 @@ export const DONE = {
     "Your payout goes to your wallet after the result is read and the campaign's review window ends: Brot's service sends it, and anyone can send it too. No time is promised. You do not need to claim it, unless your wallet cannot hold it yet: then it waits for you to receive it.",
   transaction: "Transaction",
   landedNoSignature: "Your entry account shows the entry. The wallet did not return its signature.",
-  holdsNow: (yes: string, no: string) => `Your entry now holds YES ${yes} SOL and NO ${no} SOL.`,
+  holdsNow: (yes: string, no: string, names = { yes: "YES", no: "NO" }) =>
+    `Your entry now holds ${names.yes} ${yes} SOL and ${names.no} ${no} SOL.`,
   close: "Done",
 } as const;

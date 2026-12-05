@@ -11,6 +11,7 @@
 
 import { ArrowRight } from "lucide-react";
 
+import { useSideName } from "@/features/cake/answer-names";
 import { CopyButton } from "@/features/campaign-page/copy-button";
 import { exactSol } from "@/features/campaign-page/copy-states";
 import { sol4 } from "./amount";
@@ -42,8 +43,9 @@ export function ReviewHero({
   /** The wallet's entry here before this one. */
   before: bigint;
 }) {
-  const S = side.toUpperCase();
-  const O = side === "yes" ? "NO" : "YES";
+  const sideName = useSideName();
+  const S = sideName(side);
+  const O = sideName(side === "yes" ? "no" : "yes");
   const large = facts.large;
   const kept = large ? Math.min(1, Number(large.mine) / Number(large.small)) : 0;
   return (

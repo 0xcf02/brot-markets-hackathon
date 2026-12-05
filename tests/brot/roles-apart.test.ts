@@ -24,7 +24,7 @@ import { expectError, expectOk, fundedWallet, send } from "./setup";
 const NONE = P.SYSTEM_PROGRAM_ID;
 
 const setRolesIx = (w: RolesWorld, creditsAuthority: Address, houseOpener: Address, voucherAuthority: Address) =>
-  buildSetRoles({ admin: w.admin, roles: { creditsAuthority, houseOpener, voucherAuthority } });
+  buildSetRoles({ cluster: "devnet", admin: w.admin, roles: { creditsAuthority, houseOpener, voucherAuthority } });
 
 describe("role keys apart", () => {
   test("admin_set_roles refuses a role that is another role, a team key or the admin; zero roles repeat", async () => {
@@ -52,21 +52,24 @@ describe("role keys apart", () => {
     const w = await rolesWorld();
     for (const intruder of [w.opener.address, w.authority.address, w.admin.address]) {
       const team = [w.team.address, intruder];
-      expectError(await send(w, [await buildSetTeam({ admin: w.admin, team })]), "RoleOverlap");
+      expectError(await send(w, [await buildSetTeam({ cluster: "devnet", admin: w.admin, team })]), "RoleOverlap");
     }
-    expectOk(await send(w, [await buildSetTeam({ admin: w.admin, team: [w.team.address] })]));
+    expectOk(await send(w, [await buildSetTeam({ cluster: "devnet", admin: w.admin, team: [w.team.address] })]));
     // The transfer refuses a role key or a team key at once.
     for (const intruder of [w.authority.address, w.team.address]) {
-      expectError(await send(w, [await buildTransferAdmin({ admin: w.admin, newAdmin: intruder })]), "RoleOverlap");
+      expectError(
+        await send(w, [await buildTransferAdmin({ cluster: "devnet", admin: w.admin, newAdmin: intruder })]),
+        "RoleOverlap",
+      );
     }
     // A key named while apart, then made a role: the accept refuses it against the config it would write.
     const next = await fundedWallet(w);
-    expectOk(await send(w, [await buildTransferAdmin({ admin: w.admin, newAdmin: next.address })]));
+    expectOk(await send(w, [await buildTransferAdmin({ cluster: "devnet", admin: w.admin, newAdmin: next.address })]));
     expectOk(await send(w, [await setRolesIx(w, w.authority.address, next.address, NONE)]));
-    expectError(await send(w, [await buildAcceptAdmin({ newAdmin: next })]), "RoleOverlap");
+    expectError(await send(w, [await buildAcceptAdmin({ cluster: "devnet", newAdmin: next })]), "RoleOverlap");
     expect((await readConfig(w)).admin).toBe(w.admin.address);
     expectOk(await send(w, [await setRolesIx(w, w.authority.address, w.opener.address, NONE)]));
-    expectOk(await send(w, [await buildAcceptAdmin({ newAdmin: next })]));
+    expectOk(await send(w, [await buildAcceptAdmin({ cluster: "devnet", newAdmin: next })]));
     expect((await readConfig(w)).admin).toBe(next.address);
   });
 });
@@ -95,12 +98,16 @@ describe("the admin opens no campaign and judges none it created", () => {
 describe("a house campaign always has a judge", () => {
   test("the only team key cannot open a house campaign (NotHouseOpener); with a second team key it can", async () => {
     const w = await rolesWorld();
-    expectOk(await send(w, [await buildSetTeam({ admin: w.admin, team: [w.team.address] })]));
+    expectOk(await send(w, [await buildSetTeam({ cluster: "devnet", admin: w.admin, team: [w.team.address] })]));
     expectError((await tryHouseOpen(w, w.team)).sent, "NotHouseOpener");
     // The house opener judges nothing, so it needs no second key; a team key needs one left to judge.
     expectOk((await tryHouseOpen(w, w.opener)).sent);
     const second = await fundedWallet(w);
-    expectOk(await send(w, [await buildSetTeam({ admin: w.admin, team: [w.team.address, second.address] })]));
+    expectOk(
+      await send(w, [
+        await buildSetTeam({ cluster: "devnet", admin: w.admin, team: [w.team.address, second.address] }),
+      ]),
+    );
     expectOk((await tryHouseOpen(w, w.team)).sent);
   });
 });

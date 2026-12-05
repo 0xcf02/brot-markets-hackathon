@@ -10,8 +10,9 @@
  *          opening is no longer prepared since Sprint 25, which refuses it). No notice promises an automatic payout or a
  *          time. The web smoke checks the same on the built site.
  *          Filter: `bun test tests/ -t "every mandatory notice is on its screen"`.
- * Version: 0.3.1 (Sprint 25: no team key's sheet; 0.3.0, Sprint 19: the creation box and its review sheet)
- * Sprint:  13 (site: ranking, notices and copy); 19; 25
+ * Version: 0.3.3 (Sprint 46: the manipulable sentence on a burn's page too, FD 2026-11-24; 0.3.2, Sprint 44: on a stake
+ *          pool's page; 0.3.1, Sprint 25: no team key's sheet; 0.3.0, Sprint 19: the creation box and its review sheet)
+ * Sprint:  13 (site: ranking, notices and copy); 19; 25; 44; 46
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -122,6 +123,11 @@ describe("every mandatory notice is on its screen", () => {
     expect(header(burn)).toContain(notice("creator"));
     const price = await page((await injectState(w, "closed")).id);
     expect(header(price)).not.toContain(notice("creator"));
+    // Sprint 44: the manipulable sentence by source, on a stake pool's kind; since Sprint 46 on a burn's too, by the
+    // founder's answer for K1 [FD 2026-11-24, "all A"]; never on a price campaign's.
+    const pool = { ...burn, campaign: { ...burn.campaign, kind: P.ReaderKind.StakePoolTvlAtLeast } } as PageData;
+    const shows = (data: PageData) => header(data).includes(notice("manipulable"));
+    expect([shows(pool), shows(burn), shows(price)]).toEqual([true, true, false]);
   });
 
   test('in review, the rule that promises no time; paid and waiting, "Waiting for payout"; a wrong result\'s channel', async () => {

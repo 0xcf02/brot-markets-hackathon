@@ -8,9 +8,9 @@
  *          since Sprint 43 (icon, ticker, mint). A paid win's notification is the site-wide one (features/victory).
  *          Since 2026-11-14 the dashboard (dashboard.ts): filters, orders and the biggest win, never a loss; and the
  *          tabs to My campaigns and My wins (mine-tabs.tsx).
- * Version: 0.1.7 (2026-11-14: the dashboard and the tabs; 0.1.6, the win notification moved site-wide; 0.1.5, the
- *          Victory Screen's notification; 0.1.4, Sprint 43: the rows' tokens; 0.1.3, the fast first read)
- * Sprint:  12 (site: my entries and campaign states); the sixth kind's site; 43
+ * Version: 0.1.8 (Sprint 47: no demonstration as the biggest win; 0.1.7, 2026-11-14: the dashboard; 0.1.6, the win
+ *          notification site-wide; 0.1.5, the Victory Screen's; 0.1.4, Sprint 43: the rows' tokens; 0.1.3, the fast read)
+ * Sprint:  12 (site: my entries and campaign states); the sixth kind's site; 43; 47
  */
 "use client";
 
@@ -26,12 +26,13 @@ import { usdcText } from "@/features/usdc/money";
 import { TOKEN_KINDS, useCurveTokens } from "@/features/campaigns/curve-names";
 import { sentenceOf } from "@/features/campaigns/sentence";
 import { MINE } from "./copy";
-import { arrangeRows, bestWinOf, countsOf, type Filter, type Sort } from "./dashboard";
+import { arrangeRows, countsOf, type Filter, type Sort } from "./dashboard";
 import { BestWinStat, DashboardBar } from "./dashboard-bar";
 import { EntryRow } from "./entry-row";
 import { MineTabs } from "./mine-tabs";
 import type { Row } from "./model";
 import { useMyEntries } from "./use-my-entries";
+import { useBestWin } from "@/features/my-wins/demo-flags";
 
 const NO_ROWS: Row[] = [];
 const curvePool = (row: Row): string | null =>
@@ -80,8 +81,7 @@ export function MyEntries() {
   const [sort, setSort] = useState<Sort>("latest");
   const counts = useMemo(() => countsOf(rows), [rows]);
   const shown = useMemo(() => arrangeRows(rows, filter, sort), [rows, filter, sort]);
-  const best = useMemo(() => bestWinOf(rows), [rows]);
-
+  const best = useBestWin(rows);
   const head = (
     <header>
       <p className="t-kicker">{MINE.kicker}</p>

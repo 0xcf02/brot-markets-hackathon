@@ -57,13 +57,16 @@ await initializeConfig(rpc, keys["upgrade-authority"]!, {
   ...{ ...plan, feeRecipient: keys["fee-recipient"]!.address, params: readInitParams(INIT_FILE), sections },
 });
 const team = [keys["team-1"]!.address, keys["team-2"]!.address, keys["team-3"]!.address];
-await setTeam(rpc, keys.admin!, keys.admin!, team);
+await setTeam(rpc, keys.admin!, keys.admin!, team, "local");
 const roles = {
   creditsAuthority: keys["credits-authority"]!.address,
   houseOpener: keys["house-opener"]!.address,
   voucherAuthority: keys["voucher-authority"]!.address,
 };
-expectOk(await send(rpc, keys.admin!, [await buildSetRoles({ admin: keys.admin!, roles })]), "admin_set_roles");
+expectOk(
+  await send(rpc, keys.admin!, [await buildSetRoles({ admin: keys.admin!, roles, cluster: "devnet" })]),
+  "admin_set_roles",
+);
 log("brot-markets installed, the config initialized, a three-key team and the three roles set");
 
 const rows = Object.entries(keys).map(([name, s]) => `| ${name} | ${s.address} | keys/${name}.json |`);

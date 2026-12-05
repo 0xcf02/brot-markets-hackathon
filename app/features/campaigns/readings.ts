@@ -14,6 +14,7 @@ import {
   bandCrossesTarget,
   Direction,
   isRefusal,
+  ReaderKind,
   readLockedLiquidity,
   readMint,
   readMirrorDay,
@@ -22,6 +23,8 @@ import {
   type FetchedAccount,
 } from "@brot/sdk/read";
 
+import { CAKE_COPY, type Epochs } from "@/features/cake/copy";
+import { answerNamesOf, cakeEpochs, cakeOf, cakeSentence, type AnswerNames } from "@/features/cake/view";
 import { curveFacts } from "@/features/campaign-page/curve";
 import type { KindName } from "@/features/campaign-page/proof";
 import type { Card } from "./model";
@@ -36,6 +39,19 @@ export const KIND_NAME: Record<string, KindName> = {
   CheckinMirror: "checkins",
   PoolPriceAverage: "average",
   PriceAtClose: "close",
+  // Sprint 46: kinds 9 and 10 carry no reading on a card (the Clock is no account's bytes; a share is two syscalls).
+  ClockAtLeast: "clock",
+  StakeShareAtLeast: "stake-share",
+  // Sprint 47: kind 19's card reads its Cake for its answers' names and its sentence, not a value.
+  CakeAnswer: "cake",
+  // Sprint 55: kinds 11 to 15, 17 and 18 carry a counter's value on a card like a lock does; kind 16 has none (a closed reader).
+  DammV2FeesAtLeast: "damm-fees",
+  AmmLockedLpAtLeast: "amm-locked-lp",
+  ClmmFeesAtLeast: "clmm-fees",
+  DbcGraduatedWithin: "curve-within",
+  PepperGraduated: "pepper-curve",
+  KaminoVaultFeesAtLeast: "kamino-vault-fees",
+  HubBurnedAtLeast: "hub-burns",
 };
 
 export type Reading = {
@@ -46,6 +62,8 @@ export type Reading = {
   ifReadNow: "YES" | "NO" | null;
   /** A price's publish time (Unix seconds), so a later read is known to be a later update (home live-price.ts). */
   at?: number;
+  /** Sprint 47, kind 19: its two answers' names and its sentence, from its Cake (features/cake); no value is read. */
+  cake?: { answers: AnswerNames; sentence: string; epochs?: Epochs; kindName?: string };
 };
 
 export const kindName = (card: Pick<Card, "kind">): KindName => KIND_NAME[card.kind] ?? "price";
@@ -61,6 +79,14 @@ const verdict = (yes: boolean): "YES" | "NO" => (yes ? "YES" : "NO");
 
 /** The reading of `card` from its metric account, or null when there is none or the bytes are refused. */
 export function readingOf(card: Card, account: FetchedAccount | null): Reading | null {
+  if (card.kind === "CakeAnswer") {
+    const cake = cakeOf({ kind: ReaderKind.CakeAnswer }, account);
+    const named = {
+      ...{ answers: answerNamesOf(cake), sentence: cakeSentence(cake), epochs: cake ? cakeEpochs(cake) : undefined },
+      kindName: CAKE_COPY.kindOf(cake?.format), // Sprint 48 [FD 2026-11-24]: the kind named by its format
+    };
+    return { value: 0n, exponent: 0, ifReadNow: null, cake: named };
+  }
   if (!account || card.target === null) return null;
   const target = card.target;
   try {

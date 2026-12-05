@@ -81,11 +81,13 @@ describe("powers table", () => {
       .map((e) => e.name);
     expect(folders.sort()).toEqual([
       "admin",
+      "cakes",
       "campaigns",
       "credits",
       "entries",
       "fornada",
       "pool_window",
+      "pots",
       "prizes",
       "referral",
       "resolution",

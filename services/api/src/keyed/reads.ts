@@ -8,13 +8,15 @@
  *          with their outcome and final pools. Each list takes `state`, `limit` and `offset` as the public list does,
  *          an unknown parameter a 400; `results` takes only the resolved states. Every list carries `as_of_slot` and
  *          `chain_time`. Nothing here reads a wallet, a Crumbs balance or any private field: there is none in the
- *          snapshot.
- * Version: 0.1.0
- * Sprint:  38 (the open API with keys, built switched off)
+ *          snapshot. Since Sprint 49 the campaign's JSON is built by ../campaign-of.ts, the public routes' own helper,
+ *          so a kind 19 campaign carries `cake` here as there.
+ * Version: 0.1.1 (Sprint 49: the shared helper, `cake`; 0.1.0)
+ * Sprint:  38 (the open API with keys, built switched off); 49 (lane qs)
  */
+import { campaignOf } from "../campaign-of";
 import { toCampaign, type PublicCampaign } from "../dto";
 import { BadQuery, parseListQuery } from "../query";
-import type { Row, Snapshot } from "../snapshot";
+import type { Snapshot } from "../snapshot";
 import type { TeamLabels } from "../team-labels";
 import { keyedFail, keyedJson } from "./http";
 
@@ -50,13 +52,6 @@ export function keyedReadOf(path: string): { view: KeyedView; address: string | 
   const view = path.slice(1);
   return Object.hasOwn(VIEWS, view) ? { view: view as KeyedView, address: null } : null;
 }
-
-const campaignOf = (snap: Snapshot, row: Row, labels: TeamLabels | undefined) =>
-  toCampaign(row, {
-    teamLabel: labels?.labelOf(row.address.toString(), row.campaign.id, row.campaign.opensAt) ?? null,
-    sponsors: snap.sponsors?.get(row.address.toString()) ?? [],
-    team: snap.team?.map(String) ?? null,
-  });
 
 /**
  * The fix round: a read checked before the ledger counts it (no snapshot, a parameter where none is taken, no such

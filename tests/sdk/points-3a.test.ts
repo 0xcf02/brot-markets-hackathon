@@ -4,8 +4,9 @@
  *          side too small to pay the fees), whether a live account says so or its finalization did, scores nothing;
  *          the wallet that opened a burn, lock or stake campaign never scores on it, while the creator's other wallets
  *          cannot be told apart on-chain and still do. Filter: `bun test tests/ -t "leaderboard points rule"`.
- * Version: 0.1.1 (Sprint 43: the pool-price kind, which a creator can move, in the list of kinds)
- * Sprint:  13 (site: ranking, notices and copy); 43
+ * Version: 0.1.3 (Sprint 46's fix round: kind 9 is no creator's to move; 0.1.2, Sprint 44: kinds 9 to 19 pinned as the
+ *          creator's, a gap for the founders; 0.1.1, Sprint 43: the pool-price kind, in the list of kinds)
+ * Sprint:  13 (site: ranking, notices and copy); 43; 44; 46
  */
 import { describe, expect, test } from "bun:test";
 
@@ -50,11 +51,27 @@ describe("leaderboard points rule, the founder's answer 3a", () => {
   });
 
   test("the creator's own wallet never scores on a burn, lock, stake, graduation, check-in or pool-price campaign; on a price or closing-price one it does (3a)", () => {
-    expect(
-      [...Object.values(ReaderKind)]
-        .filter((k) => typeof k === "number")
-        .map((k) => creatorCanControl(k as ReaderKind)),
-    ).toEqual([false, true, true, true, true, true, true, true, false]);
+    const kinds = [...Object.values(ReaderKind)].filter((k): k is ReaderKind => typeof k === "number");
+    expect(kinds.filter((k) => k <= 8).map(creatorCanControl)).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
+    // Kinds 10 to 19 (Sprint 44, the devnet build's, none open): section 7.6 and the flows' 4.7.20 give the pot's
+    // ranking rule and no point for a house demonstration, but not whether a creator's own wallet scores on these
+    // kinds (a gap listed for the founders, Sprint 44's session log). Until they say, it scores on none of them.
+    // Kind 9, the Clock, since Sprint 46's fix round [REC]: nobody moves it (section 3.2), so its creator scores.
+    expect(kinds.filter((k) => k >= 9).map(creatorCanControl)).toEqual([false, ...Array(10).fill(true)]);
+    expect([creatorCanControl(ReaderKind.ClockAtLeast), creatorCanControl(ReaderKind.StakeShareAtLeast)]).toEqual([
+      false,
+      true,
+    ]);
     const events = [
       opened("burn", "maker", ReaderKind.SupplyAtMost),
       entry("burn", "maker", Side.Yes),

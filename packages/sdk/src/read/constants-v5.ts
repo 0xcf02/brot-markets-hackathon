@@ -4,7 +4,8 @@
  *          and the instructions the program still refuses with `InstructionNotBuilt`. ./constants.ts merges the
  *          account tables into its own. Mirrors programs/brot-markets/src/constants/v5.rs and state/*.rs; the
  *          contract tests compare them.
- * Version: 0.0.5 (Sprint 30: the Fornada built, out of `NOT_BUILT`; its vault's seed, its numbers, its ticket in the
+ * Version: 0.0.6 (Sprint 49: the pot's opening, joins, prize, review, contest and cancel built, out of `NOT_BUILT`;
+ *          0.0.5, Sprint 30: the Fornada built, out of `NOT_BUILT`; its vault's seed, its numbers, its ticket in the
  *          money-in list; 0.0.4, Sprint 26: the added prizes out of `NOT_BUILT`, `sponsor_add_prize` in the money-in list,
  *          `CREATOR_PRIZE_MAX_USD`; 0.0.3, Sprint 27: PRICE_FALLBACK, the one-hour ceiling, the seeder and the vouchers
  *          out of `NOT_BUILT`; 0.0.2, Sprint 25: the credits and the two free openings built)
@@ -110,8 +111,10 @@ export const SECTION_LIMITS_V5 = {
  * (6189) until their sprints. The signed-bytes summary never trusts one, so no preparation is `ok` for it. Built since:
  * `CreatorCancelCampaign` (Sprint 24); `CreditsSet`, `CreditsClose`, `UserOpenWithCredit` and `HouseOpenCampaign`
  * (Sprint 25); `SponsorAddPrize` and `SettleSponsorPrize` (Sprint 26); `SeederJoinCampaign`, `VoucherLoad`,
- * `UserJoinWithVoucher` and `VoucherReclaim` (Sprint 27); `AdminSetUsdc` (Sprint 29); the Fornada's five (Sprint 30):
- * none is left.
+ * `UserJoinWithVoucher` and `VoucherReclaim` (Sprint 27); `AdminSetUsdc` (Sprint 29); the Fornada's five (Sprint 30); the pot's tally,
+ * snapshot, settlements and close, 68 and 70 to 76 (Sprint 50).
+ * Sprint 44's scaffold (QUESTION-FORMATS-SPEC section 5.1): instructions 53 to 79 of the devnet build, all but 78,
+ * `AdminSetFormats`, which it builds; each sprint removes the names it builds: Sprint 55 built the last two, `LedgerPost` and `AdminSetLedger`.
  */
 export const NOT_BUILT: readonly string[] = [];
 

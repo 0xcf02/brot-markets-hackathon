@@ -3,18 +3,20 @@
  *          simulations, its sends, its status checks) runs against the program's binary with no port and no cluster.
  *          Answers are written as a node writes them (integers as JSON numbers, which Kit upcasts; errors as
  *          `{ InstructionError: [index, { Custom: code }] }`), then go through Kit's own response transformers.
- *          Landed transactions are recorded in the RPC's shape for `getSignaturesForAddress` and `getTransaction`; a
- *          `beforeSend` hook lets a test hold a send (two keepers at once); every method called is counted.
- * Version: 0.1.0
- * Sprint:  07 carry-over (the keeper's settlement, tested on LiteSVM)
+ *          Landed transactions are recorded in the RPC's shape for `getSignaturesForAddress` and `getTransaction`
+ *          (kit/landed-view.ts: since Sprint 48's fix round with their top-level instructions, as a node answers); a
+ *          `beforeSend` hook lets a test hold a send (two keepers at once); every method called is counted; the
+ *          transport itself is exposed, for a client that takes a URL (Sprint 48).
+ *          Since Sprint 50 every transaction the world lands is recorded, not only the keeper's: the world's own
+ *          `sendTransaction` is wrapped when the RPC is made.
+ * Version: 0.3.0 (Sprint 50: every landed transaction; 0.2.0, Sprint 48: the transport, the top-level instructions; 0.1.0)
+ * Sprint:  07 carry-over (the keeper's settlement, tested on LiteSVM); 48; 50
  */
 import {
   createSolanaRpcFromTransport,
-  getBase58Decoder,
   getBase58Encoder,
   getBase64Decoder,
   getBase64Encoder,
-  getCompiledTransactionMessageDecoder,
   getSignatureFromTransaction,
   getTransactionDecoder,
   type Address,
@@ -24,6 +26,7 @@ import { accountKeysOf, type RpcTransaction, type SolanaRpc } from "@brot/sdk/re
 
 import type { World } from "../../../../tests/brot/setup";
 import { simulationHandlers } from "../../../../tests/sdk/fake-simulate";
+import { landedView } from "./landed-view";
 
 type Handler = (params: any[]) => unknown;
 export type ChainRpc = {
@@ -38,6 +41,9 @@ export type ChainRpc = {
    */
   answer(method: string, handler: Handler): void;
   beforeSend?: (signature: string) => Promise<void>;
+  onCall?: (method: string) => void; // Sprint 53's fix round: each method as it is called (the call budget is fed from it, as main.ts's transport feeds it)
+  /** The JSON-RPC transport itself, for a test that serves it over HTTP to a client that takes a URL (Sprint 48). */
+  transport: (request: { payload: unknown }) => Promise<unknown>;
 };
 
 const big = (_: string, v: unknown) => {
@@ -93,6 +99,19 @@ export function chainRpc(w: World): ChainRpc {
   const extra = new Map<string, Handler>();
   const slot = () => w.client.svm.getClock().slot;
   const self: ChainRpc = {} as ChainRpc;
+  // Sprint 50: every transaction the world lands is recorded as a node would answer it, the test's own as well as the
+  // keeper's (a wallet's opening, a join), so the indexer can read the whole chain back through this RPC.
+  const svm = w.client.svm as unknown as { sendTransaction(tx: never): unknown };
+  const landOne = svm.sendTransaction.bind(svm);
+  svm.sendTransaction = (tx: never) => {
+    const result = landOne(tx);
+    if (!isFailedTransaction(result as never)) {
+      const signed = tx as unknown as { messageBytes: Uint8Array };
+      const signature = getSignatureFromTransaction(tx);
+      recorded.push(landedView(signature, signed.messageBytes, result, { slot: slot() }));
+    }
+    return result;
+  };
 
   const handlers: Record<string, Handler> = {
     ...(simulationHandlers(w) as unknown as Record<string, Handler>),
@@ -119,18 +138,23 @@ export function chainRpc(w: World): ChainRpc {
           : null;
       }),
     }),
-    getSignaturesForAddress: ([at]) =>
-      recorded
-        .filter((tx) => accountKeysOf(tx).includes(at))
-        .reverse()
-        .map((tx) => ({
-          signature: tx.transaction.signatures[0],
-          slot: BigInt(tx.slot),
-          err: tx.meta?.err ?? null,
-          memo: null,
-          blockTime: null,
-          confirmationStatus: "finalized",
-        })),
+    // Newest first, paged as a node pages: after `before`, down to (not including) `until`, at most `limit`.
+    getSignaturesForAddress: ([at, config]) => {
+      const sign = (tx: RpcTransaction) => tx.transaction.signatures[0];
+      let list = recorded.filter((tx) => accountKeysOf(tx).includes(at)).reverse();
+      const after = config?.before ? list.findIndex((tx) => sign(tx) === config.before) : -1;
+      if (after >= 0) list = list.slice(after + 1);
+      const stop = config?.until ? list.findIndex((tx) => sign(tx) === config.until) : -1;
+      if (stop >= 0) list = list.slice(0, stop);
+      return list.slice(0, Number(config?.limit ?? 1_000)).map((tx) => ({
+        signature: sign(tx),
+        slot: BigInt(tx.slot),
+        err: tx.meta?.err ?? null,
+        memo: null,
+        blockTime: null,
+        confirmationStatus: "finalized",
+      }));
+    },
     getTransaction: ([signature]) => {
       const tx = recorded.find((t) => t.transaction.signatures[0] === signature);
       return tx
@@ -148,36 +172,15 @@ export function chainRpc(w: World): ChainRpc {
     const failed = isFailedTransaction(result as never);
     const err = failed ? nodeError((result as unknown as { err(): unknown }).err()) : null;
     statuses.set(signature, { slot: slot(), err });
-    const compiled = getCompiledTransactionMessageDecoder().decode(tx.messageBytes);
-    if (!failed) recorded.push(landedView(signature, compiled, result));
     // The blockhash is kept, as a cluster keeps one valid for ~150 blocks: a transaction another keeper prepared
     // before this one landed still lands, or fails on the program's own checks (tests/site/fake-chain.ts does the same).
     return signature;
   }
 
-  function landedView(signature: string, compiled: any, result: unknown): RpcTransaction {
-    type Inner = { instruction(): { programIdIndex(): number; accounts(): Uint8Array; data(): Uint8Array } };
-    const inner = (result as { innerInstructions(): Inner[][] }).innerInstructions();
-    const innerInstructions = inner
-      .map((list, index) => ({
-        index,
-        instructions: list.map((item) => {
-          const ix = item.instruction();
-          const data = getBase58Decoder().decode(ix.data());
-          return { programIdIndex: ix.programIdIndex(), accounts: Array.from(ix.accounts()), data };
-        }),
-      }))
-      .filter((group) => group.instructions.length > 0);
-    return {
-      slot: slot(),
-      transaction: { signatures: [signature], message: { accountKeys: compiled.staticAccounts } },
-      meta: { err: null, innerInstructions },
-    } as RpcTransaction;
-  }
-
   const transport = async ({ payload }: { payload: unknown }) => {
     const { id, method, params } = payload as { id: number; method: string; params: any[] };
     calls.push(method);
+    self.onCall?.(method);
     const own = extra.get(method);
     const answered = own ? await own(params ?? []) : undefined;
     if (answered !== undefined) return { jsonrpc: "2.0", id, result: wire(answered) };
@@ -188,7 +191,7 @@ export function chainRpc(w: World): ChainRpc {
 
   Object.assign(self, {
     rpc: createSolanaRpcFromTransport(transport as never) as unknown as SolanaRpc,
-    calls,
+    ...{ calls, transport },
     setFees: (next: bigint[]) => void (fees = next),
     answer: (method: string, handler: Handler) => void extra.set(method, handler),
   });

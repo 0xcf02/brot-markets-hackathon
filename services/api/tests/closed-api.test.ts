@@ -67,6 +67,9 @@ describe("the read API and the closed campaigns", () => {
 
   test("with the forwarding off it is a 503 in the API's error shape", async () => {
     const answer = await ask(handler(null), "/api/v1/closed-campaigns");
-    expect([answer.status, (await answer.json()).error.code]).toEqual([503, "indexer_unavailable"]);
+    expect([answer.status, ((await answer.json()) as { error: { code: string } }).error.code]).toEqual([
+      503,
+      "indexer_unavailable",
+    ]);
   });
 });

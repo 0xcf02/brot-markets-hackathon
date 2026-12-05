@@ -6,13 +6,18 @@
  * @see https://github.com/codama-idl/codama
  */
 
+export * from "./cake";
 export * from "./campaign";
 export * from "./entry";
 export * from "./fornada";
 export * from "./globalConfig";
 export * from "./join";
+export * from "./ledgerRules";
 export * from "./openingCredits";
 export * from "./poolWindow";
+export * from "./pot";
+export * from "./potEntry";
+export * from "./potJoin";
 export * from "./prizeSponsor";
 export * from "./questionMarker";
 export * from "./referralLink";

@@ -2,8 +2,10 @@
  * Purpose: a campaign's public state (BR-05; TP 3.4.2): Open, Closed, In review, Paid or Void, computed
  *          by one function from what the program recorded and the CHAIN's time (the Clock sysvar, read
  *          with `readChainTime`), never the device's clock (A-7). Site, app and API all call it.
- * Version: 0.1.4 (Sprint 24: an unread stage 1 lapses the campaign's own `contest_stage2_secs` after its deadline)
- * Sprint:  05 (SDK); 14 (lane L14B); 24
+ * Version: 0.1.6 (Sprint 47: kind 19's Cake, `opts.cake`; 0.1.5, Sprint 46's fix round: the epoch kinds from
+ *          `measuredByEpoch`, kind 10 with them; 0.1.4, Sprint 24: an unread stage 1 lapses the campaign's own
+ *          `contest_stage2_secs` after its deadline)
+ * Sprint:  05 (SDK); 14 (lane L14B); 24; 46; 47
  *
  * | Public state | In the program |
  * |---|---|
@@ -15,7 +17,9 @@
  *
  * "Closed" has no transaction: it comes from the clock and the reader. The epoch kinds know it from the
  * clock alone; the other kinds need the metric account (`outcomeKnowable`, ./knowable.ts), passed in as
- * `outcomeKnowable` by a caller that read it. A contest stays "In review" (TP 3.4.2): at stage 1 the reading
+ * `outcomeKnowable` by a caller that read it; a kind 19 campaign's Cake, passed as `cake`, gives its lock itself: Closed
+ * by `outcomeKnowable` once the Cake is no longer open, by `epochStarted` once a pool's measured epoch locks it
+ * (./cake.ts, `locked`). A contest stays "In review" (TP 3.4.2): at stage 1 the reading
  * is run again (a matching re-read pays only after its 24 hours, during which a team key may send it to stage 2; a
  * stage 1 nobody re-reads lapses 48 hours after it), at stage 2 the admin confirms or voids before the deadline, and
  * from the lapse on the stored result stands and finalize may run: at most the review window and 72 hours after the
@@ -23,6 +27,10 @@
  */
 import { ContestStage, Outcome, ReaderKind, Status } from "./constants";
 import type { Campaign } from "./accounts";
+import type { Cake } from "../idl/generated/accounts";
+import { cakeLocked } from "./cake";
+import { CakeState } from "../idl/generated/types";
+import { measuredByEpoch } from "./math/question";
 import type { ChainTime } from "./rpc";
 
 export type PublicState = "Open" | "Closed" | "InReview" | "Paid" | "Void";
@@ -60,7 +68,8 @@ export type PublicView = {
   asOf: ChainTime;
 };
 
-const epochKind = (kind: ReaderKind) => kind === ReaderKind.StakePoolTvlAtLeast || kind === ReaderKind.StakeAtLeast;
+/** The kinds read in a named epoch (`measured_by_epoch`): kinds 3, 4 and, since Sprint 46, 10, Closed once it starts. */
+const epochKind = (kind: ReaderKind) => measuredByEpoch(kind);
 
 /** A contested campaign's stage, its deadline, when it lapses and whether it has at chain time `chain`. */
 function contestOf(campaign: Campaign, chain: ChainTime) {
@@ -78,11 +87,19 @@ function contestOf(campaign: Campaign, chain: ChainTime) {
   return { contestStage, contestEndsAt, contestTimelockEndsAt, contestEscalable, contestLapsesAt, contestLapsed };
 }
 
+type CakeLock = Pick<Cake, "state" | "content" | "subjects" | "subjectCount">;
+
+/** Sprint 47: why a kind 19 campaign's Cake closes its entries now, or `null` (and for any other kind). */
+function cakeClosed(campaign: Campaign, chain: ChainTime, cake: CakeLock | undefined) {
+  if (campaign.kind !== ReaderKind.CakeAnswer || cake === undefined || !cakeLocked(cake, chain.epoch)) return null;
+  return cake.state === CakeState.Open ? ("epochStarted" as const) : ("outcomeKnowable" as const);
+}
+
 /** The public state of `campaign` at chain time `chain`. Throws on a status the program never writes. */
 export function publicState(
   campaign: Campaign,
   chain: ChainTime,
-  opts: { outcomeKnowable?: boolean } = {},
+  opts: { outcomeKnowable?: boolean; cake?: CakeLock } = {},
 ): PublicView {
   const base = {
     closedBecause: null,
@@ -104,9 +121,7 @@ export function publicState(
           ? "entriesClosed"
           : epochKind(campaign.kind) && chain.epoch >= campaign.epoch
             ? "epochStarted"
-            : opts.outcomeKnowable
-              ? "outcomeKnowable"
-              : null;
+            : (cakeClosed(campaign, chain, opts.cake) ?? (opts.outcomeKnowable ? "outcomeKnowable" : null));
       return { ...base, state: closedBecause ? "Closed" : "Open", closedBecause, asOf: chain };
     }
     case Status.InReview:

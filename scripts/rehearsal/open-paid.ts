@@ -31,7 +31,7 @@ import {
   SOL_USD_ACCOUNT,
 } from "@brot/sdk/read";
 import { loafTier, openingParams } from "@brot/sdk/read";
-import { buildOpenCampaign, randomCampaignId } from "@brot/sdk/tx";
+import { buildOpenCampaign, openingComputeLimit, randomCampaignId } from "@brot/sdk/tx";
 
 import { act, runCli, type TeamContext } from "../team/common";
 import { deadlineOf, feedHex, type TeamCampaign } from "../team/open";
@@ -105,7 +105,8 @@ export async function openPaid(ctx: TeamContext, spec: PaidCampaign, cluster: "m
   };
   const metricAccount: Address | undefined = spec.metric ? address(spec.metric) : undefined;
   const ix = await buildOpenCampaign({ creator: ctx.signer, args, metricAccount });
-  const done = await act(ctx, "user_open_campaign (paid)", [ix]);
+  // Sprint 56: behind the opening's own compute-unit limit (SDK opening-budget.ts): the cost grows with the feed's place in the list.
+  const done = await act(ctx, "user_open_campaign (paid)", [openingComputeLimit(), ix]);
   if (done.sent) {
     const stored = decodeCampaign((await account(ctx.rpc, campaign))!);
     console.log(

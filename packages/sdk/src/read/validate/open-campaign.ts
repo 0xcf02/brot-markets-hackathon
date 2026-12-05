@@ -3,19 +3,21 @@
  *          sections 5.1, 5.4, 5.9, 5.11 and 5.12) for the preview: from the arguments, the config, the chain's clock
  *          and the accounts the opening reads, the first refusal the program would return, in its order, with its
  *          error and row; or what the opening will store and charge. The program decides (A-10).
- * Version: 0.4.0 (Sprint 37b: V1's currency and co-creator, ./open-v1.ts; 0.3.1, 2026-10-26: the admin refused; 0.3.0,
- *          Sprint 25: a team key refused, and `Tier.None` with it; 0.2.0, Sprint 24: the tier, the marker)
- * Sprint:  05 (SDK); 24; 25; 37b
+ * Version: 0.6.0 (Sprint 46: kinds 9 and 10, the formats section's gate, ../formats.ts; 0.5.1, Sprint 45's fix round:
+ *          the input and verdict types in ./open-types.ts; 0.5.0, Sprint 45: P-1c's window, ./open-schedule.ts; 0.4.1,
+ *          Sprint 44: the cluster by `clusterFromName`; 0.4.0, Sprint 37b: V1's currency and co-creator)
+ * Sprint:  05 (SDK); 24; 25; 37b; 44; 45; 46
  *
  * Order, as programs/brot-markets/src/instructions/campaigns/open_campaign.rs runs it: the argument sizes (row 9);
  * row 1's byte; the canonical arguments and the feed list; the tier byte and the currency byte; the config: no team
  * key (a team key opens only house campaigns), not the admin, row 8's pause, the kind's switch; a paid tier the table
- * offers; the terms the creator saw; V1's co-creator and currency; row 5 from the schedule, entries closing after
- * now; rows 2 to 4 in the kind's reader; row 7, the SOL/USD price (none for USDC), the payment and the minimum
- * entry; row 10, the new campaign and vault; the question marker. tests/sdk/validate-open-*.test.ts feed the program's
- * own refused cases to both, the slot and data-format ones aside (the SDK's builders cannot produce them).
+ * offers; the terms the creator saw; V1's co-creator and currency; for kinds 9 and 10 the formats section set and
+ * both public bits (`flow::check_question`'s first step, Sprint 46); row 5 from the schedule, entries closing after
+ * now, gold and equities inside their weekday window (Sprint 45, the devnet build's); rows 2 to 4 in the kind's
+ * reader; row 7, the SOL/USD price (none for USDC), the payment and the minimum entry; row 10, the new campaign and
+ * vault; the question marker. tests/sdk/validate-open-*.test.ts feed the program's own refused cases to both.
  */
-import { BrotRefusal, isRefusal, refuse } from "../errors";
+import { isRefusal, refuse } from "../errors";
 import {
   Currency,
   DBC_MIN_GRADUATION_LAMPORTS,
@@ -26,19 +28,12 @@ import {
   SYSTEM_PROGRAM_ID,
   Tier,
 } from "../constants";
-import { isTeamKey, tierTerms, type GlobalConfig } from "../accounts";
+import { isTeamKey, tierTerms } from "../accounts";
 import { questionAddress, sponsoredPriceAddress } from "../pdas";
-import { MAINNET_EPOCH_SCHEDULE, type EpochSchedule } from "../chain/epoch";
+import { MAINNET_EPOCH_SCHEDULE } from "../chain/epoch";
 import { questionKey } from "../math/question";
-import { checkDuration, entriesCloseAt, reviewWindowSecs } from "../math/schedule";
-import {
-  chargeAt,
-  minEntryLamports,
-  readSolUsdPrice,
-  type ChainClock,
-  type FetchedAccount,
-  type Payment,
-} from "../quote";
+import { checkOpeningTime } from "./open-schedule";
+import { chargeAt, minEntryLamports, readSolUsdPrice } from "../quote";
 import {
   canonicalArguments,
   checkArgumentSizes,
@@ -49,74 +44,32 @@ import {
   type OpenArgs,
 } from "./open-rules";
 import { validateKind } from "./kinds";
-import { absent, requireCreatable, requireNewQuestion, type AccountShape } from "./open-accounts";
+import { absent, requireCreatable, requireNewQuestion } from "./open-accounts";
 import { checkV1Opening, chargeUnits, minEntryUnits, openingCurrency } from "./open-v1";
 import { rowOf } from "./rows";
-import type { FeedCluster } from "../feeds";
+import { clusterFromName } from "../clusters";
+import { requireFormatsForOpening } from "../formats";
+import { viewCake } from "../cake";
+import { cakeOfOpening, storedContentHash } from "./cake-open";
+import { cakeOpening, reviewFloor } from "./cake-opening";
+import type { OpenCampaignCheck, OpenCampaignCheckInput } from "./open-types";
 
 export type { OpenArgs } from "./open-rules";
-
 export type { AccountShape } from "./open-accounts";
-
-export type OpenCampaignCheckInput = {
-  /** The signing wallet: a team key is refused (`TeamKeyOpensHouse`); it opens only house campaigns (Sprint 25). */
-  signer: string;
-  args: OpenArgs;
-  /** The decoded `GlobalConfig`, or `null` if it does not exist. */
-  config: GlobalConfig | null;
-  /** The chain's clock (Clock sysvar), never the device's (A-7). */
-  clock: ChainClock & { epoch: bigint };
-  /** The account placed in the metric slot, as fetched (`null`: it does not exist). */
-  metricAddress: string;
-  metric: FetchedAccount | null;
-  /** The sponsored SOL/USD account as fetched (`null`: it does not exist). Read at every opening. */
-  solUsd: FetchedAccount | null;
-  /** The campaign PDA and its vault as they stand now (row 10). */
-  campaignAccount: AccountShape;
-  vaultAccount: AccountShape;
-  /** The question marker's PDA as it stands now (section 5.9): an existing marker is a duplicate question. */
-  questionAccount: AccountShape;
-  /** The build of the target cluster: its feed list and its floor on a curve's threshold (85 SOL; 1 SOL in a drill). */
-  build?: { feeds?: FeedCluster; dbcMinGraduationLamports?: bigint };
-  epochSchedule?: EpochSchedule;
-  /** `StakeAtLeast` only: the vote account's stake in the current epoch. */
-  voteStake?: bigint | null;
-  /** `DbcGraduated` only: the account placed after the ten slots (the pool's config), as fetched (`null`: absent). */
-  curveConfigAddress?: string;
-  curveConfig?: FetchedAccount | null;
-  /** `PoolPriceAverage` only: the pool's record, its token's mint and its two vaults, as fetched (Sprint 43). */
-  poolAccounts?: readonly FetchedAccount[];
-  /** Sprint 37b: whether a named co-creator signs in its slot (`CoCreatorNotSigner`); true unless said. */
-  coCreatorSigns?: boolean;
-};
-
-/** What the opening will store and charge, or the first refusal with its row of TP 3.4.10. */
-export type OpenCampaignCheck =
-  | {
-      ok: true;
-      tier: Tier;
-      /** Sprint 37b: the opening's currency; a USDC one's payment and minimum entry are in units. */
-      currency: Currency;
-      entriesCloseAt: bigint;
-      reviewWindowSecs: number;
-      minEntryLamports: bigint;
-      priceExponent: number;
-      payment: Payment;
-      /** The question's key and its marker's address (section 5.9). */
-      questionKey: Uint8Array;
-      question: string;
-    }
-  | { ok: false; refusal: BrotRefusal; row: number | null };
+export type { OpenCampaignCheck, OpenCampaignCheckInput } from "./open-types";
 
 async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaignCheck, { ok: true }>> {
   const { args, config, clock } = input;
   const build = input.build ?? {};
+  const cluster = clusterFromName(build.feeds);
   checkArgumentSizes(args);
-  const kind = openingKind(args.kind);
-  const direction = canonicalArguments(kind, args, build.feeds ?? "devnet");
+  const kind = openingKind(args.kind, cluster);
+  const direction = canonicalArguments(kind, args, cluster);
   const tier = openingTier(args.tier);
   const currency = openingCurrency(args.currency);
   if (config === null) return refuse("WrongOwner");
+  // Sprint 47: kind 19's `cake_create` runs first in its transaction, so its refusals come first (./cake-open.ts).
+  const cake = args.kind === ReaderKind.CakeAnswer ? await cakeOfOpening(input, config, cluster) : null;
   // A team key opens only house campaigns (Sprint 25, P-3): `house_open_campaign`, never this opening.
   if (isTeamKey(config, input.signer)) refuse("TeamKeyOpensHouse");
   // The admin opens no campaign (2026-10-26): the key that decides a contest never created what it decides.
@@ -126,14 +79,12 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
   requireTierOffered(tier, config.tiers.count);
   if (args.expectedParamsVersion !== config.paramsVersion) refuse("CreationParamsChanged");
   checkV1Opening(config, input.signer, args, currency, input.coCreatorSigns);
-  const now = clock.unixTimestamp;
-  checkDuration(now, args.deadlineAt, config.schedule);
-  const closeAt = entriesCloseAt(now, args.deadlineAt, config.schedule);
-  if (closeAt <= now) refuse("ScheduleOutOfRange");
-  const review = reviewWindowSecs(now, args.deadlineAt, config.schedule);
+  // Sprint 46 (section 12): kinds 9 and 10 need the formats section set, and a wallet's opening their public bits.
+  requireFormatsForOpening(kind, config, false);
+  const { closeAt, review } = checkOpeningTime(cluster, kind, args, config.schedule, clock.unixTimestamp);
   const priceExponent = validateKind({
     kind,
-    metric: input.metric ?? absent(input.metricAddress),
+    metric: cake?.metric ?? input.metric ?? absent(input.metricAddress),
     sponsoredAddress: readsFeed(kind) ? await sponsoredPriceAddress(args.feedId) : null,
     feedId: args.feedId,
     direction,
@@ -144,10 +95,11 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
     clock,
     epochSchedule: input.epochSchedule ?? MAINNET_EPOCH_SCHEDULE,
     voteStake: input.voteStake ?? null,
+    clusterStake: input.clusterStake ?? null,
     curveConfig:
       input.curveConfigAddress === undefined ? null : (input.curveConfig ?? absent(input.curveConfigAddress)),
     dbcMinGraduationLamports: build.dbcMinGraduationLamports ?? DBC_MIN_GRADUATION_LAMPORTS.real,
-    mainnetBuild: (build.feeds ?? "devnet") === "mainnet",
+    mainnetBuild: cluster === "mainnet",
     pool:
       kind === ReaderKind.PoolPriceAverage
         ? {
@@ -156,10 +108,14 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
             solUsd: () => readSolUsdPrice(input.solUsd ?? absent(SOL_USD_ACCOUNT), clock, config.params),
             usdcMint: config.usdcMint === SYSTEM_PROGRAM_ID ? null : config.usdcMint,
             entriesCloseAt: closeAt,
-            mainnetBuild: (build.feeds ?? "devnet") === "mainnet",
+            mainnetBuild: cluster === "mainnet",
           }
         : null,
   });
+  // Sprint 47: kind 19's Cake, the would-be one or the metric account given, read as `cake_opening.rs` reads it.
+  const cakeNow =
+    cake?.cake ?? (kind === ReaderKind.CakeAnswer ? viewCake(input.metric ?? absent(input.metricAddress)) : null);
+  if (cakeNow) cakeOpening(cakeNow, { currency, house: false, opener: input.signer, config });
   // Sprint 37b: a USDC opening reads no SOL/USD price; its charge and minimum are in units (`usdc_payment`).
   const usdc = currency === Currency.Usdc;
   const price = usdc ? null : readSolUsdPrice(input.solUsd ?? absent(SOL_USD_ACCOUNT), clock, config.params);
@@ -173,7 +129,10 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
   requireCreatable(input.campaignAccount);
   requireCreatable(input.vaultAccount);
   const key = questionKey(
-    { ...args, kind, direction, metricAccount: input.metricAddress, currency },
+    {
+      ...{ ...args, kind, direction, metricAccount: input.metricAddress, currency },
+      contentHash: cake?.contentHash ?? (cakeNow ? storedContentHash(cakeNow) : undefined),
+    },
     config.schedule.questionDeadlineGridSecs,
   );
   requireNewQuestion(input.questionAccount);
@@ -182,7 +141,8 @@ async function check(input: OpenCampaignCheckInput): Promise<Extract<OpenCampaig
     tier,
     currency,
     entriesCloseAt: closeAt,
-    reviewWindowSecs: review,
+    // Sprint 55: an R3 question's review is at least 24 hours (`cake_opening::review_floor`).
+    reviewWindowSecs: reviewFloor(cakeNow, review),
     minEntryLamports: minEntry,
     priceExponent,
     payment,

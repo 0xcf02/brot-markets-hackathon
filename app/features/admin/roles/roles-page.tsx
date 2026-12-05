@@ -19,7 +19,7 @@ import { buildSetRoles } from "@brot/sdk/tx";
 import { Card } from "@/components/ui/card";
 import { Field, TextInput } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
-import { CLUSTER } from "@/lib/config";
+import { CLUSTER, SITE_CLUSTER } from "@/lib/config";
 import { ActPanel } from "../ops/act-panel";
 import { Short } from "../ops/frame";
 import { clusterOf, roleOverlap, ZERO } from "../ops/roles";
@@ -112,6 +112,7 @@ function RolesForm({ config, mainnet }: { config: GlobalConfig; mainnet: boolean
           blocked={blocked}
           build={(signer) =>
             buildSetRoles({
+              cluster: SITE_CLUSTER,
               admin: createNoopSigner(address(signer)),
               roles: {
                 creditsAuthority: address(wanted.creditsAuthority),

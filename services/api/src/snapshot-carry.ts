@@ -11,8 +11,9 @@
  *          read that failed. A campaign the batch no longer finds was closed and leaves the rows, as it leaves the
  *          listing. `mark()` names what the history gate compares (history-gate.ts): the config's bytes and each
  *          campaign's address and `eventSeq`. A failed read throws, as `takeSnapshot`'s does, and keeps the carry.
- * Version: 0.1.0
- * Sprint:  RPC credit cut, 2026-11-18 (the audit's F2)
+ *          A listing hands an account the SDK refuses to `onUndecodable` (the `undecodable_event` alert of Sprint 46).
+ * Version: 0.1.1 (merge of `main`: the refusal alerted; 0.1.0, 2026-11-18)
+ * Sprint:  RPC credit cut, 2026-11-18 (the audit's F2); 46
  */
 import {
   chainTimeOf,
@@ -30,7 +31,15 @@ import {
 import { getBase64Decoder, type Address } from "@solana/kit";
 
 import { readBatch, type BatchAccount } from "./snapshot-batch";
-import { configFields, listedAt, readDeploySlot, rowsOf, sponsorsOf, type Snapshot } from "./snapshot";
+import {
+  configFields,
+  listedAt,
+  readDeploySlot,
+  rowsOf,
+  sponsorsOf,
+  type OnUndecodable,
+  type Snapshot,
+} from "./snapshot";
 
 /** How long a listing is trusted with no trigger, and how long a deploy slot is. */
 export const RELIST_MS = 300_000;
@@ -80,7 +89,7 @@ const sponsorFields = (c: Campaign) =>
 
 export type Snapshotter = { take(rpc: SolanaRpc): Promise<Snapshot>; mark(): string | null };
 
-export function createSnapshotter(options: { now?: () => number } = {}): Snapshotter {
+export function createSnapshotter(options: { now?: () => number; onUndecodable?: OnUndecodable } = {}): Snapshotter {
   const now = options.now ?? Date.now;
   let carry: Carry | null = null;
   let mark: string | null = null;
@@ -106,7 +115,7 @@ export function createSnapshotter(options: { now?: () => number } = {}): Snapsho
     let campaigns: { pubkey: Address; value: Campaign }[];
     let relistAgain = false;
     if (relist) {
-      const listing = await listedAt(rpc, "campaign", decodeCampaign);
+      const listing = await listedAt(rpc, "campaign", decodeCampaign, options.onUndecodable);
       [campaigns, relistAgain] = [listing.list, listing.slot < batch.slot];
     } else {
       const at = 2 + openers.length;
@@ -127,7 +136,7 @@ export function createSnapshotter(options: { now?: () => number } = {}): Snapsho
     let sponsors = last?.sponsors ?? new Map<string, readonly PrizeSponsor[]>();
     let sponsorsAgain = false;
     if (relistSponsors) {
-      const listing = await listedAt(rpc, "prizeSponsor", decodePrizeSponsor);
+      const listing = await listedAt(rpc, "prizeSponsor", decodePrizeSponsor, options.onUndecodable);
       [sponsors, sponsorsAgain] = [sponsorsOf(listing.list), listing.slot < batch.slot];
     }
 

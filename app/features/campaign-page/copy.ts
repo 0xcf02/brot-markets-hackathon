@@ -3,13 +3,16 @@
  *          plain words, the proof's labels, the price facts and the screen when no fresh price exists (L-22), the
  *          re-check panel, the creator notice (BR-26, BP-14's recommendation, still open in P-9), the pot, the activity
  *          and the state card. The entry panel's words are in features/entry/copy.ts.
- * Version: 0.3.1 (the one-line rule around a countdown; 0.3.0, the UI overhaul: the rule in one line, the full rule
- *          and the proof's details folded; 0.2.1, Sprint 19: the burn and lock rules and units; 0.2.0, Sprint 12: the
- *          closed account)
- * Sprint:  11 (site: campaign page and entry); 12
+ * Version: 0.4.0 (Sprint 46: kinds 9 and 10's words, ./copy-clock-stake.ts; the re-check, pot and activity words in
+ *          ./copy-panels.ts, re-exported; 0.3.1, the one-line rule around a countdown; 0.3.0, the UI overhaul: the
+ *          rule in one line, the full rule and the proof's details folded; 0.2.1, Sprint 19: the burn and lock rules)
+ * Sprint:  11 (site: campaign page and entry); 12; 46
  */
 import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
 import { checkinAround, checkinCondition, checkinShort } from "./copy-checkins";
+import { QUESTION_KIND_NAMES, questionConditions, questionRules } from "./copy-clock-stake";
+import { COUNTER_BY, counterConditions, counterRules } from "./copy-question-kinds";
+import type { CakeTerms } from "@/features/cake/copy";
 import type { KindName } from "./proof";
 
 /** The unit a burn or a lock number is read in (the Sprint 19 copy review, M8): the program compares raw values. */
@@ -25,6 +28,7 @@ export const KIND_NAME: Record<KindName, string> = {
   checkins: "Check-ins",
   average: "Pool average",
   close: "Closing price",
+  ...QUESTION_KIND_NAMES,
 };
 
 /** BR-26, on burn, lock and stake kinds: factual, not alarming. */
@@ -40,7 +44,7 @@ export const AVERAGE_BOUGHT =
 /** The graduation kind's risk, said on every page that states its rule (the Meteora plan, M-6). */
 export const BOUGHT = "YES can be bought by anyone who pays the rest of the curve.";
 const EPOCH =
-  "Entries close when that epoch starts, or earlier on the campaign's schedule. If Brot's service misses its reading, the campaign is voided and every entry refunded.";
+  "Entries close when that epoch starts, or earlier on the campaign's schedule. If its reading is not made in that epoch, the campaign is voided and every entry refunded.";
 
 /** The rule in plain words, from the kind's template (spec 3.5): names come only from the pinned lists (A-11). */
 export function ruleText(a: {
@@ -50,8 +54,12 @@ export function ruleText(a: {
   below: boolean;
   deadline: string;
   epoch: string;
-}): string {
+  counts?: "slot" | "epoch";
+} & CakeTerms): string {
   const rules: Record<KindName, string> = {
+    ...questionRules(a),
+    // Sprint 55 [PROP]: the house demonstrations of kinds 11 to 15, 17 and 18 (they say Brot controls the account, so they are not `questionRules`).
+    ...counterRules(a),
     price: `YES if the ${a.name} price on-chain reaches ${a.target} ${a.below ? "or less" : "or more"}, with its whole confidence band past it, at any moment before ${a.deadline}; that resolves YES at once and locks entries. It counts once a signed price update showing it is posted on-chain within 60 seconds of publication, so a touch of a few seconds may not count. NO if the deadline passes without one; a touch after it does not count. If the price feed stops updating before the deadline, the campaign is voided and every entry is refunded.`,
     burn: `YES if the total supply of the mint ${a.name} is at or below ${a.target} raw units (the token's smallest unit) before ${a.deadline}. Its mint authority is revoked, so the supply cannot grow back; entries lock the moment the target is reached. ${BEFORE}`,
     lock: `YES if the Meteora pool ${a.name} has at least ${a.target} liquidity units locked for good before ${a.deadline}. Locked liquidity only grows; entries lock the moment the target is reached. ${BEFORE}`,
@@ -62,7 +70,7 @@ export function ruleText(a: {
     close: `YES if the first ${a.name} price published at or after ${a.deadline} is ${a.target} ${a.below ? "or less" : "or more"}. Only that one update counts: fully verified, published at or after the deadline, the price before it published before it, so nobody can pick another. NO otherwise. Nothing is read before the deadline, and entries close before it. If no price is published within a minute of the deadline (while the asset's exchange is closed), or nobody brings that update on-chain within a day, the campaign is voided and every entry refunded.`,
     checkins: `YES if at least ${a.target} people check in at ${a.name} on the day that ends at ${a.deadline}, as Tabi's events program counts them on mainnet. On devnet the count is a copy: Brot's check-in mirror reads mainnet every 30 seconds and writes each day's count, with a digest anyone can check against mainnet, into the record this campaign reads. Entries lock the moment the count reaches the target, or once the mirror has seen the day end. NO if the day ends short of it. If the copy stops for six hours past the deadline, the campaign is voided and every entry refunded.`,
   };
-  return `${rules[a.kind]} ${UNREADABLE}`;
+  return ["clock", "stake-share", "cake"].includes(a.kind) ? rules[a.kind] : `${rules[a.kind]} ${UNREADABLE}`;
 }
 
 export type ShortTerms = {
@@ -74,11 +82,15 @@ export type ShortTerms = {
   epoch: string;
   /** The check-in kind's day ("Wed 11 Nov"). */
   day?: string;
-};
+  /** Sprint 46, the Clock kind: what its target counts. */
+  counts?: "slot" | "epoch";
+} & CakeTerms;
 
 /** What decides YES, without the deadline; the epoch kinds name their epoch instead of a deadline. */
 function condition(a: ShortTerms): string {
   const rules: Record<KindName, string> = {
+    ...questionConditions(a),
+    ...counterConditions(a),
     price: `YES if ${a.name} ${a.below ? `falls to ${a.target} or less` : `reaches ${a.target} or more`}`,
     burn: `YES if the supply of ${a.name} falls to ${a.target} raw units or less`,
     lock: `YES if the Meteora pool ${a.name} has at least ${a.target} liquidity units locked for good`,
@@ -94,11 +106,13 @@ function condition(a: ShortTerms): string {
 
 /** The word before a kind's deadline, for the kinds that have one. */
 const BY: Partial<Record<KindName, string>> = {
+  ...COUNTER_BY,
   price: "before",
   burn: "before",
   lock: "before",
   curve: "by",
   average: "up to",
+  clock: "by",
 };
 const OTHERWISE = ". Otherwise NO.";
 
@@ -108,6 +122,7 @@ const OTHERWISE = ". Otherwise NO.";
  */
 export function ruleShort(a: ShortTerms): string {
   if (a.kind === "checkins") return checkinShort(a);
+  if (a.kind === "cake") return `${condition(a)}.`;
   return `${condition(a)}${BY[a.kind] ? ` ${BY[a.kind]} ${a.deadline}` : ""}${OTHERWISE}`;
 }
 
@@ -178,55 +193,4 @@ export const PRICE = {
     "The price is within 1% of the target, so the answer could come at any moment: entries wait until it moves away.",
 } as const;
 
-export const RECHECK = {
-  title: "Re-check it yourself",
-  hint: "Same account, same answer.",
-  account: "Account",
-  owner: "Owner program",
-  field: "Field",
-  value: "Value",
-  slot: "Chain slot when read",
-  exponent: "Exponent · confidence",
-  anyRpc: "Any RPC works. The public devnet endpoint is rate-limited.",
-  command: "Command",
-  copy: "Copy",
-  copied: "Copied.",
-  copyBlocked: "The browser blocked copying: select the text and copy it.",
-  run: "Re-check through this site's RPC",
-  running: "Reading…",
-  recorded: "Recorded by the program",
-  reread: "Read again now",
-  matches: "Same value: the account still shows what the program recorded.",
-  consistent: "Consistent: the field moved only the way it can, and the result still holds.",
-  differs: "Different: compare through another RPC before you trust either.",
-  cannot: (note: string) => `A later read can't show the recorded value: ${note}.`,
-  failed: "The re-check could not read through this RPC. Try again, or run a command below through another one.",
-} as const;
-
-export const POT = {
-  title: "Split and pot",
-  bakers: (n: number) => `${n} ${n === 1 ? "entry" : "entries"}`,
-  noEntries: "No entries yet",
-  onSide: (sol: string, side: string, unit = "SOL") => `${sol} ${unit} on ${side}`,
-  prize: (sol: string, unit = "SOL") => `+ ${sol} ${unit} prize from the opening, on no side`,
-  noPrize: "No prize: the team opened it for free.",
-  pot: "Pot",
-  empty: "No entries yet. The first wallet pays no fee if the pot ends one-sided.",
-  oneSided: (full: string, empty: string) =>
-    `Only ${full} has entries so far. If ${empty} stays empty, every entry is refunded: the first wallet in full, the others less the one-sided fee.`,
-} as const;
-
-export const ACTIVITY = {
-  title: "Recent entries",
-  hint: (n: number) => `From the campaign's last ${n} transactions, read on-chain`,
-  history: "YES chance after each entry",
-  point: (n: number, pct: number) => `after entry ${n}, ${pct}%`,
-  firstEntry: "entry 1",
-  lastEntry: (n: number) => `entry ${n}`,
-  endLabel: (pct: number) => `YES ${pct}%`,
-  readout: (n: number) => ` · after entry ${n}`,
-  none: "No entries yet.",
-  failed: "The recent entries could not be read now.",
-  row: (side: string, sol: string) => `${side} ${sol} SOL`,
-  refresh: "Read again",
-} as const;
+export { ACTIVITY, POT, RECHECK } from "./copy-panels";

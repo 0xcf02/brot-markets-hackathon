@@ -11,7 +11,7 @@ import { isFailedTransaction } from "@solana/kit-plugin-litesvm";
 import { AccountRole, createSolanaRpc, signTransactionMessageWithSigners, type Instruction } from "@solana/kit";
 
 import { ACCOUNT_LEN, ReaderKind, Side, formatSol } from "@brot/sdk/read";
-import { prepareJoin, prepareOpenCampaign, summarizeInstructions } from "@brot/sdk/tx";
+import { OPENING_COMPUTE_UNITS, prepareJoin, prepareOpenCampaign, summarizeInstructions } from "@brot/sdk/tx";
 
 import { BTC_PRICE, openedCampaign, readCampaign } from "../brot/flows";
 import * as I from "../brot/instructions";
@@ -79,7 +79,9 @@ describe("a transaction is checked, built, simulated and summarised before it is
     expect(prepared.debit.total).toBe(paid + rents + 5_000n);
     expect(prepared.debit.maxTotal).toBe(prepared.maxLamports + rents + 5_000n);
     expect(prepared.simulation.events.map((e) => e.name)).toEqual(["CampaignOpened"]);
-    const line = prepared.summary.lines[1];
+    // Sprint 56: the opening goes behind its compute-unit limit (opening-budget.ts), which the summary names first.
+    expect(prepared.summary.lines[1]).toBe(`1. Compute-unit limit ${OPENING_COMPUTE_UNITS}`);
+    const line = prepared.summary.lines[2];
     for (const words of [`#${prepared.id}`, "Crypto.BTC/USD", `created by ${w.creator.address}`, "Brot's fee 10.00%"]) {
       expect(line).toContain(words);
     }

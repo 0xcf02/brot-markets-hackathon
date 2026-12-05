@@ -9,7 +9,7 @@
  *          (`supply`). It fails closed: a path no rule names, a push it cannot diff, a manual or scheduled run, an
  *          empty answer from git and any error run every part. The Repo job runs on every change regardless; a
  *          draft pull request runs nothing else until it is marked ready.
- * Version: 0.1.0
+ * Version: 0.2.0 (questions/integration, 2026-11-24: I28's guard and the documents the catalogue test reads; 0.1.0)
  * Sprint:  CI minutes (2026-11-18), after the Actions billing block of PR #173
  *
  * Usage: node scripts/ci/changed-areas.js   (in the Repo job; reads GITHUB_EVENT_NAME, BEFORE and DRAFT, writes
@@ -33,6 +33,9 @@ const RULES = [
   [/^scripts\/ci-secret-scan\.js$/, NONE],
   // The artifact layout and the verifiable build: the Rust tier and the jobs that publish.
   [/^scripts\/ci\/(artifact-layout\.ts|assemble-artifacts\.sh|compare-builds\.sh|verifiable-build\.sh)$/, ['rust']],
+  // I28's guard (scripts/i28: the base and the scripts that build and compare the mainnet variant). The I28 job
+  // follows the Rust tier, so a change to the guard runs both; every other input of that build is `rust` below.
+  [/^scripts\/i28\//, ['rust']],
   // The pipeline, these rules, the pinned toolchains and every JavaScript lockfile or config: everything. bun.lock
   // also pins the Codama packages the Rust tier's IDL check regenerates the client with.
   [/^\.github\//, ALL],
@@ -72,6 +75,8 @@ const RULES = [
   [/^docs\/wiki\//, ['ts']],
   [/^docs\/technical\/(V5-MONEY-AND-POINTS-FLOWS|relay-allowlist)\.md$/, ['ts']],
   [/^docs\/product\/poses\//, ['ts']],
+  // The question expansion's inventory and specification, which tests/sdk/catalogue.test.ts reads.
+  [/^docs\/technical\/QUESTION-(EXPANSION-INVENTORY|FORMATS-SPEC)\.md$/, ['ts']],
   [/^knowledge-base\/tecnologia\/lighthouse\.md$/, ['ts']],
   [/^prototype-lab\/campaigns\//, ['ts']],
   // Read by no CI step but the Repo job's (codemap, os-self-test, the secret scan), which always runs.

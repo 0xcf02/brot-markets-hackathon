@@ -11,17 +11,21 @@
  *          indexer-proxy.ts, matched before the 404 (the founder's routing answer (a), 2026-10-13). Since Sprint 31 a
  *          campaign carries its v5 fields and the team label the indexer decided at its opening (team-labels.ts; while
  *          it lags, the config's team now). The only wallet route is Sprint 08's `/api/v1/wallets/:address/entries`,
- *          forwarded to the indexer: public chain data, unchanged; no v5 field (no Crumbs, no `usd_micros` sum) is
- *          added to it. Since Sprint 34 a wallet's Crumbs reach its owner only through `POST /api/v1/crumbs/challenge`,
+ *          forwarded to the indexer: public chain data, its fields unchanged; no wallet's own v5 data (no Crumbs, no
+ *          `usd_micros` sum) is added to it, only, since Sprint 49, two facts of each row's campaign (`cake`, `house_demo`),
+ *          the indexer's, forwarded as it sends them. Since Sprint 34 a wallet's Crumbs reach its owner only through `POST /api/v1/crumbs/challenge`,
  *          `/balance` and `/redeem` (and their CORS preflight, `OPTIONS`), forwarded to the ledger by crumbs-proxy.ts
  *          with a salted key of the connection's address, never the address, a cookie or the browser's headers; the
  *          proxy keeps only that key, for its minute's limit, and nothing here logs a wallet, an address or a body.
  *          Since Sprint 38, the keyed API under `/api/v1/keyed` (keyed/routes.ts), matched first and only when given
  *          (API_KEYS_ENABLED=on); off, those paths fall through to the answers below, byte for byte an unknown path's.
  *          Since Sprint 43, a token's picture at `/api/v1/icons/:mint`, forwarded to the icon service (icons-proxy.ts).
- * Version: 0.9.0 (Sprint 43: the icons route; 0.8.0, Sprint 38: the keyed API, mounted when on; 0.7.1, the Crumbs CORS;
- *          0.7.0, Sprint 34: the Crumbs routes, the peer's address; 0.6.0, Sprint 31: the v5 fields)
- * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23; 31; 34; 38; 43
+ *          Since Sprint 49 a kind 19 campaign carries `cake`, what names its answers, and `house_demo` (cake-names.ts,
+ *          campaign-of.ts, dto.ts): the indexer's, checked, and served only for the opening and the deadline that match.
+ *          Since Sprint 51 the leaderboard reads each pot opening's indexer facts (`potOpenings`, pot-openings.ts).
+ * Version: 0.9.3 (Sprint 51: `potOpenings`; 0.9.2, Sprint 49: `cake`, then `house_demo`; 0.9.1; 0.9.0, Sprint 43: the icons route; 0.8.0, Sprint 38: the keyed API, mounted when
+ *          on; 0.7.1, the Crumbs CORS; 0.7.0, Sprint 34: the Crumbs routes, the peer's address; 0.6.0, Sprint 31: v5)
+ * Sprint:  08 (indexer and API, hackathon MVP; the third part); 13; 23; 31; 34; 38; 43; 49; 51
  */
 import { CRUMBS_ROUTE, crumbsFailure, crumbsPreflight, type CrumbsProxy } from "./crumbs-proxy";
 import { healthBody } from "./health";
@@ -33,10 +37,11 @@ import { isKeyedPath } from "./keyed/key";
 import type { KeyedHandler } from "./keyed/routes";
 import { createBoard, leaderboardOf, parseLeaderboardQuery } from "./leaderboard";
 import type { Names } from "./names";
+import type { PotOpenings } from "./pot-openings";
 import { MAX_SERVED_SECONDS, priceBody, type Price } from "./price";
 import { BadQuery, parseListQuery } from "./query";
+import { campaignOf } from "./campaign-of";
 import { toCampaign } from "./dto";
-import type { Row, Snapshot } from "./snapshot";
 import type { Store } from "./store";
 import type { TeamLabels } from "./team-labels";
 
@@ -68,15 +73,9 @@ export type RouteOptions = {
   keyed?: KeyedHandler;
   /** Sprint 43: the forwarding to the icon service (icons-proxy.ts); without it, the icons route answers 503. */
   icons?: IconsProxy;
+  /** Sprint 51: the indexer's two facts of each pot opening, for the leaderboard (pot-openings.ts); optional. */
+  potOpenings?: PotOpenings;
 };
-
-/** A campaign's JSON: its account, the indexer's label of its opening and its open prizes. */
-const campaignOf = (snap: Snapshot, row: Row, labels: TeamLabels | undefined) =>
-  toCampaign(row, {
-    teamLabel: labels?.labelOf(row.address.toString(), row.campaign.id, row.campaign.opensAt) ?? null,
-    sponsors: snap.sponsors?.get(row.address.toString()) ?? [],
-    team: snap.team?.map(String) ?? null,
-  });
 
 const json = (body: unknown, status: number, cors: string) =>
   new Response(
@@ -90,7 +89,7 @@ const fail = (status: number, code: string, message: string, cors: string) =>
   json({ error: { code, message } }, status, cors);
 
 export function createHandler(store: Store, options: RouteOptions) {
-  const board = options.history ? createBoard(options.history, options.hidden) : null;
+  const board = options.history ? createBoard(options.history, options.hidden, options.potOpenings) : null;
   const handle = route(store, options, board);
   // Any throw becomes the documented error shape, never a stack trace (the Sprint 08 security review, M2). `peer` is the
   // connection's address (Bun's `requestIP`), read by the Crumbs routes only.

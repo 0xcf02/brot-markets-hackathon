@@ -1,12 +1,12 @@
 /**
- * Purpose: the ledger service's routes (Sprint 31), no cluster: served on a free loopback port, its
+ * Purpose: the ledger service's routes (Sprint 31), no cluster: served on 127.0.0.1 at a port the system picks (Sprint 49), its
  *          health names each domain file by name and the recorder's state, never a path, and answers 503 `stale` once
  *          the recorder has written no new row for 120 s (the fix round); the private price routes are off without a
  *          token, refuse a request without it or with another (401), answer the latest price and the price near a time
  *          within the config's limits the caller passes (`max_age`, `conf_bps`), refuse a bad, missing or extra
  *          parameter (400) and a write (405); no answer is a stack trace.
- * Version: 0.1.1 (a free port, 2026-11-19; 0.1.0 the fix round)
- * Sprint:  31 (the ledger service)
+ * Version: 0.1.1 (Sprint 49: an ephemeral port, so two runs on one machine never collide; 0.1.0, the fix round)
+ * Sprint:  31 (the ledger service); 49 (lane qs)
  */
 import { afterAll, describe, expect, test } from "bun:test";
 
@@ -75,7 +75,7 @@ describe("the ledger service's routes", () => {
     ])
       expect((await at(bad)).status).toBe(400);
     expect((await get("/healthz", { method: "POST" })).status).toBe(405);
-    const off = routes(null)(new Request("http://127.0.0.1:4241/internal/v1/prices/latest", bearer(TOKEN)));
+    const off = routes(null)(new Request("http://ledger.test/internal/v1/prices/latest", bearer(TOKEN)));
     expect(off.status).toBe(404);
   });
 });

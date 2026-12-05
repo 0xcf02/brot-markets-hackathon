@@ -4,11 +4,12 @@
  *          house's own right), that nothing is charged, where the creator share goes, the three rents, and the terms
  *          bound through `params_version`. Neither takes anything from the opener's wallet but rents, which come
  *          back at close.
- * Version: 0.2.1 (Sprint 29: a co-creator named in words, V1 built; 0.1.1, the review round)
- * Sprint:  25 (house campaigns and Levain credits); 29
+ * Version: 0.2.2 (Sprint 54: the operator keys a house demonstration names; 0.2.1, Sprint 29: a co-creator named in words, V1 built; 0.1.1, the review round)
+ * Sprint:  25 (house campaigns and Levain credits); 29; 54
  */
 import { Tier } from "../read/constants";
 import { formatUtc } from "../read/format";
+import { operatorsText } from "./summary-house-operators";
 
 /** The all-zero key: no co-creator. */
 const NOBODY = "11111111111111111111111111111111";
@@ -46,9 +47,10 @@ export function describeHouseOpening(
   a: Record<string, { address: string }>,
   what: string,
   curve: string,
+  data?: ArrayLike<number>,
 ): { text: string; lamports: bigint } {
   return {
-    text: `Open house campaign #${d.id} on ${what}${curve}, deadline ${formatUtc(d.deadlineAt)}; opened by ${a.opener.address} (the house opener or a team key, never the admin), free and never counted as open: no prize, and its creator share goes to Brot's fee vault with the fee; ${rents(a.question.address)}; a team key that opens it cannot confirm, void or contest it, and the only team key cannot open it; under creation rules version ${d.expectedParamsVersion}`,
+    text: `Open house campaign #${d.id} on ${what}${curve}, deadline ${formatUtc(d.deadlineAt)}; opened by ${a.opener.address} (the house opener or a team key, never the admin), free and never counted as open: no prize, and its creator share goes to Brot's fee vault with the fee; ${rents(a.question.address)}; a team key that opens it cannot confirm, void or contest it, and the only team key cannot open it; under creation rules version ${d.expectedParamsVersion}${operatorsText(data)}`,
     lamports: 0n,
   };
 }

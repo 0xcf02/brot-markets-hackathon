@@ -36,7 +36,11 @@ export const tuple = (...values: bigint[]) => `(${values.join(", ")})`;
  * mismatch and at least 10,000 rows (X0.3). Lines are `kind,inputs,outputs`, split on the first two
  * commas only, because outputs may hold commas inside tuples.
  */
-export function replayFile(path: string, replay: (kind: string, inputs: string[]) => string) {
+export function replayFile(
+  path: string,
+  replay: (kind: string, inputs: string[]) => string,
+  kinds?: Record<string, number>,
+) {
   const lines = readFileSync(path, "utf8").trim().split("\n");
   expect(lines[0]).toBe("kind,inputs,outputs");
   const counts: Record<string, number> = {};
@@ -54,4 +58,6 @@ export function replayFile(path: string, replay: (kind: string, inputs: string[]
   console.log(`${path}: ${total} rows replayed ${JSON.stringify(counts)}, ${mismatches.length} mismatches`);
   expect(mismatches.slice(0, 5)).toEqual([]);
   expect(total).toBeGreaterThanOrEqual(10_000);
+  // A file whose kinds are pinned keeps each kind's rows: a generator that stops writing one fails here, not silently.
+  if (kinds) expect(counts).toEqual(kinds);
 }

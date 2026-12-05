@@ -5,8 +5,9 @@
  *          campaign, the share of its curve filled and the risk that anyone may pay the rest of it. No head row since
  *          0.3.0 (Ronaldo, 2026-11-13: no "On-chain read" with its eye, no "Pyth …, sponsored feed"; the account is
  *          in the facts below).
- * Version: 0.3.0 (the head row removed; 0.2.0, the sixth kind; 0.1.1, a price in US$ with "$")
- * Sprint:  10 (campaign list), in the UI overhaul; the sixth kind's site; outside the roadmap, 2026-11-13
+ * Version: 0.3.1 (Sprint 46: kinds 9 and 10, read by the program itself; 0.3.0, the head row removed; 0.2.0, the sixth
+ *          kind; 0.1.1, a price in US$ with "$")
+ * Sprint:  10 (campaign list), in the UI overhaul; the sixth kind's site; outside the roadmap, 2026-11-13; 46
  */
 import { AlertTriangle } from "lucide-react";
 
@@ -16,6 +17,8 @@ import { utc, valueText } from "@/features/campaign-page/format";
 import type { Card } from "@/features/campaigns/model";
 import { comparator, kindName, type Reading } from "@/features/campaigns/readings";
 import { relative } from "@/features/campaigns/when";
+import { CAKE_COPY } from "@/features/cake/copy";
+import { kindAnswers } from "@/features/cake/view";
 
 const FIELD = {
   price: "price now",
@@ -27,13 +30,30 @@ const FIELD = {
   checkins: "Checked in that day",
   average: "Average so far",
   close: "price now",
+  // Sprint 46 [PROP]: kinds 9 and 10, whose cards carry no reading.
+  clock: "The network's Clock",
+  "stake-share": "Share of the stake",
+  cake: "The Cake",
+  // Sprint 55 [PROP]: kinds 11 to 15, 17 and 18, each a counter or a stamp the program reads from its own account.
+  "damm-fees": "Pool fees now",
+  "amm-locked-lp": "Locked LP now",
+  "clmm-fees": "Pool fees now",
+  "curve-within": "Raised now",
+  "pepper-curve": "Raised now",
+  "kamino-vault-fees": "Vault fees now",
+  "hub-burns": "Burned now",
 };
 const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 
 /** "If read now: NO · $20.16 to go (+25.3%)"; also the live panel's (home-live.tsx). */
 export function IfNow({ card, reading }: { card: Card; reading: Reading | null | undefined }) {
   const kind = kindName(card);
-  if (kind === "stake") return <p className="home-ifnow">Read in the measured epoch, by the program itself.</p>;
+  if (kind === "stake" || kind === "stake-share")
+    return <p className="home-ifnow">Read in the measured epoch, by the program itself.</p>;
+  // Sprint 46 [PROP]: the Clock is no account's bytes; the program reads it itself.
+  if (kind === "clock") return <p className="home-ifnow">Read from the network&apos;s Clock, by the program itself.</p>;
+  // Sprint 47 [PROP]: kind 19's answer is its Cake's, recorded at its moments; nothing is read now.
+  if (kind === "cake") return <p className="home-ifnow">{CAKE_COPY.recordedAt(reading?.cake?.epochs)}</p>;
   if (!reading || card.target === null) return <p className="home-ifnow">No reading yet</p>;
   if (reading.ifReadNow === null) return <p className="home-ifnow">A read now decides nothing yet.</p>;
   const met = reading.ifReadNow === "YES";
@@ -69,12 +89,16 @@ export function HomeProof({ card, reading, now }: { card: Card; reading: Reading
       <div className="read-values">
         <div>
           <small>{field}</small>
-          <b className="num">{reading ? valueText(kind, reading.value, reading.exponent, card.asset) : "—"}</b>
+          <b className="num">{reading && kind !== "cake" ? valueText(kind, reading.value, reading.exponent, card.asset) : "—"}</b>
         </div>
         <div>
-          <small>YES if {comparator(card) === "≥" ? "at or above" : "at or below"}</small>
+          <small>{kind === "cake" ? (reading?.cake?.kindName ?? CAKE_COPY.kind) : `YES if ${comparator(card) === "≥" ? "at or above" : "at or below"}`}</small>
           <b className="num dim">
-            {card.target === null ? "—" : valueText(kind, card.target, card.priceExponent, card.asset)}
+            {kind === "cake"
+              ? `${kindAnswers(card.kind, reading?.cake).yes} or ${kindAnswers(card.kind, reading?.cake).no}`
+              : card.target === null
+                ? "—"
+                : valueText(kind, card.target, card.priceExponent, card.asset)}
           </b>
         </div>
       </div>
@@ -119,7 +143,7 @@ export function HomeProof({ card, reading, now }: { card: Card; reading: Reading
           ),
         )}
       </dl>
-      {kind !== "price" && kind !== "close" ? (
+      {kind !== "price" && kind !== "close" && kind !== "clock" && kind !== "cake" ? (
         <p className="home-creator">
           <AlertTriangle className="size-3.5" aria-hidden="true" />
           <span>{kind === "curve" ? BOUGHT : CREATOR_NOTICE}</span>

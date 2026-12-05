@@ -15,6 +15,7 @@ import { moneyOfApi, ONE, type Money } from "../usdc/money";
 import { shownReturnBps, type JoinedPot } from "@brot/sdk/read";
 
 import type { Campaign } from "@/lib/api-client";
+import { itemCakeOf, type NamedCake } from "../cake/naming";
 import type { TokenRef } from "../tokens/token-ref";
 import type { PoolUnit } from "./pool-unit";
 import { assetOf, questionOf } from "./sentence";
@@ -70,6 +71,8 @@ export type Card = {
   opening?: number;
   /** 2026-11-14: set only on a closed campaign: when its account closed (Unix seconds). */
   closedAt?: bigint;
+  /** Sprint 49: a kind 19 card's answers, sentence and kind name from the API's `cake`; null or absent without one. */
+  cake?: NamedCake | null;
   /** What the "Saved" list keeps for this card when it is not the bare address (card-key.ts). */
   saveKey?: string;
 };
@@ -133,6 +136,7 @@ export function toCard(c: Campaign, nowUnix: bigint): Card {
   const opensAt = c.opens_at === null ? null : BigInt(c.opens_at);
   const idle = entries === 0 && opensAt !== null && nowUnix >= opensAt + DAY_SECONDS;
   const group: 0 | 1 | 2 = yes > 0n && no > 0n ? 0 : pot > 0n ? 1 : 2;
+  const cake = itemCakeOf(c);
   return {
     id: c.id,
     address: c.address,
@@ -146,7 +150,7 @@ export function toCard(c: Campaign, nowUnix: bigint): Card {
       priceExponent: c.price_exponent,
       metricAccount: c.metric_account,
       deadlineAt: c.deadline_at === null ? null : BigInt(c.deadline_at),
-    }),
+    }, cake?.sentence ?? undefined),
     asset: assetOf(c.feed_id),
     creator: c.creator,
     creatorIsTeam: c.creator_is_team,
@@ -168,6 +172,7 @@ export function toCard(c: Campaign, nowUnix: bigint): Card {
     estNoBps: estimate(c, "no"),
     chip: chipOf(c),
     stateLine: stateLine(c),
+    ...(cake ? { cake } : {}),
     metricAccount: c.metric_account,
     feedId: c.feed_id,
     target: c.target === null ? null : BigInt(c.target),

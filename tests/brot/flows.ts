@@ -94,7 +94,7 @@ export async function setLoaf(w: World, admin: KeyPairSigner, price_usd: bigint,
 /** Sets `count` fresh team keys and returns them. */
 export async function setTeam(w: World, admin: KeyPairSigner, count = 2) {
   const team = await Promise.all(Array.from({ length: count }, () => fundedWallet(w)));
-  expectOk(await send(w, [await buildSetTeam({ admin, team: team.map((t) => t.address) })]));
+  expectOk(await send(w, [await buildSetTeam({ cluster: "devnet", admin, team: team.map((t) => t.address) })]));
   return team;
 }
 

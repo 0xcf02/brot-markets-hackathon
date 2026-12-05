@@ -20,7 +20,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api-client";
 import { RPC_URL } from "@/lib/config";
-import { EMPTY_HISTORY, readWalletHistory, type History } from "./history";
+import { EMPTY_HISTORY, type History } from "./history";
+import { keepHistory, keptHistory, readOnce } from "./kept-history";
 import { sharesPaidAtClose } from "./close-share";
 import { closedAt, closedWanted } from "./closed-rows";
 import { loadMyEntries } from "./load";
@@ -46,18 +47,10 @@ export type MineState =
 
 const REFRESH_MS = 60_000;
 const PAGE = 100;
-/** Each wallet's history read in this tab, newest use last; a few wallets at most. */
-const READ = new Map<string, History>();
-const WALLETS = 8;
+// The history this tab read for each wallet is kept in ./kept-history.ts, shared with the pots' own surfaces (Sprint 51).
 
 const namedIn = (events: History["events"]) =>
   events.map((e) => (e.data as { campaign?: string }).campaign).filter(Boolean) as string[];
-
-function keep(wallet: string, history: History) {
-  READ.delete(wallet);
-  READ.set(wallet, history);
-  if (READ.size > WALLETS) READ.delete(READ.keys().next().value as string);
-}
 
 async function listed(): Promise<string[] | null> {
   try {
@@ -92,7 +85,7 @@ export function useMyEntries(wallet: string | null) {
     let live = true;
     const stop = new AbortController();
     const rpc = patientRpc(RPC_URL, stop.signal);
-    const prior = history.current.wallet === wallet ? history.current.value : (READ.get(wallet) ?? EMPTY_HISTORY);
+    const prior = history.current.wallet === wallet ? history.current.value : (keptHistory(wallet) ?? EMPTY_HISTORY);
     reading.current = true;
     (async () => {
       // First, fast: the campaigns that exist now and this wallet's accounts in them, with the history this tab read.
@@ -110,12 +103,12 @@ export function useMyEntries(wallet: string | null) {
         }
       }
       // The newest page again (new settlements; only unread signatures are fetched), then one older page on request.
-      const fresh = await readWalletHistory(rpc, wallet, prior, { newest: true });
-      const read = older && fresh.before ? await readWalletHistory(rpc, wallet, fresh) : fresh;
+      const fresh = await readOnce(rpc, wallet, prior, { newest: true });
+      const read = older && fresh.before ? await readOnce(rpc, wallet, fresh) : fresh;
       // Kept at once: when a later read fails, trying again starts from this history, not from nothing.
       if (live) {
         history.current = { wallet, value: read };
-        keep(wallet, read);
+        keepHistory(wallet, read);
       }
       if (campaigns === undefined) campaigns = await listed();
       const data = await loadMyEntries(rpc, wallet, [...(campaigns ?? []), ...namedIn(read.events)]);

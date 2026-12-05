@@ -13,6 +13,7 @@ import type { Card } from "@/features/campaigns/model";
 import { relative, soon } from "@/features/campaigns/when";
 import { HOME } from "./copy";
 import { answeredRecently, closingSoon } from "./side-lists";
+import { kindAnswers } from "@/features/cake/view";
 
 function Box({ id, title, loading, children }: { id: string; title: string; loading: boolean; children: ReactNode }) {
   return (
@@ -39,10 +40,12 @@ const Skeleton = () => (
 );
 
 function answer(card: Card, now: bigint): ReactNode {
-  const result = card.outcome === "Yes" ? "YES" : card.outcome === "No" ? "NO" : null;
+  const names = card.cake?.names ?? kindAnswers(card.kind); // Sprint 49: kind 19 by its answers' names
+  const result = card.outcome === "Yes" ? names.yes : card.outcome === "No" ? names.no : null;
+  const tone = card.outcome === "Yes" ? "yes" : "no";
   const reading = card.chip === "in_review" || card.chip === "contested";
   const chip = result ? (
-    <span className={`chip ${result.toLowerCase()}`}>{reading ? `Read: ${result}` : result}</span>
+    <span className={`chip ${tone}`}>{reading ? `Read: ${result}` : result}</span>
   ) : (
     <span className="chip state state-void">Voided</span>
   );

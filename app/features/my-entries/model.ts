@@ -17,6 +17,7 @@
  */
 import { bytesToHex, Currency, Direction, openedByTeam, Outcome, ReaderKind, type DecodedEvent } from "@brot/sdk/read";
 import type { ClosedCampaign } from "@brot/sdk/schemas";
+import { isHouseDemo } from "../victory/house-demo";
 import { moneyOf, type Money } from "../usdc/money";
 
 import { sentenceOf, type SentenceInput } from "../campaigns/sentence";
@@ -67,6 +68,12 @@ export type Row = {
   answer?: "Yes" | "No" | "Void" | null;
   /** A closed campaign's chip and pot, as the indexer holds them (closed-rows.ts). */
   ended?: Ended;
+  /** Sprint 49: a closed kind 19 row's answers by name, from the indexer's `cake`; absent, the neutral pair. */
+  answers?: { yes: string; no: string };
+  /** Sprint 49: a closed row's `house_demo` as the indexer gave it (null: it cannot tell); absent on a live row. */
+  houseDemo?: boolean | null;
+  /** Sprint 54: a house opening of kinds 9 to 18, from the account's (or the closed item's) `origin` and `kind`; a demonstration whatever `houseDemo` says. */
+  houseKind?: boolean;
   /** When the wallet's latest event in this campaign landed (seconds), for the dashboard's "Latest". */
   at?: bigint | null;
 };
@@ -174,6 +181,7 @@ function rowOf(
     state: chip,
     payout,
     opener,
+    houseKind: isHouseDemo(c),
     pot: { yes: c.poolYes, no: c.poolNo, prize: c.prizeLamports, shareBps: c.creatorShareBps },
     team: openedByTeam(c, team),
     opening: isCreator ? { paid: c.openingPaidLamports, at: opened?.blockTime ?? c.opensAt } : null,

@@ -23,6 +23,7 @@ import { exactOf, figure, type Money } from "@/features/usdc/money";
 import { UsdcOwedLines } from "@/features/usdc/escrow-lines";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { TURBO } from "@/features/entry/copy-turbo";
+import { CAKE_COPY } from "@/features/cake/copy";
 import { exactSol, OPENER, WAITING, YOURS } from "@/features/campaign-page/copy-states";
 import type { YourPayout } from "@/features/campaign-page/states";
 import { TokenLabel } from "@/features/tokens/token-label";
@@ -32,9 +33,12 @@ import { MINE } from "./copy";
 import { placeOf, potOf } from "./dashboard";
 import type { Row } from "./model";
 import { totalOf } from "./received";
+import { kindAnswers } from "@/features/cake/view";
 
-function payoutText(p: YourPayout, money: Money): string | null {
+function payoutText(p: YourPayout, money: Money, kind?: string, named?: Row["answers"]): string | null {
   const sol4 = (v: bigint) => figure(v, money);
+  // Sprint 47: a kind 19 row names its answers neutrally, never YES or NO (its page names them by its Cake).
+  const names = kind === "CakeAnswer" ? (named ?? CAKE_COPY.neutral) : { yes: "YES", no: "NO" };
   const exactSol = (v: bigint) => exactOf(v, money);
   // Nothing back is a loss, and the page names none (2026-11-14).
   if ((p.kind === "ifConfirmed" || p.kind === "owed" || p.kind === "received") && p.amount === 0n) return null;
@@ -43,8 +47,8 @@ function payoutText(p: YourPayout, money: Money): string | null {
       return null;
     case "estimate":
       return [
-        p.ifYes !== null && YOURS.ifWins("YES", sol4(p.ifYes), money),
-        p.ifNo !== null && YOURS.ifWins("NO", sol4(p.ifNo), money),
+        p.ifYes !== null && YOURS.ifWins(names.yes, sol4(p.ifYes), money),
+        p.ifNo !== null && YOURS.ifWins(names.no, sol4(p.ifNo), money),
       ]
         .filter(Boolean)
         .join(" · ");
@@ -60,16 +64,18 @@ function payoutText(p: YourPayout, money: Money): string | null {
 }
 
 export function EntryRow({ row: given, onChange }: { row: Row; onChange: () => void }) {
+  // Sprint 49: a closed kind 19 row names its answers from the indexer's `cake`; the neutral pair without one.
+  const names = given.answers ?? kindAnswers(given.sentence?.kind ?? "");
   const row = { ...given, money: given.money ?? ("SOL" as const) };
   const wallet = useWallet().publicKey?.toBase58() ?? null;
   const owed = given.payout.kind === "owed" || given.opener?.share.status === "due" || given.opener?.share.status === "reserved";
   const sides = [
-    row.sides.yes > 0n && `YES ${exactOf(row.sides.yes, row.money)} ${row.money}`,
-    row.sides.no > 0n && `NO ${exactOf(row.sides.no, row.money)} ${row.money}`,
+    row.sides.yes > 0n && `${names.yes} ${exactOf(row.sides.yes, row.money)} ${row.money}`,
+    row.sides.no > 0n && `${names.no} ${exactOf(row.sides.no, row.money)} ${row.money}`,
   ]
     .filter(Boolean)
     .join(" and ");
-  const payout = payoutText(row.payout, row.money);
+  const payout = payoutText(row.payout, row.money, row.sentence?.kind, row.answers);
   const win = winOfRow(row.sides, row.received);
   const answer = row.answer ?? row.ended?.outcome ?? null;
   const pot = potOf(row);
@@ -90,7 +96,7 @@ export function EntryRow({ row: given, onChange }: { row: Row; onChange: () => v
         ) : (
           <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-semibold">{MINE.closedAccount}</span>
         )}
-        {answer ? <span className="text-xs font-semibold">{MINE.answer(answer)}</span> : null}
+        {answer ? <span className="text-xs font-semibold">{MINE.answer(answer, names)}</span> : null}
         {pot !== null && pot > 0n ? (
           <span className="text-xs text-muted tabular-nums">{MINE.pot(figure(pot, row.money), row.money)}</span>
         ) : null}

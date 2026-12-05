@@ -2,9 +2,11 @@
  * Purpose: the program's steps the price-touch run takes on a surfnet, with the test kit's builders
  *          and layouts: funded throwaway wallets, the config, the team and the house opener, a house
  *          opening on a price feed, a resolution, the decoded accounts, and the checks that name what failed.
- * Version: 0.0.2 (Sprint 25: the house opener named, its opening `house_open_campaign`, so a team key judges it)
- * Sprint:  03 (readers and resolution): the Surfpool run of the price reader; 25
+ * Version: 0.0.3 (Sprint 55's train: the team and the roles through the SDK's builders told the devnet cluster, which
+ *          carry `LedgerRules`, the fifth account the devnet build requires; 0.0.2, Sprint 25: the house opener named)
+ * Sprint:  03 (readers and resolution): the Surfpool run of the price reader; 25; 55
  */
+import { buildSetRoles, buildSetTeam } from "@brot/sdk/tx";
 import { generateKeyPairSigner, type Address, type KeyPairSigner } from "@solana/kit";
 
 import { BrotError } from "../../tests/brot/errors";
@@ -72,14 +74,17 @@ export async function configureProgram(rpc: Rpc, authority: KeyPairSigner) {
   });
   expectOk(await send(rpc, authority, [init]), "admin_initialize_config");
   const teamKey = await fundedSigner(rpc, 1n);
-  expectOk(await send(rpc, authority, [await I.setTeamIx(admin, [teamKey.address])]), "admin_set_team");
+  // The devnet build requires `LedgerRules` after these instructions' four accounts (Sprint 55): the SDK's builders,
+  // told the cluster, carry it; the kit's raw builders do not, and its `send` that adds it is not this one.
+  const team = await buildSetTeam({ admin, team: [teamKey.address], cluster: "devnet" });
+  expectOk(await send(rpc, authority, [team]), "admin_set_team");
   const opener = await fundedSigner(rpc, 1n);
   const roles = {
-    credits_authority: P.SYSTEM_PROGRAM_ID,
-    house_opener: opener.address,
-    voucher_authority: P.SYSTEM_PROGRAM_ID,
+    creditsAuthority: P.SYSTEM_PROGRAM_ID,
+    houseOpener: opener.address,
+    voucherAuthority: P.SYSTEM_PROGRAM_ID,
   };
-  expectOk(await send(rpc, authority, [await I.setRolesIx(admin, roles)]), "admin_set_roles");
+  expectOk(await send(rpc, authority, [await buildSetRoles({ admin, roles, cluster: "devnet" })]), "admin_set_roles");
   return { admin, teamKey, opener };
 }
 

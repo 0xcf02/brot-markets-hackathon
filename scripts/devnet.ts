@@ -77,13 +77,13 @@ async function localSession(): Promise<Session> {
     sections,
   };
   await initializeConfig(rpc, world.upgradeAuthority, plan);
-  await setTeam(rpc, admin, admin, [team.address]);
+  await setTeam(rpc, admin, admin, [team.address], "local");
   const roles = {
     creditsAuthority: SYSTEM_PROGRAM_ID,
     houseOpener: opener.address,
     voucherAuthority: SYSTEM_PROGRAM_ID,
   };
-  expectOk(await send(rpc, admin, [await buildSetRoles({ admin, roles })]), "name the house opener");
+  expectOk(await send(rpc, admin, [await buildSetRoles({ admin, roles, cluster: "devnet" })]), "name the house opener");
   return {
     rpc,
     cluster: "local",

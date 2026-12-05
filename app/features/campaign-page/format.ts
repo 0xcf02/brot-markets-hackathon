@@ -4,7 +4,7 @@
  *          in the visitor's own time zone, an age in seconds and minutes, a countdown to a deadline, and the public
  *          state's chip. Money never passes through a float; a price is shown through Sprint 10's target format so the
  *          page agrees with the list. A pool-average campaign's price per token in its pool's quote (Sprint 43).
- * Version: 0.1.6 (2026-11-13: the refunded chip; Sprint 43: the pool average's price; 0.1.4, the deadline's countdown; 0.1.3, the UI overhaul: "$" on a price in US$; 0.1.2, Sprint 19: the
+ * Version: 0.1.7 (Sprint 46: a stake share in percent; 0.1.6, 2026-11-13: the refunded chip; Sprint 43: the pool average's price; 0.1.4, the deadline's countdown; 0.1.3, the UI overhaul: "$" on a price in US$; 0.1.2, Sprint 19: the
  *          grouping is the sentence's; burn and lock values with their unit)
  * Sprint:  11 (site: campaign page and entry); 19; 43
  */
@@ -12,6 +12,7 @@ import { bytesToHex, formatUtc, SettleMode, type PublicView } from "@brot/sdk/re
 
 import { poolValueText } from "../campaigns/pool-unit";
 import { assetOf, groupedDigits as grouped, priceText } from "../campaigns/sentence";
+import { percentOfBps } from "../campaigns/sentence-questions";
 import { sol4 } from "../entry/amount";
 import { RAW_UNIT } from "./copy";
 import type { KindName } from "./proof";
@@ -34,6 +35,11 @@ export function valueText(kind: KindName, value: bigint, exponent: number, asset
   if (kind === "price" || kind === "close") return priceText(value, exponent, asset);
   if (kind === "average") return poolValueText(value, exponent, asset);
   if (kind === "pool" || kind === "stake" || kind === "curve") return `${sol4(value)} SOL`;
+  // Sprint 55: a pool's or a curve's lamports on the wrapped-SOL side are SOL; kind 14's target is a window in seconds.
+  if (kind === "damm-fees" || kind === "clmm-fees" || kind === "pepper-curve") return `${sol4(value)} SOL`;
+  if (kind === "curve-within") return `${grouped(value)} s`;
+  // Sprint 46: a stake share's target and reading are bps of the network's stake.
+  if (kind === "stake-share") return `${percentOfBps(value)}%`;
   return grouped(value);
 }
 

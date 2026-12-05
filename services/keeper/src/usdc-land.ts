@@ -27,7 +27,7 @@ export const slotRefusal = (r: ItemResult): number | null =>
     : null;
 
 /** `ixs` simulated as the keeper would send them, events decoded by the SDK. */
-export async function simulated(ctx: SettleContext, ixs: Instruction[]): Promise<Simulation> {
+export async function simulated(ctx: Pick<SettleContext, "landing">, ixs: Instruction[]): Promise<Simulation> {
   return simulate(ctx.landing.rpc, simulationMessage(ctx.landing.payer, ixs));
 }
 
@@ -47,7 +47,7 @@ export function reservedIn(sim: Simulation): Set<string> {
  * same step with the other slots (or null), landed alone too. Every result is returned, the refusal included.
  */
 export async function landAlone(
-  ctx: SettleContext,
+  ctx: Pick<SettleContext, "landing">,
   item: Item,
   retry: (code: number) => Promise<Item | null>,
 ): Promise<ItemResult[]> {

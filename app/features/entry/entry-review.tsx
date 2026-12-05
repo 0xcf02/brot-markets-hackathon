@@ -14,6 +14,7 @@
  */
 "use client";
 
+import { useSideName } from "@/features/cake/answer-names";
 import { Button } from "@/components/ui/button";
 import { shownReturnBps, splitsIfWins, type JoinedPot } from "@/lib/brot";
 import { exactSol } from "@/features/campaign-page/copy-states";
@@ -59,6 +60,7 @@ export function EntryReview({
   onBack: () => void;
   onSign: () => void;
 }) {
+  const sideName = useSideName();
   const added = ready.simulation.events.find((e) => e.name === "EntryAdded");
   const otherAfter =
     added?.name === "EntryAdded" ? (choice.side === "yes" ? added.data.poolNo : added.data.poolYes) : 1n;
@@ -93,7 +95,7 @@ export function EntryReview({
         tooSmall={tooSmall}
         before={ready.expectedEntryTotal}
       />
-      <ReviewCost side={choice.side.toUpperCase()} debit={ready.debit} />
+      <ReviewCost side={sideName(choice.side)} debit={ready.debit} />
       <ReviewNotes facts={facts} />
       <ReviewDetails ready={ready} />
       <div className="er-foot">

@@ -15,29 +15,42 @@
  *          still owed (`/api/v1/escrows`, the keeper's; the read API forwards the first two only), paged by offset.
  *          Since 2026-11-13, a price account's recorded updates (`/api/v1/feeds/:account/history?range=`, feed-history.ts).
  *          Since 2026-11-16, one shared win (`/api/v1/wins/:key`, shared-win.ts), for the Victory Screen's link preview.
- * Version: 0.8.0 (2026-11-16: the shared win; 0.7.0, 2026-11-13: the feed history; 0.6.0, 2026-11-12: the closed campaigns; 0.5.0, Sprint 37: USDC; 0.4.0, Sprint 31: the openings; 0.3.0, paged lists)
- * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31; 37 (lane s37a); outside the roadmap, 2026-11-12, -13 and -16
+ *          Since Sprint 47, a kind 19 opening's Cake (`/api/v1/campaigns/:address/cake?opening=`, cake.ts). Since Sprint
+ *          50, a pot's four routes (pot-routes.ts).
+ * Version: 0.10.0 (Sprint 50: the pot; 0.9.0, Sprint 47: the Cake; 0.8.0, 2026-11-16: the shared win; 0.7.0: the feed history; 0.6.0: the closed campaigns; 0.5.0, Sprint 37: USDC; 0.4.0, Sprint 31; 0.3.0)
+ * Sprint:  08 (indexer, API, relay and points), slices 2 and 3; 31; 37 (lane s37a); outside the roadmap; 47 (lane qs); 50
  */
 import type { Store } from "../db/store";
+import { cakeAnswer } from "./cake";
 import { campaignActivityPage, campaignChancePage } from "./campaign-pages";
 import { CLOSED_PARAMS, closedAnswer } from "./closed";
 import { campaignPayouts, currencyOf, owedEscrows, walletEscrows } from "./escrows";
 import { DEFAULT_RANGE, feedHistory, isRange } from "./feed-history";
+import type { Unreadable } from "./cake-names";
 import { OPENINGS_DEFAULT, OPENINGS_MAX, openingsPage } from "./openings";
+import { potRoute } from "./pot-routes";
 import { freshness, latestOpening, recentEntries } from "./queries";
 import { rankingPage } from "./ranking";
 import { addressOf, params, Refusal, whole } from "./refusal";
 import { sharedWinAnswer } from "./shared-win";
 import { parseCursor, walletEntriesPage } from "./wallet-pages";
 
-export type RouteOptions = { corsOrigin: string };
+export type RouteOptions = {
+  corsOrigin: string;
+  /** Told of a kind 19 opening whose stored Cake event does not decode (its item says null; the page answers). */
+  onCakeUnreadable?: (u: Unreadable) => void;
+};
 
 /** The recent entries' page size: 20 unless `?limit=` asks for 1 to 100. */
 const RECENT_DEFAULT = 20;
 const RECENT_MAX = 100;
 /** The ranking's page size: 50 unless `?limit=` asks for 1 to 100, as the campaign list's. */
 const RANKING_DEFAULT = 50;
-/** The paged lists' page size: 100 unless `?limit=` asks for 1 to 500 (500 items stay well under 1 MB). */
+/**
+ * The paged lists' page size: 100 unless `?limit=` asks for 1 to 500. The largest page, 500 wallet rows of kind 19
+ * Cakes of ten price subjects at their widest, is about 0.8 MB: under the read API's 1,048,576-byte cap, with a fifth
+ * to spare (tests/cake-wallet-size.test.ts); a new per-row field must keep that test passing or lower this.
+ */
 const PAGE_DEFAULT = 100;
 const PAGE_MAX = 500;
 
@@ -72,7 +85,8 @@ const paging = (q: Map<string, string>) => ({
   offset: whole(q.get("offset"), "offset", 0, 100_000_000) ?? 0,
 });
 
-function route(store: Store, url: URL): unknown {
+function route(store: Store, url: URL, options: RouteOptions): unknown {
+  const told = options.onCakeUnreadable;
   const parts = url.pathname.split("/").filter(Boolean);
   if (parts[0] !== "api" || parts[1] !== "v1") throw new Refusal(404, "not_found", "No such route");
   const [, , head, id, tail] = parts;
@@ -94,6 +108,12 @@ function route(store: Store, url: URL): unknown {
     }
     const { points, next_before } = campaignChancePage(store, campaign, opening, page);
     return { ...freshness(store), campaign, opening, points, next_before };
+  }
+  // Sprint 47: a kind 19 opening's Cake (cake.ts), from its stored events.
+  if (head === "campaigns" && id && tail === "cake" && parts.length === 5) {
+    const q = params(url, ["opening"]);
+    const campaign = addressOf(id);
+    return cakeAnswer(store, campaign, openingOf(store, campaign, whole(q.get("opening"), "opening", 1, 1_000_000)));
   }
   // Sprint 37: the USDC answers (escrows.ts); the campaign's amounts are units of its currency.
   if (head === "campaigns" && id && tail === "payouts" && parts.length === 5) {
@@ -141,13 +161,13 @@ function route(store: Store, url: URL): unknown {
       throw new Refusal(400, "bad_parameter", "closed must be true or false");
     const limit = whole(q.get("limit"), "limit", 1, OPENINGS_MAX) ?? OPENINGS_DEFAULT;
     const offset = whole(q.get("offset"), "offset", 0, 100_000_000) ?? 0;
-    const page = openingsPage(store, { closed: flag === undefined ? null : flag === "true", limit, offset });
+    const page = openingsPage(store, { closed: flag === undefined ? null : flag === "true", limit, offset }, told);
     return { ...freshness(store), total: page.total, offset, limit, items: page.items };
   }
-  if (head === "closed-campaigns" && parts.length === 3) return closedAnswer(store, params(url, CLOSED_PARAMS));
+  if (head === "closed-campaigns" && parts.length === 3) return closedAnswer(store, params(url, CLOSED_PARAMS), told);
   if (head === "wins" && id && parts.length === 4) {
     params(url, []);
-    return sharedWinAnswer(store, id);
+    return sharedWinAnswer(store, id, told);
   }
   if (head === "wallets" && id && tail === "entries" && parts.length === 5) {
     const q = params(url, ["limit", "before"]);
@@ -157,9 +177,11 @@ function route(store: Store, url: URL): unknown {
     if (text !== undefined && before === null)
       throw new Refusal(400, "bad_parameter", "before must be a next_before this route gave");
     const limit = whole(q.get("limit"), "limit", 1, PAGE_MAX) ?? PAGE_DEFAULT;
-    const { items, next_before } = walletEntriesPage(store, wallet, { limit, before });
+    const { items, next_before } = walletEntriesPage(store, wallet, { limit, before }, told);
     return { ...freshness(store), wallet, items, next_before };
   }
+  const pot = potRoute(store, parts, url); // Sprint 50: a pot's routes (pot-routes.ts)
+  if (pot !== undefined) return pot;
   throw new Refusal(404, "not_found", "No such route");
 }
 
@@ -168,7 +190,7 @@ export function handle(store: Store, request: Request, options: RouteOptions): R
   if (request.method !== "GET" && request.method !== "HEAD")
     return json({ error: { code: "method_not_allowed", message: "Read-only: GET or HEAD" } }, 405, options, false);
   try {
-    return json(route(store, new URL(request.url)), 200, options, true);
+    return json(route(store, new URL(request.url), options), 200, options, true);
   } catch (caught) {
     if (caught instanceof Refusal)
       return json({ error: { code: caught.code, message: caught.message } }, caught.status, options, false);

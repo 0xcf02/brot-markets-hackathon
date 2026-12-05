@@ -484,5 +484,1364 @@
     "slot": 466232484,
     "note": "LP token account holding all of pool-cpmm-sol-quiet's LP, owned by Raydium's lock PDA 3f7GcQ… ([\"lock_cp_authority_seed\"] of LockrWmn6K5twhz3y9w1dQERbmgSaRkfnTeTKbpofwE): the page's \"locked\"",
     "cluster": "mainnet"
+  },
+  "sysvar-clock-mainnet": {
+    "address": "SysvarC1ock11111111111111111111111111111111",
+    "owner": "Sysvar1111111111111111111111111111111111111",
+    "length": 40,
+    "sha256": "cd3de4d5978d0f7e7464848e273cf8408d52077794a2a987989974e23fdee39e",
+    "slot": 471436524,
+    "note": "The Clock sysvar, 40 bytes",
+    "cluster": "mainnet"
+  },
+  "sysvar-epoch-schedule-mainnet": {
+    "address": "SysvarEpochSchedu1e111111111111111111111111",
+    "owner": "Sysvar1111111111111111111111111111111111111",
+    "length": 33,
+    "sha256": "bc8e8d8331213d875b89f7e267acd9e983e47331fb7136c35eb50cab4f3030a3",
+    "slot": 471436524,
+    "note": "The EpochSchedule sysvar, 33 bytes",
+    "cluster": "mainnet"
+  },
+  "sysvar-clock-devnet": {
+    "address": "SysvarC1ock11111111111111111111111111111111",
+    "owner": "Sysvar1111111111111111111111111111111111111",
+    "length": 40,
+    "sha256": "1483f69b31a88ec4b3a44800664a7f9c734e84087627bc32a81bd3866f5421a7",
+    "slot": 524081759,
+    "note": "The Clock sysvar, 40 bytes",
+    "cluster": "devnet"
+  },
+  "sysvar-epoch-schedule-devnet": {
+    "address": "SysvarEpochSchedu1e111111111111111111111111",
+    "owner": "Sysvar1111111111111111111111111111111111111",
+    "length": 33,
+    "sha256": "b7e6cf7fad9112294879337a69869151558babef629ea557eebe52daf6f7f383",
+    "slot": 524081759,
+    "note": "The EpochSchedule sysvar, 33 bytes",
+    "cluster": "devnet"
+  },
+  "pyth-eth-usd-mainnet": {
+    "address": "7odryi4WfoMFHtv2eubdMgP1pqQMmdiXSK1N2tqZ2nRH",
+    "owner": "rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp",
+    "length": 134,
+    "sha256": "00963b9392458bede4b481421ec264293edca62fa67a71abe52f4e181e75146c",
+    "slot": 473258031,
+    "note": "Sponsored ETH/USD, Full",
+    "cluster": "mainnet"
+  },
+  "pyth-eth-usd-devnet": {
+    "address": "7odryi4WfoMFHtv2eubdMgP1pqQMmdiXSK1N2tqZ2nRH",
+    "owner": "rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp",
+    "length": 134,
+    "sha256": "c4b911d363dbefd2e89ff324b275cb7ae695ae1b8b8b21be2080481d70ae00b9",
+    "slot": 525712861,
+    "note": "Sponsored ETH/USD, Full",
+    "cluster": "devnet"
+  },
+  "pyth-bonk-usd-mainnet": {
+    "address": "3nMpgBXnjBSDYupQQEVR7DZM65zkJCdKy1Up7nkqp99w",
+    "owner": "rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp",
+    "length": 134,
+    "sha256": "2e0d8726f3879d73a560b87bd40cadcac745f0370571c6dad3aba17517a6cc18",
+    "slot": 473258041,
+    "note": "Sponsored BONK/USD, Full",
+    "cluster": "mainnet"
+  },
+  "pyth-wif-usd-mainnet": {
+    "address": "9Sn9FVu6WpufA8yZFSRuxYyFgpBrhc5PpTgB3mq2DcsG",
+    "owner": "rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp",
+    "length": 134,
+    "sha256": "e3225f3ce9bda215d4bef26d558a1761c2951cb9f7157b4cba288bd84943e417",
+    "slot": 473258049,
+    "note": "Sponsored WIF/USD, Full",
+    "cluster": "mainnet"
+  },
+  "stakepool-devnet-azfv": {
+    "address": "azFVdHtAJN8BX3sbGAYkXvtdjdrT5U6rj9rovvUFos9",
+    "owner": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+    "length": 611,
+    "sha256": "bc8c5264df4371530d2d5524a9a132e05015bb6546624baa891302ff09d331d8",
+    "slot": 525712871,
+    "note": "A live devnet SPL stake pool, about 1,231 SOL",
+    "cluster": "devnet"
+  },
+  "stakepool-devnet-tt3b": {
+    "address": "TT3BWSFsMqkbJQ3YTCmmJjCysv2sqStxRgs3wKcuT4P",
+    "owner": "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy",
+    "length": 611,
+    "sha256": "f3c414b69ee8b326f65977f8d795538f53f990636b2723062f83fc59e6c99dc4",
+    "slot": 525712871,
+    "note": "A live devnet SPL stake pool, about 11 SOL",
+    "cluster": "devnet"
+  },
+  "dbc-pool-devnet-graduated": {
+    "address": "12K27ufpcZE7KM5jxDbdqyuggc5QeZg6s6fsccXoLb9",
+    "owner": "dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN",
+    "length": 424,
+    "sha256": "70227c958d16c77be2ecfb47de596677680a94dae7da57f5b91f56c5d896e32c",
+    "slot": 525712883,
+    "note": "A devnet Meteora DBC VirtualPool past its curve",
+    "cluster": "devnet"
+  },
+  "dbc-pool-devnet-curve": {
+    "address": "11iuqvcUBTL4FrqytcnJVoNgRoEh3mpDK2cLa41BV8n",
+    "owner": "dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN",
+    "length": 424,
+    "sha256": "7783cfea08a6d1867f12ae1044fa7d582f4e0b76814986a5af534af75ce36e04",
+    "slot": 525712883,
+    "note": "A devnet Meteora DBC VirtualPool still on its curve",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-222yM6Hzivi1DRPnhJZ1V8tSBWkpn1xNhC6skmvmXsPQ": {
+    "address": "222yM6Hzivi1DRPnhJZ1V8tSBWkpn1xNhC6skmvmXsPQ",
+    "owner": "11111111111111111111111111111111",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: baker (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-2ntAJoGXFFtK8JsGNPk7tNMLapoZ4Qfqg82Gs24HbbNn": {
+    "address": "2ntAJoGXFFtK8JsGNPk7tNMLapoZ4Qfqg82Gs24HbbNn",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "1bb5c690b8e9b0db41d051c2dcdc42f1e8651fda790fad55805715d8c428cdc2",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-2qqfb42aNyoUHLfKLmSCXL8QQ2jZHk8PMDA9LTpimvGt": {
+    "address": "2qqfb42aNyoUHLfKLmSCXL8QQ2jZHk8PMDA9LTpimvGt",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: vault (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-2vorMdn4VubpkfwAmNAcJUcqM3F2GWa7Q3VSCpXhkeaf": {
+    "address": "2vorMdn4VubpkfwAmNAcJUcqM3F2GWa7Q3VSCpXhkeaf",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 165,
+    "sha256": "3dc978e09a1c464f1cd4a4aa021aa8b6600e9d1d4401c0ef64fcde84fb394dd2",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: vault-token (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-2wb75RN15sKmb1gmSobVnkgG9bAX9znT5DkA9VChN5g3": {
+    "address": "2wb75RN15sKmb1gmSobVnkgG9bAX9znT5DkA9VChN5g3",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "5163d9c2994791137b4b36a250d1898a1c078f50f5ddd78e353bc867d4f83035",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-2xVpdu1ix75FFL7aEgaYWAeeMnRMUYtrvn2QCzvdMwvz": {
+    "address": "2xVpdu1ix75FFL7aEgaYWAeeMnRMUYtrvn2QCzvdMwvz",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 1024,
+    "sha256": "dbc230356c25d14e4c6c6d88bc16ab48fe2319e75c28dda5ad7e014fd197a7a5",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: campaign (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-3m83pWFN37fvBYdDQacgKWEfq7yQMUFrUk7fe4cBNRdD": {
+    "address": "3m83pWFN37fvBYdDQacgKWEfq7yQMUFrUk7fe4cBNRdD",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 128,
+    "sha256": "8bca94d27a4bd9579a01cbdb0e95c8157a96e01e011f65e66df29ca8fb57557d",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: credits (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-3YgAHrfPZ8zQyGWyKLS7nDpff8Rq3L6NrwzCGbRb3ArX": {
+    "address": "3YgAHrfPZ8zQyGWyKLS7nDpff8Rq3L6NrwzCGbRb3ArX",
+    "owner": "11111111111111111111111111111111",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: creator (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-3yuYByefHrZ6nSpPWaGPifr7yGZbMpSdvNLhaz4VjmQL": {
+    "address": "3yuYByefHrZ6nSpPWaGPifr7yGZbMpSdvNLhaz4VjmQL",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 80,
+    "sha256": "398b1cfe7ba8d58437959e1996f13555110729a43c27ddd6ce30571da70b098a",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: question (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-4h6FYbK7f75c1vKxGdu83yWi2H31diLjxS1xbQGhMap9": {
+    "address": "4h6FYbK7f75c1vKxGdu83yWi2H31diLjxS1xbQGhMap9",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 1024,
+    "sha256": "56ab78389f2f431d54795765c5e91077b2638f24c7d96c751940847829849839",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: campaign (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-4jGCtLLx55swmFYhMdiMvoQvfdCVtSMy1XGy4VKtYHCH": {
+    "address": "4jGCtLLx55swmFYhMdiMvoQvfdCVtSMy1XGy4VKtYHCH",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 1024,
+    "sha256": "6b0d901037bfdb19e0af62cb36ada691d9d4fcee6c99a489ccb9bcfe936a1fff",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: campaign (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU": {
+    "address": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 82,
+    "sha256": "54250a7dbeab49c6553d5b766b58982d1631f063423605c8919dc4a012e79401",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: mint (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-5juo1Yjps1ZBuFHQpgr6DsxrmP4pATaqod7WACdFHjRX": {
+    "address": "5juo1Yjps1ZBuFHQpgr6DsxrmP4pATaqod7WACdFHjRX",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "88af3b7f958fa9a475cb44ead732dfee087a9102be12c9c5bb8c334ac9f6f320",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-5rDXSaTWFhX7C1cNbjdxzEdsMWTLso8JnDWjqLitWh9o": {
+    "address": "5rDXSaTWFhX7C1cNbjdxzEdsMWTLso8JnDWjqLitWh9o",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: vault (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-5XxBNeEXBg5h31Cofa5mAdXtZqS5JYoTU4L5EbMuzp1A": {
+    "address": "5XxBNeEXBg5h31Cofa5mAdXtZqS5JYoTU4L5EbMuzp1A",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "4bb2392bfa549cbf135fe8f72e98c096cc49ba3da6d1325fffcae60bd0c77f0b",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-65g8gPGkHH5Ss5YPJNCxRAa9dnvp37khzeY7tbbe3ntw": {
+    "address": "65g8gPGkHH5Ss5YPJNCxRAa9dnvp37khzeY7tbbe3ntw",
+    "owner": "rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp",
+    "length": 134,
+    "sha256": "4f15bb3ff4143467e5cdd9c64ff6248313e5468a24d16e972b27e5b1ad119a05",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: metric (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-6bzs8FSTHN4KL1foTtYMFjJgj8pKfnrALLZdnebsvzCY": {
+    "address": "6bzs8FSTHN4KL1foTtYMFjJgj8pKfnrALLZdnebsvzCY",
+    "owner": "11111111111111111111111111111111",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: creator (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-6d3Buk7oFhVFZhsjKLMoQsn3fHSucj7bfRq1KY9v2jxm": {
+    "address": "6d3Buk7oFhVFZhsjKLMoQsn3fHSucj7bfRq1KY9v2jxm",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 165,
+    "sha256": "0ced0314887248f1fd43387461d880cca1792a9d4b6c5296b43ec64d49c7abe3",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: payee-ata (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-6jWb39nHi2vkYju9VnKyvm72NdrXLkVium1j8YnLJWbt": {
+    "address": "6jWb39nHi2vkYju9VnKyvm72NdrXLkVium1j8YnLJWbt",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 128,
+    "sha256": "1df10d31f45918ea5d733934a7bde0e66aab0a48b23f074b26dbad75a14438f8",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: credits (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-6t4CFYTwYBnfHtEkDyjJLZWK6bVcxvSB7BzXXsiBmSsw": {
+    "address": "6t4CFYTwYBnfHtEkDyjJLZWK6bVcxvSB7BzXXsiBmSsw",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 165,
+    "sha256": "3a080ef33fe4a7cb46024250f293f7c801a6841f902119c223788439c40fed5c",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: payee-ata (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-6t6zasn8cqsQemeGF2dkHZAqpDafAbaMxDBBs4uxjPuB": {
+    "address": "6t6zasn8cqsQemeGF2dkHZAqpDafAbaMxDBBs4uxjPuB",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "1769bc1ae5945d6559d69f2e6a4482417799283c1e2a462697b489c1518c9792",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-6vqXVzWJANukLUnCik4xcrkRRhFyZHNw4Gzk8oA91Ddj": {
+    "address": "6vqXVzWJANukLUnCik4xcrkRRhFyZHNw4Gzk8oA91Ddj",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "835f006c6fb8cc1b20f4a73ca1486f83ce3f5ef5b5729ebc022ab30f44a8d812",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-72ALD2MvME35JTCWmRUSuvXnBGzR8VtXLdzAahSdHkZx": {
+    "address": "72ALD2MvME35JTCWmRUSuvXnBGzR8VtXLdzAahSdHkZx",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 80,
+    "sha256": "fdfc003f5575e84d22573bc3b32efb15554e97c297f1b01552f9cf77d110a8db",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: question (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-72kGp8w6Eh2jPHhA8m9xB2MPYu3AzLFseZvcmL9NrBwM": {
+    "address": "72kGp8w6Eh2jPHhA8m9xB2MPYu3AzLFseZvcmL9NrBwM",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 80,
+    "sha256": "727a78c444b09547ac70618b684ca4b7d7cd0f8bc4287f22c121d2f7cb0b7343",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: question (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-77dgZC6CDEAYLHM1dpWCAC8Ccgw5ZoDA8hvhJy8iwgaX": {
+    "address": "77dgZC6CDEAYLHM1dpWCAC8Ccgw5ZoDA8hvhJy8iwgaX",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "7c2f8e9397d1aacae76076f53c0cf59161368917605f07ae0be84b7a18704186",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-7AviUf9nL62mcxNbQGKm4nKDQnPjswo6c5MX4D57HmyE": {
+    "address": "7AviUf9nL62mcxNbQGKm4nKDQnPjswo6c5MX4D57HmyE",
+    "owner": "rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp",
+    "length": 134,
+    "sha256": "efa37977fbfa5e243d6da790ab0bed2caae487e9252ecc4411b90672e7fd1afe",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: metric (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-7odryi4WfoMFHtv2eubdMgP1pqQMmdiXSK1N2tqZ2nRH": {
+    "address": "7odryi4WfoMFHtv2eubdMgP1pqQMmdiXSK1N2tqZ2nRH",
+    "owner": "rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp",
+    "length": 134,
+    "sha256": "d8f71432ea6122b0a5d4aa3e7e33edb044837144cad80f75ef9eb648fcc1d67b",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: metric (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-7Vh5ckTN9pDfEiMm6yzNsvFbqchLsFPdiaXaB1TuJSEP": {
+    "address": "7Vh5ckTN9pDfEiMm6yzNsvFbqchLsFPdiaXaB1TuJSEP",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 1024,
+    "sha256": "f20d79b63364751e96db661d2d0749ee985e95a13d0ee2305979be5f35df95cd",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: campaign (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-891cXsSxbYvJ8BS3DhA4PFDdjcyw9H7c2KYexsqffJpb": {
+    "address": "891cXsSxbYvJ8BS3DhA4PFDdjcyw9H7c2KYexsqffJpb",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "bc04de2a2b26f7d9f9d4ad2a2d9c4cc5a408eae4e0b25b0bcb692da07a31cdc8",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-8J5VKTwnPT8yJsoDc66kZNnZbYuy1om5AHZiwMrMNz23": {
+    "address": "8J5VKTwnPT8yJsoDc66kZNnZbYuy1om5AHZiwMrMNz23",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "2bb3b1882beb187f287b95b28d7870115cdc02dd49b33baa6ce6223434134564",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-8S132QbuqCwuCLPaMazjqNRMaA1vLHxACBgXn5u4rXuF": {
+    "address": "8S132QbuqCwuCLPaMazjqNRMaA1vLHxACBgXn5u4rXuF",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 165,
+    "sha256": "254c28ad70bfa5c20a33c9983752db09b57fc36a49c33ee7d273b284984029f6",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: vault-token (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-8SNcriL58GcSMxXAZ6vnjHDNuhLmsgFWMKMBibTWHMmM": {
+    "address": "8SNcriL58GcSMxXAZ6vnjHDNuhLmsgFWMKMBibTWHMmM",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "b7819ddb3518caa86a7740e3b981b918cfe5eabdcfe2557a15500c3d403de10a",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-9ioqi6sMapauKrXLPnJRzycyDTnL8Z4RQe1ZVQXXYeea": {
+    "address": "9ioqi6sMapauKrXLPnJRzycyDTnL8Z4RQe1ZVQXXYeea",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 128,
+    "sha256": "1df1f4e018e090496cc1c422fab5a9b9d6e5b19a3d74a56004114522af6c4510",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: credits (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-9SJysye8KeijcW5Dy3cvjabXg586NMD4xRsLpBPr44t3": {
+    "address": "9SJysye8KeijcW5Dy3cvjabXg586NMD4xRsLpBPr44t3",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "6ed96a2529969f3ffc83340f760fed4af19a29abf92f2f9a91fc2c4b849e4b61",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-9uQmJZX7xourmvb1Awfc61rNSss6zc8zvnFQZ6MHFzud": {
+    "address": "9uQmJZX7xourmvb1Awfc61rNSss6zc8zvnFQZ6MHFzud",
+    "owner": "11111111111111111111111111111111",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: creator (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-9ZbwQfhfN4Uct36yCYtWCVFoJB9NwvCPFKSM5yiQW1ha": {
+    "address": "9ZbwQfhfN4Uct36yCYtWCVFoJB9NwvCPFKSM5yiQW1ha",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "7a95f2da84e567adf4902aa6dbc938216c6283a6da4ba893b26405d741f3c209",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-A2DguYmzysCdPA6QLquLetACv3an2Lc9RSMa61sATCJQ": {
+    "address": "A2DguYmzysCdPA6QLquLetACv3an2Lc9RSMa61sATCJQ",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 165,
+    "sha256": "fddd141cf6997ade9c5315dfc0d9b346a34f246cc9f6ca9322691577b5a23e26",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: payee-ata (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-A2zaFooi2GardzfWWzTdSz2eMxuH77yb3kyus2gzgw9Z": {
+    "address": "A2zaFooi2GardzfWWzTdSz2eMxuH77yb3kyus2gzgw9Z",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "083b8a93efbadb200b9a89cf1269dd1853713ae9bdcca725bfe28ea3efeb1770",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-AbZ31wW4EqJnxDAy93x9nM81X9Xv7FajApAegZjR7aNP": {
+    "address": "AbZ31wW4EqJnxDAy93x9nM81X9Xv7FajApAegZjR7aNP",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 128,
+    "sha256": "12bee01e96e57975af9656b8cc479987a5dddb5a2f96297e2324f864d80f997e",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: credits (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-AFWZiaWzXRaQSXCzPjBVPquWUrZr5QqMAp3xVJe1oJqj": {
+    "address": "AFWZiaWzXRaQSXCzPjBVPquWUrZr5QqMAp3xVJe1oJqj",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "361864adbd797cbf91188e66b8e53b118c18e03413ea7f3f9b9c4755f8d86640",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-AHDnPqcn4Bt4dB2w85hbKHDtVdWYSCEZ3UyPire8W1zy": {
+    "address": "AHDnPqcn4Bt4dB2w85hbKHDtVdWYSCEZ3UyPire8W1zy",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 80,
+    "sha256": "4bc8ea210647bc4968f61cc98b9550144e311258feeb0045dd4e71797b4d1453",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: question (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-AJKXSj6GkGySDwMDgf6zugEaPsnymp2gXsLXHEjZTSYP": {
+    "address": "AJKXSj6GkGySDwMDgf6zugEaPsnymp2gXsLXHEjZTSYP",
+    "owner": "11111111111111111111111111111111",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: baker (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-Am3opyA8hEUsPC5PkQ9UTBTKySG6Bd3WxnXwn8Vr1WHT": {
+    "address": "Am3opyA8hEUsPC5PkQ9UTBTKySG6Bd3WxnXwn8Vr1WHT",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "0c54e959a2fde46e4742d9823435cf5a609cd86f44c173da7053491c83cf0500",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-At8FmityhyiC2x22bEG6rwgwwRiearBwPsoQRuWKbeb7": {
+    "address": "At8FmityhyiC2x22bEG6rwgwwRiearBwPsoQRuWKbeb7",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "e5148c4e861f58c6aa0c3c33b9eef8bae9458c44430847093f1c8f14c5ac5e87",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-AXF3ersiDF6qK5dtQ3kbL2Mpd9nV3RMx45Uw6qaadGud": {
+    "address": "AXF3ersiDF6qK5dtQ3kbL2Mpd9nV3RMx45Uw6qaadGud",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "8677477afc9bd8222483938b9f8150915084ce7300baa078f58c11b48dae820c",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-B1DGCiuGhEAGbehYYNfDX3LvvRqwjDsQHu7SzyFaEhwY": {
+    "address": "B1DGCiuGhEAGbehYYNfDX3LvvRqwjDsQHu7SzyFaEhwY",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "0880a97dd61edd4200be74783a69ac082cd7ff9ba449b5f6be8980366e576b43",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-B6AZk8KQJQXmfsfQg5aWh5SoFWgkwAfn4vgnsxoRjwFn": {
+    "address": "B6AZk8KQJQXmfsfQg5aWh5SoFWgkwAfn4vgnsxoRjwFn",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 128,
+    "sha256": "7462b38bb3c1b1247d655f06a43eebaef7c0868f3e14a9be79952cead0cdd0c6",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: credits (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-BAirtmhwg3uqKiLR5bAN6JJAj7Lh1v5JPQgTAedtFWxN": {
+    "address": "BAirtmhwg3uqKiLR5bAN6JJAj7Lh1v5JPQgTAedtFWxN",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 1024,
+    "sha256": "8f1e870a2f3fad174e6bcdcccea423b1cf3fc22b7cf865d1ad17461b0449144d",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: config (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-BkC58ESPu52gCqAawYhvYmwzFnk3RNt7d2TphWGvnMTU": {
+    "address": "BkC58ESPu52gCqAawYhvYmwzFnk3RNt7d2TphWGvnMTU",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: vault (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-C3e58QbYxmVtRB2SEJSEmbswbrcSF7ptLyxFecrXJd8q": {
+    "address": "C3e58QbYxmVtRB2SEJSEmbswbrcSF7ptLyxFecrXJd8q",
+    "owner": "11111111111111111111111111111111",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: baker (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-CaEUS6v1DaUyZ2tSkT2bn4h7qTRCGUm422EjHyHHmWxq": {
+    "address": "CaEUS6v1DaUyZ2tSkT2bn4h7qTRCGUm422EjHyHHmWxq",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 128,
+    "sha256": "3442cd932b41df36b6b7f802a10efc674bf37511eff039143226fade3e796ba7",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: credits (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-CeehYWp5KFXpZyFx8kUarjv4PPPPSPaxiZAPN3qR5tFU": {
+    "address": "CeehYWp5KFXpZyFx8kUarjv4PPPPSPaxiZAPN3qR5tFU",
+    "owner": "11111111111111111111111111111111",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: baker (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-CJZf8PTEAez1sEgmY9C6e1XgFyuknucNfmAgiZZAzkwe": {
+    "address": "CJZf8PTEAez1sEgmY9C6e1XgFyuknucNfmAgiZZAzkwe",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: vault (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-CL7jayJAad1fnkPjBcEiq25PnMb4SU1Qc6TAMYcezg7q": {
+    "address": "CL7jayJAad1fnkPjBcEiq25PnMb4SU1Qc6TAMYcezg7q",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "c2aab954d29fd3676a68e147349198011939116608232f2c4237c140c620d2f7",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-CnZkKNZVXXvDYeS9JoPTgvC9AuoiN1BqZAf7g8fbUm7d": {
+    "address": "CnZkKNZVXXvDYeS9JoPTgvC9AuoiN1BqZAf7g8fbUm7d",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 165,
+    "sha256": "ad159e0b49253e8dcc88cb3d6c7a6f8842cabf317ec8272630be1a094b0d6fef",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: fee-vault-token (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-CoFFJ9szq8mmCXsJNhBsNuSReUmid1D6kzHW9UxktFry": {
+    "address": "CoFFJ9szq8mmCXsJNhBsNuSReUmid1D6kzHW9UxktFry",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "55cc863ac8f85dc5bad88079209072619c12b6e6d7e878bcf4d1cc2e08534bfb",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-CQV5sCqAmcfUKnCNAkZCeRF8h5YQyz8RGABqwBLf7x4u": {
+    "address": "CQV5sCqAmcfUKnCNAkZCeRF8h5YQyz8RGABqwBLf7x4u",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "134eb8a271ce3cd55e43b2fc39cea730880bd26822439cff95e5d1bb5ba25e23",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-DGNhBP4NkHXyXQmDeXUyasSqAi9WTaRFjtj4GfikB3wd": {
+    "address": "DGNhBP4NkHXyXQmDeXUyasSqAi9WTaRFjtj4GfikB3wd",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 82,
+    "sha256": "509c8cf899be856a40aaa65346e5b5fe0198bad0b58e8574575d6ba22e0cc912",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: metric (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-DGNMpN4QLUMKEWzqv2SwSCF1aDcioUUwkA6UTQ8WFWVZ": {
+    "address": "DGNMpN4QLUMKEWzqv2SwSCF1aDcioUUwkA6UTQ8WFWVZ",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 82,
+    "sha256": "e7ee179a85cf265809f30e3ad44986267a1143d155f7b6923fbae2ebe7f9bdd0",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: metric (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-Dh2RwMSwVdYzm41KXkvuVXnCEPGvcqLNekn12HjZvZzk": {
+    "address": "Dh2RwMSwVdYzm41KXkvuVXnCEPGvcqLNekn12HjZvZzk",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "101c9b6adbcc6baf9fe2a159e1ce868c71d32aca38dfa6199c5d9d671e1d4132",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-DyNjnWYr9RdqBSAKEWchT9Ze9ua9fPtcE3TGv9cGf4vF": {
+    "address": "DyNjnWYr9RdqBSAKEWchT9Ze9ua9fPtcE3TGv9cGf4vF",
+    "owner": "11111111111111111111111111111111",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: baker (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-EFKCKQdSJSwTSKAE4Eb58UuJmmLxEpKztptQbdfWhESj": {
+    "address": "EFKCKQdSJSwTSKAE4Eb58UuJmmLxEpKztptQbdfWhESj",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "af5dfb5cdfb4d89637cd6963f0b16998b6f66a4fee9f79f049f4c8256fa929bb",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-EgXhXfh1G1Cu5bjUBssoYyVQd3Bdgu7zL8P9dRKsY6ho": {
+    "address": "EgXhXfh1G1Cu5bjUBssoYyVQd3Bdgu7zL8P9dRKsY6ho",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: vault (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-En2RMQ2ifFzLowD4UuX44TMHGmTSnu8RH8Di4jvrThbf": {
+    "address": "En2RMQ2ifFzLowD4UuX44TMHGmTSnu8RH8Di4jvrThbf",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 128,
+    "sha256": "fdece4003a79dc629fd76114e9e2fa3d7137b9f7bbeba512f173f21e234b239f",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: credits (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-ETdVQ4DSvphy5gt67uB1x7DDrB8Vq1uiS4byxiAdt1H2": {
+    "address": "ETdVQ4DSvphy5gt67uB1x7DDrB8Vq1uiS4byxiAdt1H2",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "0a1ccd0dfc298953d05d89275795bc41a4d85eb9ca0b3b4177003f702ed15b00",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-F93aMhAn7imyVW98sX3E74hZKDTYd3Xmp4hSeb68FUNU": {
+    "address": "F93aMhAn7imyVW98sX3E74hZKDTYd3Xmp4hSeb68FUNU",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "8b4551d41f5f052fe393eda2c549167f60ec1355ac29891f5c787307137e6dfc",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-FHahoPibXhBNiHnfFgQkTDAG9yNgnKp5Xg6QzQCfsMLr": {
+    "address": "FHahoPibXhBNiHnfFgQkTDAG9yNgnKp5Xg6QzQCfsMLr",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "25ee17bc57d474a975dc7ca2e45c36b257d7e61e2f72ce915a897791d9c605c6",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-FHiKhpR6Egzd7znNYZPgNHxx7GSggnfjBp5EXJPBAs7t": {
+    "address": "FHiKhpR6Egzd7znNYZPgNHxx7GSggnfjBp5EXJPBAs7t",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 128,
+    "sha256": "9d7228ae20e1cffdfdcbf0493817a09cf233d85535beabaede076cc189ba0766",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: credits (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-FKbcR3wdvNVdVhzg9S8iWgW4VNdBhnajskh12Mb6jHoK": {
+    "address": "FKbcR3wdvNVdVhzg9S8iWgW4VNdBhnajskh12Mb6jHoK",
+    "owner": "11111111111111111111111111111111",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: creator (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-Ft7TdZygDQmgd3ZRgbJf95WH9S4tsNPqF6H4ER1hggtV": {
+    "address": "Ft7TdZygDQmgd3ZRgbJf95WH9S4tsNPqF6H4ER1hggtV",
+    "owner": "11111111111111111111111111111111",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: fee-recipient (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-FXvdF53xa5mTqMoYghUv39Q9opegX2ihYBZs5ghyMWev": {
+    "address": "FXvdF53xa5mTqMoYghUv39Q9opegX2ihYBZs5ghyMWev",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 128,
+    "sha256": "b4a667a3ec132c58ff89d8da782ed8f23ee0a80b434fb8a21842d6f440538a1b",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: credits (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-G4W9oryV9Rw3NB7TE7tyuKo5o3viC4HJaHQseibB9zXT": {
+    "address": "G4W9oryV9Rw3NB7TE7tyuKo5o3viC4HJaHQseibB9zXT",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "bfa4d57210a0ccabb8862e75caae7294052a320d9a1c908edcb17aefea5a1d40",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-GdYVJQmbV49roNxe9YvCGfdzicqxubhSJqNNZC7QQ7N7": {
+    "address": "GdYVJQmbV49roNxe9YvCGfdzicqxubhSJqNNZC7QQ7N7",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "921c15f0feaecec9dd8fd369416d6eb5e5a94cad65da3045ad46ad90a3878e39",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-GsqsJVPQFNF6WrTZ2aKnbWXqYDxxGMrUjL1Jhf7t3rZC": {
+    "address": "GsqsJVPQFNF6WrTZ2aKnbWXqYDxxGMrUjL1Jhf7t3rZC",
+    "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+    "length": 538341,
+    "sha256": "7192fdee594b15c48bff7e860cd63027fbce81f9cd7cca1107f3bfff06e4bfdf",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: program-data (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-HAjwxUJVNjM4PQ5R2Ceb1xkWLcfX2fQ55sX2VeWGQ5q4": {
+    "address": "HAjwxUJVNjM4PQ5R2Ceb1xkWLcfX2fQ55sX2VeWGQ5q4",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "51ef4ec232f65e4923fb2663b07d2f619684166df609ae86d012435915829bff",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-Hnm1zZyTyPg7RgjZ8b23ceBJec3inwLodFN3LvMzfxpQ": {
+    "address": "Hnm1zZyTyPg7RgjZ8b23ceBJec3inwLodFN3LvMzfxpQ",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 165,
+    "sha256": "24fd43602c2058c288fefcefb73f1d042dac23ed765a9dffdb8c8f0794e48ee1",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: vault-token (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-Hr2EJ3tGAGS4S2EpooxvibJgN3vpcS2masfkVHqUBVDv": {
+    "address": "Hr2EJ3tGAGS4S2EpooxvibJgN3vpcS2masfkVHqUBVDv",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: vault (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-HX8Xwdf4rN1uFTzseB5BCeEFKs2KFgXy8QfD5jGQugxM": {
+    "address": "HX8Xwdf4rN1uFTzseB5BCeEFKs2KFgXy8QfD5jGQugxM",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 128,
+    "sha256": "968745092d0b942d803cd80edca88a8861e6281a7dec2d8c248dee2c81cf6aa7",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: credits (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-JDfEW5bFuaBGWmVQYewziED6jJQta42U8Pav2dmJvaoP": {
+    "address": "JDfEW5bFuaBGWmVQYewziED6jJQta42U8Pav2dmJvaoP",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 80,
+    "sha256": "5e0aef38d586b5ae58543eaf6d008ea8cc16c04a23800ef2014991f6bb6bd3f8",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: question (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-krtEzC56xUjEYZy2UaasP6dQrB3RRTammAmKwRG47Qj": {
+    "address": "krtEzC56xUjEYZy2UaasP6dQrB3RRTammAmKwRG47Qj",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "2699b476f977f6226acf3b4f00f9388eb405fe9adebb18856435f5e999e485c2",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-SysvarC1ock11111111111111111111111111111111": {
+    "address": "SysvarC1ock11111111111111111111111111111111",
+    "owner": "Sysvar1111111111111111111111111111111111111",
+    "length": 40,
+    "sha256": "67939f9cd84c00dc49dfacd1021b1dce63ff5ed4ea9a403da6a80777e3dc278f",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: clock (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-SysvarRent111111111111111111111111111111111": {
+    "address": "SysvarRent111111111111111111111111111111111",
+    "owner": "Sysvar1111111111111111111111111111111111111",
+    "length": 17,
+    "sha256": "e6833309a1b7d9ce57849bd64d1d5834144a14cbc659346a9fda424a3e7ae219",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: rent (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "campaigns-v5-YuzePxK9x3Bzady5QwBKWMSDywDhW24BL6nn1KbMh7n": {
+    "address": "YuzePxK9x3Bzady5QwBKWMSDywDhW24BL6nn1KbMh7n",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 1024,
+    "sha256": "e14efce29f99991bd6996a8b96e59e8e1da9792ac50085d841cbd4f133e3a83e",
+    "slot": 525722609,
+    "note": "Sprint 45's regression proof: campaign (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-483mxPvoU2Hu5xj7wsUNCzM8LfqHWa43kiq2yJ93vU6q": {
+    "address": "483mxPvoU2Hu5xj7wsUNCzM8LfqHWa43kiq2yJ93vU6q",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "4bf39214c732a98c6345c03d70d1aae5998e31d075ae3f25450662f8ce4ad1ff",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-4jGCtLLx55swmFYhMdiMvoQvfdCVtSMy1XGy4VKtYHCH": {
+    "address": "4jGCtLLx55swmFYhMdiMvoQvfdCVtSMy1XGy4VKtYHCH",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 1024,
+    "sha256": "25528c6c9c538e469c4b5ff44ec384bfe1b27dc082c473196468ff41ab54c9d0",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: campaign (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU": {
+    "address": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 82,
+    "sha256": "e242e5ea65fe0f2753130bd33e64eb0dc4e0e29638ee43307b675aaa787e1b2a",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: mint (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-6DQLW1LQ7LqCQAjKP9hz6NTmFzhnm3wD5NXqAMgGBFbv": {
+    "address": "6DQLW1LQ7LqCQAjKP9hz6NTmFzhnm3wD5NXqAMgGBFbv",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 1024,
+    "sha256": "294a984aea7ba56ba00812cf16e8b8b7197f5ce6f158d0b06a3b76fa368c76f8",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: campaign (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-6t4CFYTwYBnfHtEkDyjJLZWK6bVcxvSB7BzXXsiBmSsw": {
+    "address": "6t4CFYTwYBnfHtEkDyjJLZWK6bVcxvSB7BzXXsiBmSsw",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "length": 165,
+    "sha256": "0a2e29501c76500137d1391808250754acf69c0ad20f9c5f017cc963a57d63e2",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: payee-ata (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-78hYvVySrkaufM3p93kBBmpce5ouiBUNVRb1pEEAwaMv": {
+    "address": "78hYvVySrkaufM3p93kBBmpce5ouiBUNVRb1pEEAwaMv",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "8b01854d5b7877c4cba7dca29c938db05aa5b1cbe710ae98c331447dd3e317a0",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-7AviUf9nL62mcxNbQGKm4nKDQnPjswo6c5MX4D57HmyE": {
+    "address": "7AviUf9nL62mcxNbQGKm4nKDQnPjswo6c5MX4D57HmyE",
+    "owner": "rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp",
+    "length": 134,
+    "sha256": "28038c5f2cdb695b347eda304502a784f0cfcae9bd64d33108aa05d2f732381c",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: metric (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-7SPq66M6U5YhDVKXvBM3cU5E2FaGFPQWKXPKhCZNAAwF": {
+    "address": "7SPq66M6U5YhDVKXvBM3cU5E2FaGFPQWKXPKhCZNAAwF",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "c7b0d815f19499a517ba7697c56b7dbc42345c650926e32b71923c33a737883b",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-7jjjsvWCxDN8seCrumREZBJfz7YNzfvAxbnxz9Sq4rVY": {
+    "address": "7jjjsvWCxDN8seCrumREZBJfz7YNzfvAxbnxz9Sq4rVY",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "c1855c8f0ad29e0cc525888e30109665a0ff05fc5ebe95dcb99d9064cea88476",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-7mnVqW4nXvZ3xH96Dbvwu5bpzWJMGvpKpV95bELc2ZQD": {
+    "address": "7mnVqW4nXvZ3xH96Dbvwu5bpzWJMGvpKpV95bELc2ZQD",
+    "owner": "11111111111111111111111111111111",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: baker (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-7odryi4WfoMFHtv2eubdMgP1pqQMmdiXSK1N2tqZ2nRH": {
+    "address": "7odryi4WfoMFHtv2eubdMgP1pqQMmdiXSK1N2tqZ2nRH",
+    "owner": "rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp",
+    "length": 134,
+    "sha256": "b862143d597941edaa02a1921e6ab2c9212f4e39a4d83e50395aa0d8fdc529bb",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: metric (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-8Bh9gwYNBvEzgnxd6kcFBYqNhqVXrXh8DFJf73QyGfw7": {
+    "address": "8Bh9gwYNBvEzgnxd6kcFBYqNhqVXrXh8DFJf73QyGfw7",
+    "owner": "11111111111111111111111111111111",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: baker (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-8HR5spktVMg13B1WStVZT1p3DApMqfPPvpun6UW9CQhM": {
+    "address": "8HR5spktVMg13B1WStVZT1p3DApMqfPPvpun6UW9CQhM",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "6af43ff2570b6d5af1f855d1df6bdf0deebf503a1a4722980e4cc4c66c535dac",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-8J5VKTwnPT8yJsoDc66kZNnZbYuy1om5AHZiwMrMNz23": {
+    "address": "8J5VKTwnPT8yJsoDc66kZNnZbYuy1om5AHZiwMrMNz23",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "051e3ee8da2eee7ca55207d78998301c01d09ed6622591422e4b7e70fe890450",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-9eTzXwQCnNMJPuMJLHivQjMhY1HoinaHrF5y13mhyNq7": {
+    "address": "9eTzXwQCnNMJPuMJLHivQjMhY1HoinaHrF5y13mhyNq7",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: vault (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-A6knQPaDPLHgxDtfwrHfUjY6Fn9EEpovZpnoxE8qMYWb": {
+    "address": "A6knQPaDPLHgxDtfwrHfUjY6Fn9EEpovZpnoxE8qMYWb",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 80,
+    "sha256": "7414c715cee45fe2dde8d74ae619d1eb402ed8743e653ec6a18e74fe1482687a",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: question (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-APgzQGGdv2qCgBkX6aHVkrGePtBVDDg68GiqaM7rmtf5": {
+    "address": "APgzQGGdv2qCgBkX6aHVkrGePtBVDDg68GiqaM7rmtf5",
+    "owner": "rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp",
+    "length": 134,
+    "sha256": "7b67de6f4fc64dbd95584ccfab54af0dd1f5cb450abdc1e64a123508338ccbf0",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: metric (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-B1DGCiuGhEAGbehYYNfDX3LvvRqwjDsQHu7SzyFaEhwY": {
+    "address": "B1DGCiuGhEAGbehYYNfDX3LvvRqwjDsQHu7SzyFaEhwY",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "76b1e384fa1af9c0284fb54dc7b34b0d4550d848f345ce8d20beadc9fa2da2ca",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-BAirtmhwg3uqKiLR5bAN6JJAj7Lh1v5JPQgTAedtFWxN": {
+    "address": "BAirtmhwg3uqKiLR5bAN6JJAj7Lh1v5JPQgTAedtFWxN",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 1024,
+    "sha256": "1889b9ac71513a96d3eb220e63675aa4ce6f3c0982091de41255d3eaa2b5de74",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: config (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-CBnP4r7RXQy6FyrWBgB2T3WDKDmHKtP5p7Dapo6yRMvo": {
+    "address": "CBnP4r7RXQy6FyrWBgB2T3WDKDmHKtP5p7Dapo6yRMvo",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 80,
+    "sha256": "9f60c34daceeb0d6c452f5fc5da9f740c8186b82424493e0ba666eda10117ce0",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: question (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-CRi7aZHTCXgWqG3CSa4HeuneUwLMY9bwFW98zV7uuPgD": {
+    "address": "CRi7aZHTCXgWqG3CSa4HeuneUwLMY9bwFW98zV7uuPgD",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 1024,
+    "sha256": "45b5d3895f64bedbcee7f180468e2b7cee1672b9bcb0deb7a3afe320c4ce1bda",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: campaign (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-CvVP7LAAMCDrwhGnALDCkzKEqssG1TMp5sNhXJ3fMap9": {
+    "address": "CvVP7LAAMCDrwhGnALDCkzKEqssG1TMp5sNhXJ3fMap9",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "1bf741f196cc53eb56e8dca3d3da1a16a6c6b637ad2bb571aca969388fd084ce",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-DRXrsXPf9gTdpEtrsksW3Wi6Ft2fJzYT5kGW1KwNVJYz": {
+    "address": "DRXrsXPf9gTdpEtrsksW3Wi6Ft2fJzYT5kGW1KwNVJYz",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "b04c78efc3b7d123a0731ca20f116071163fedf1fc88d95b8fdf146bf2327779",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-EKxLV2Bqm7Jd5Lv4tZwpUAgFimFiwgpKjSqUDH1mz4sj": {
+    "address": "EKxLV2Bqm7Jd5Lv4tZwpUAgFimFiwgpKjSqUDH1mz4sj",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "4dde4b0b517cea17c31169174f08eedf154bdc425f9bf14c27e49b5c839585ef",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-Ez4y3qXqpLvk2yWDNA6cpAP5AWyuwFk8nstnyPz7jawW": {
+    "address": "Ez4y3qXqpLvk2yWDNA6cpAP5AWyuwFk8nstnyPz7jawW",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "84f9b931df0fe27591537d2791d85e29d979f22e6633f5efc19d25f14f2fd6e8",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-FM1MPG1PUy6jL9tokbLok8hLNSmhGANybXiMCYwhvQdW": {
+    "address": "FM1MPG1PUy6jL9tokbLok8hLNSmhGANybXiMCYwhvQdW",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "ac0ae23203280ddc1c0f48ca3b66017b320033f251a73919373e1ff8536ac9f2",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-FPAV53E4Edahgd6FmArijWnDdNoH1LXDGkQSaWfE9JV5": {
+    "address": "FPAV53E4Edahgd6FmArijWnDdNoH1LXDGkQSaWfE9JV5",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: vault (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-GE94ozHzY9McXknqgnhjype8tMWHv1Z5KLiwk3Wj1BhZ": {
+    "address": "GE94ozHzY9McXknqgnhjype8tMWHv1Z5KLiwk3Wj1BhZ",
+    "owner": "11111111111111111111111111111111",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: creator (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-HDrxmYRP1KR31D3TU7XvKGVBiuYfBiWe3xhTpzk4CaK5": {
+    "address": "HDrxmYRP1KR31D3TU7XvKGVBiuYfBiWe3xhTpzk4CaK5",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 192,
+    "sha256": "e4efe6ec6511a67094598fbea2a4bac80b28ef0c44f73e0b789713c4ecc155bc",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: entry (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-JDHcVqmdTifJw5Aw1zaKqVijo1Cb5d5PtRhGqjSc9kH4": {
+    "address": "JDHcVqmdTifJw5Aw1zaKqVijo1Cb5d5PtRhGqjSc9kH4",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "e29a3cdd5e345a42778b3b9e773bcebca302178e8ad99fa813b21e746daca1a6",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-MB1SQBdx51SiARLNktTQmwdZUQmZiHbrfAm9iWb9Gid": {
+    "address": "MB1SQBdx51SiARLNktTQmwdZUQmZiHbrfAm9iWb9Gid",
+    "owner": "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
+    "length": 160,
+    "sha256": "4c211a411c2e92493a490e98313d2ae7a4ae5a8980b3fc40be93c5d045c91227",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: join (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "previous-campaigns-v5-SysvarC1ock11111111111111111111111111111111": {
+    "address": "SysvarC1ock11111111111111111111111111111111",
+    "owner": "Sysvar1111111111111111111111111111111111111",
+    "length": 40,
+    "sha256": "a91dcc8611d6be3fc291950e6fd0ec1080db202437adb7911e91132473be927d",
+    "slot": 524091817,
+    "note": "Sprint 45's regression proof: clock (scripts/capture-fixtures-campaigns.ts)",
+    "cluster": "devnet"
+  },
+  "house-kamino-reserve-mainnet": {
+    "address": "d4A2prbA2whesmvHaL88BH6Ewn5N4bTSU2Ze8P6Bc4Q",
+    "owner": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
+    "length": 8624,
+    "sha256": "31639011b0828d5349eda9fcc6062eab502f489514aa3339bdcb2a355cc61fff",
+    "slot": 475826056,
+    "note": "Kamino Lend Reserve (KLend2g3…), the main market (7u3HeHxY…), its SOL reserve (wSOL mint at byte 128), 8,624 bytes, discriminator 2bf2ccca1af73b7f (kind 16, VKL)",
+    "cluster": "mainnet"
+  },
+  "house-kamino-vault-mainnet-a": {
+    "address": "5YxwKgsvyTdT8q2CBgwA4L9BKbnKNrB66K9wUzij5wH",
+    "owner": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+    "length": 62552,
+    "sha256": "8efde88952363d30386cff8df62e28746b40f8cbfd85da7aa69228c0077c6d68",
+    "slot": 475826056,
+    "note": "Kamino Vaults VaultState (KvauGMsp…), 62,552 bytes, discriminator e4c452a562d2eb98; none exists on devnet (kind 17, VKV)",
+    "cluster": "mainnet"
+  },
+  "house-kamino-vault-mainnet-b": {
+    "address": "8AMY55aBV8JboErk4H4hzCsiApnxKxnFtpKi9t8qMTH",
+    "owner": "KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd",
+    "length": 62552,
+    "sha256": "5e28c712cecfcb15233a9f2c6b96ba2dbbc02d806f340c75889164d967e484d4",
+    "slot": 475826056,
+    "note": "Kamino Vaults VaultState, a second vault for the comparisons (61, 70) (kind 17, VKV)",
+    "cluster": "mainnet"
+  },
+  "house-hub-burnstate-mainnet": {
+    "address": "AmpRKpy32ihbMowZvPqLmCMcXPUj5DGTueLwFdaLWuC3",
+    "owner": "7c5oPs9GvX8vrC5jVFketNx1ZLuPs7HeH8Qc4XJx7b7i",
+    "length": 113,
+    "sha256": "879306aad8875423004c30f7c0dd7564ea5357eebe0a3160b87244970ecfec62",
+    "slot": 475826056,
+    "note": "hub BurnState (7c5oPs9G…), 113 bytes, discriminator 159dd6ecb0854634, the only one on mainnet (kind 18, VHB)",
+    "cluster": "mainnet"
+  },
+  "house-kamino-reserve-devnet": {
+    "address": "HRwMj8uuoGVWCanKzKvpTWN5ZvXjtjKGxcFbn2qTPKMW",
+    "owner": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
+    "length": 8624,
+    "sha256": "7d663b9f0916b4bd98b30801143df7f9cdbeba0983c8cf69ba798c5fa9dfd6f6",
+    "slot": 528003125,
+    "note": "Kamino Lend Reserve on devnet, the one inventory E13 names (kind 16, VKL)",
+    "cluster": "devnet"
+  },
+  "house-pepper-curve-devnet-a": {
+    "address": "mAxWV4hgkYLnvWLGxzGRqPSTD3jKDmCLpr9wxCmyYME",
+    "owner": "CDPwGWGWbAE8FL5f2oVdzfkTutrnsKJcAcgqWktC3dwZ",
+    "length": 196,
+    "sha256": "4d01b3f6ca495bb333c8d0c5f577d306a262ecb49254c7acb91edc94f1969de6",
+    "slot": 528003125,
+    "note": "pepper_curve Curve (CDPwGWGW…), 196 bytes, discriminator bfb4f942b44733b6; none exists on mainnet (kind 15, VPC)",
+    "cluster": "devnet"
+  },
+  "house-pepper-curve-devnet-b": {
+    "address": "3XkgQpjNtHZuWnBNotp8swobNUkDuovvSEFg4ijUmXsV",
+    "owner": "CDPwGWGWbAE8FL5f2oVdzfkTutrnsKJcAcgqWktC3dwZ",
+    "length": 196,
+    "sha256": "b975dce0cba667d8a43f0d4efcbf90624357283f3b39648ed06f4df88a9d1609",
+    "slot": 528003125,
+    "note": "pepper_curve Curve, devnet, a second of the 54 (kind 15, VPC)",
+    "cluster": "devnet"
+  },
+  "house-pepper-curve-devnet-c": {
+    "address": "3w2z2J5yhQxhMPgaUQNxx6v6i6QGKpTMhFf6fdsuFnDh",
+    "owner": "CDPwGWGWbAE8FL5f2oVdzfkTutrnsKJcAcgqWktC3dwZ",
+    "length": 196,
+    "sha256": "5b38f83717ac60e9fe3e502ea6f0bb5f5540e257ded55af44a0773746ea383cb",
+    "slot": 528003125,
+    "note": "pepper_curve Curve, devnet, a third of the 54 (kind 15, VPC)",
+    "cluster": "devnet"
+  },
+  "house-hub-burnstate-devnet": {
+    "address": "AmpRKpy32ihbMowZvPqLmCMcXPUj5DGTueLwFdaLWuC3",
+    "owner": "7c5oPs9GvX8vrC5jVFketNx1ZLuPs7HeH8Qc4XJx7b7i",
+    "length": 113,
+    "sha256": "b77c09b79589cd36ab2a63ed4e6e3516627a54f9b7d236e28ffb0e54a84d4dab",
+    "slot": 528003125,
+    "note": "hub BurnState on devnet, the same address as on mainnet and the only one there (inventory E16) (kind 18, VHB)",
+    "cluster": "devnet"
+  },
+  "house-kamino-reserve-mainnet-later": {
+    "address": "d4A2prbA2whesmvHaL88BH6Ewn5N4bTSU2Ze8P6Bc4Q",
+    "owner": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
+    "length": 8624,
+    "sha256": "9d1bb1f12807d975104e2a5dbfdcbd2a69ffe773059f2247e1d4d387182409d7",
+    "slot": 475845321,
+    "note": "The same SOL reserve read again at a later slot, for question 40: whether accumulated_protocol_fees_sf can fall (kind 16, VKL)",
+    "cluster": "mainnet"
+  },
+  "house-amm-pool-mainnet": {
+    "address": "DRrgWUdUViWHaVudgYwVS8ca8aUkhrXLGrKsyx4HNPZY",
+    "owner": "Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB",
+    "length": 952,
+    "sha256": "8492f1393e2f0c3e34e01cd4cecd0e3055aaabca524fabc2e6f4911b44bf051e",
+    "slot": 475846239,
+    "note": "Meteora older AMM Pool (Eo7WjKq6…), 952 bytes, the largest u64 at 395 on mainnet (kind 12, total_locked_lp)",
+    "cluster": "mainnet"
+  },
+  "house-amm-pool-mainnet-later": {
+    "address": "DRrgWUdUViWHaVudgYwVS8ca8aUkhrXLGrKsyx4HNPZY",
+    "owner": "Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB",
+    "length": 952,
+    "sha256": "8492f1393e2f0c3e34e01cd4cecd0e3055aaabca524fabc2e6f4911b44bf051e",
+    "slot": 475852555,
+    "note": "The same older AMM pool read again at a later slot (kind 12, offset 395 twice)",
+    "cluster": "mainnet"
+  },
+  "house-amm-pool-devnet": {
+    "address": "9hngHs2FTi3FLaprNWBLEZCgRSKwQopSym3u8e3f9V17",
+    "owner": "Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB",
+    "length": 952,
+    "sha256": "c5cccb15d25829d06994ae2ebb8e08d1d80688d62dfebbe168dc77c6d04b5d65",
+    "slot": 528021171,
+    "note": "Meteora older AMM Pool on devnet, the largest u64 at 395 there (kind 12)",
+    "cluster": "devnet"
+  },
+  "house-damm-devnet-983mkbta": {
+    "address": "983MkBTadPPcuucxCKWoS3dvMzA6KJZENG1XZ1h3mZ8K",
+    "owner": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+    "length": 1112,
+    "sha256": "109cb427985b59942313beb474cdd7a60f3c44790d195c60cdab8e94b2d8b434",
+    "slot": 528021187,
+    "note": "DAMM v2 Pool on devnet named by D36, fee mode 0, wSOL as token B (kind 11)",
+    "cluster": "devnet"
+  },
+  "house-damm-devnet-mode2-solb": {
+    "address": "16LT6jUQ8QJQqF1J9JjoGwnDvFnuyXkQYKTwEY2kLZL",
+    "owner": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+    "length": 1112,
+    "sha256": "01f1e9da3c1ddf56c64e8a443897eabee7f78096bad03c2b2685ba2b2c58fa2d",
+    "slot": 528021187,
+    "note": "DAMM v2 Pool on devnet, fee mode 2 (byte 484), wSOL as token B (kind 11)",
+    "cluster": "devnet"
+  },
+  "house-damm-devnet-mode2-sola": {
+    "address": "6TuXQw1xbZMmAYB9AYPNoxv8VYCBgSZZetD3wgdvU35",
+    "owner": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+    "length": 1112,
+    "sha256": "b1675248b383d69a7c4508e7c5ed6dd89f27957e475758db9ec52d5effe066a6",
+    "slot": 528021187,
+    "note": "DAMM v2 Pool on devnet, fee mode 2, wSOL as token A: the opening refuses it (kind 11)",
+    "cluster": "devnet"
+  },
+  "house-damm-devnet-mode1-solb": {
+    "address": "13FbJuYiVvUGXb4iDJJCQuW3t8Gc8yC89Ep4unzTNy7",
+    "owner": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+    "length": 1112,
+    "sha256": "de3bcdc9007a5d2f3872d08de6d3b2020f879ad08f772dc1ab7cfb8e47d78c6e",
+    "slot": 528021187,
+    "note": "DAMM v2 Pool on devnet, fee mode 1, wSOL as token B (kind 11)",
+    "cluster": "devnet"
+  },
+  "house-clmm-stabble-mainnet": {
+    "address": "Qiv197UKaJ3eDkxnAXzah3BoKLceCGNr3R4DtLhVyFN",
+    "owner": "6dMXqGZ3ga2dikrYS9ovDXgHGh5RUsb2RTUj6hrQXhk6",
+    "length": 1544,
+    "sha256": "076de11548f94de0629b779e956426dd1ed8736df8f72c2fa28854910f11ac7c",
+    "slot": 475846290,
+    "note": "PoolState under Stabble on mainnet, a wSOL side (kind 13)",
+    "cluster": "mainnet"
+  },
+  "house-clmm-raydium-devnet": {
+    "address": "1AosCDyRPcYxx3fswbfYSSfgWRCvS465hRvTZZTLMyR",
+    "owner": "devi51mZmdwUJGU9hjN27vEz64Gps7uUefqxg27EAtH",
+    "length": 1544,
+    "sha256": "4bd015785085e82b4aa19254229f9096f8304aa57b3af9164dd3dfa62a2507e0",
+    "slot": 528021205,
+    "note": "PoolState under Raydium CLMM's devnet program (devi51mZ…), 1,544 bytes, a wSOL side (kind 13)",
+    "cluster": "devnet"
+  },
+  "house-clmm-pancakeswap-devnet": {
+    "address": "12ihLfcRAen93T7FwSFGTiGPSMuXfxnvXCaLGcmEWDqH",
+    "owner": "HpNfyc2Saw7RKkQd8nEL4khUcuPhQ7WwY1B2qjx8jxFq",
+    "length": 1544,
+    "sha256": "2f7fe996d51f8d97c79dd35c48a365be756af9a227e96b096359646b90ca41d1",
+    "slot": 528021205,
+    "note": "PoolState under PancakeSwap (HpNfyc2S…) on devnet, a wSOL side (kind 13)",
+    "cluster": "devnet"
+  },
+  "house-clmm-stabble-devnet": {
+    "address": "r75K5hnp5qZEmj2mGzQfnTnD9P6Jnx7Y3rDyaU3grxj",
+    "owner": "6dMXqGZ3ga2dikrYS9ovDXgHGh5RUsb2RTUj6hrQXhk6",
+    "length": 1544,
+    "sha256": "a3dfcc5eda2f49a71932c57de28b8cbef2d4a52527137382bc367fb5bfab450c",
+    "slot": 528021205,
+    "note": "PoolState under Stabble (6dMXqGZ3…) on devnet; none of its 12 devnet pools has a wSOL side (kind 13)",
+    "cluster": "devnet"
+  },
+  "house-dbc-config-devnet-graduated": {
+    "address": "9xGXNbh3iH1iqU5DoHQMSJjFWTQssoZJRtYra5taVeAL",
+    "owner": "dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN",
+    "length": 1048,
+    "sha256": "9d8f791a789d7839629d4f1a197ca2964116c715eb2d96460bb496b78ac6e12c",
+    "slot": 528021221,
+    "note": "DBC PoolConfig of dbc-pool-devnet-graduated, 1,048 bytes, a 1 at byte 234 (activation_type) (kind 14)",
+    "cluster": "devnet"
+  },
+  "house-dbc-pool-devnet-timed": {
+    "address": "zvevvfzBCtmXfLJPgz5sMxbUhKdGYaHxsw6pAoSQziV",
+    "owner": "dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN",
+    "length": 424,
+    "sha256": "715ec672e73a3086e36c316fce6bb3c2c0e16815cd455e473933fee7b946ce59",
+    "slot": 528021221,
+    "note": "DBC VirtualPool on devnet launched by time and still on its curve (finish_curve_timestamp 0) (kind 14)",
+    "cluster": "devnet"
+  },
+  "house-dbc-config-devnet-timed": {
+    "address": "1QfcJGxeiA42LZehhiyiAkjtv81585AdtkVZnQD6gMV",
+    "owner": "dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN",
+    "length": 1048,
+    "sha256": "88a91ee69284ede32aa92feaab17c98d056ad93da47d05de00040a53569ccc38",
+    "slot": 528021221,
+    "note": "DBC PoolConfig of house-dbc-pool-devnet-timed, byte 234 at 1 (kind 14)",
+    "cluster": "devnet"
   }
 }

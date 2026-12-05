@@ -2,7 +2,7 @@
  * Purpose: the keeper's pace (src/pace.ts, src/wake-slot.ts, RPC round 3 and its review):
  *          - a cycle read below the signalled slot, or that tried a resolution, has settlement work, re-reads contests,
  *            ran the pool task, holds a campaign of another kind, one past its deadline, or a contested or settling
- *            one, keeps the old cadence;
+ *            one, or knows a pot (Sprint 52's merge: the pots' duties follow no pusher's signal), keeps the old cadence;
  *          - otherwise the next cycle waits for a price write or the next turn on the clock (a deadline + 60 s, a review
  *            end), at most KEEPER_IDLE_MS (40 s), never under the cycle;
  *          - the wait ends early on a poke, never before its floor; a poke made before it is kept for it; the highest
@@ -85,6 +85,8 @@ describe("the keeper's pace", () => {
       ["contest", viewOf(open()), { contest: { simulated: 0, waiting: 0, differs: 0, sent: 0, refused: 0 } }],
       ["pool", viewOf(open()), { pool: { error: "x" } }],
       ["kind", viewOf(open(), open({ kind: ReaderKind.SupplyAtMost })), {}],
+      // The merge of `main` (Sprint 52): a pot the keeper knows has duties on no pusher's signal (pot-duty.ts).
+      ["pot", { ...viewOf(open()), pots: [{}] as never }, {}],
       ["deadline", viewOf(open({ deadlineAt: NOW })), {}],
       ["status", viewOf(open(), { status: Status.Contested }), {}],
       ["status", viewOf({ status: Status.Settling }), {}],

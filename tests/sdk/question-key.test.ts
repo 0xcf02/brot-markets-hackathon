@@ -4,8 +4,9 @@
  *          `questionKeyOf` (tests/brot/question.ts, node's SHA-256) on random questions and grids, with the key the
  *          Rust test pins (programs/brot-markets/tests/open_v5_rules.rs) as the third; the grid rounds down as the
  *          program's `rem_euclid` does, a zero grid included.
- * Version: 0.0.2 (Sprint 24's review: the epoch kinds' key without the deadline, F-2)
- * Sprint:  24 (core rules)
+ * Version: 0.0.3 (Sprint 46: kind 10's key without the deadline, kinds 0 to 19 in the random comparison; 0.0.2,
+ *          Sprint 24's review: the epoch kinds' key without the deadline, F-2)
+ * Sprint:  24 (core rules); 46
  */
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
@@ -79,6 +80,19 @@ describe("the question key", () => {
     expect(bytesToHex(questionKey(stake, 300))).toBe(bytesToHex(questionKey({ ...stake, deadlineAt: 601n }, 300)));
     expect(bytesToHex(questionKey({ ...pool, epoch: 901n, deadlineAt: 1n }, 300))).not.toBe(pinned);
     expect(bytesToHex(questionKey({ ...pool, target: 25_000_000_001n, deadlineAt: 1n }, 300))).not.toBe(pinned);
+    // Sprint 46: kind 10 (`StakeShareAtLeast`) is read in its epoch too (QUESTION-FORMATS-SPEC section 5.3): 59 bytes.
+    const share = { ...pool, kind: 10, target: 300n };
+    const shareKey = bytesToHex(questionKey({ ...share, deadlineAt: 1n }, 300));
+    expect(bytesToHex(questionKey({ ...share, deadlineAt: 1_800_000_000n }, 300))).toBe(shareKey);
+    const shareTarget = new Uint8Array(16);
+    new DataView(shareTarget.buffer).setBigUint64(0, 300n, true);
+    const shareBytes = Uint8Array.of(10, 0, ...new Uint8Array(32).fill(3), ...shareTarget, ...epoch, 0);
+    expect(bytesToHex(node(shareBytes))).toBe(shareKey);
+    // Kind 9 keeps the deadline on the grid, as every kind not read by epoch.
+    const clock = { ...pool, kind: 9, epoch: 0n };
+    expect(bytesToHex(questionKey({ ...clock, deadlineAt: 1n }, 300))).not.toBe(
+      bytesToHex(questionKey({ ...clock, deadlineAt: 601n }, 300)),
+    );
   });
 
   test("the SDK's key is the kit's on 2,000 random questions and grids", () => {
@@ -86,7 +100,8 @@ describe("the question key", () => {
     const signed = (bits: bigint) => next(2n ** bits) - 2n ** (bits - 1n);
     for (let i = 0; i < 2_000; i++) {
       const question = {
-        kind: Number(next(6n)),
+        // Every kind of the devnet build's enum (Sprint 46: kind 10 is read by epoch there).
+        kind: Number(next(20n)),
         direction: Number(next(2n)),
         metricAccount: getAddressDecoder().decode(Uint8Array.from({ length: 32 }, () => Number(next(256n)))),
         target: signed(127n),
@@ -95,6 +110,11 @@ describe("the question key", () => {
         currency: Number(next(2n)),
       };
       const grid = [1, 60, 300, 86_400, Number(next(86_400n)) + 1][i % 5];
+      // Sprint 47: kind 19 is keyed by its Cake's content (./cake-key.test.ts), never by these fields.
+      if (question.kind === 19) {
+        expect(() => questionKey(question, grid)).toThrow("content hash");
+        continue;
+      }
       const kit = questionKeyOf({ ...question, metric: question.metricAccount }, grid);
       expect([i, bytesToHex(questionKey(question, grid))]).toEqual([i, bytesToHex(kit)]);
     }

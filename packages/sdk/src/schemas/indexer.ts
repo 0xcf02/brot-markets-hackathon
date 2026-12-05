@@ -16,6 +16,8 @@
  */
 import { z } from "zod";
 
+import { CakeItemSchema } from "./indexer-cake";
+
 import { CurrencyNameSchema } from "./indexer-usdc";
 
 const Lamports = z.string().regex(/^\d+$/, "lamports as a decimal string");
@@ -144,6 +146,14 @@ export const WalletEntrySchema = z.object({
   received: Lamports,
   first_slot: Count,
   last_slot: Count,
+  /** Sprint 49 (lane qs): a kind 19 house demonstration; false on another kind, null when the indexer cannot tell. */
+  house_demo: z.boolean().nullable().optional().catch(null),
+  /**
+   * Sprint 49 (lane qs): what names a kind 19 opening's answers (./indexer-cake.ts `CakeItemSchema`); null on every
+   * other kind, when the indexer cannot tell, and for a `cake` this schema does not know (one odd item never fails
+   * its page). Absent from an indexer older than Sprint 49.
+   */
+  cake: CakeItemSchema,
 });
 
 export const WalletEntriesSchema = z.object({

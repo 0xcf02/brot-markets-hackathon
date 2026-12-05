@@ -4,8 +4,9 @@
  *          the program's own message), the message of a field still missing or not readable (by the kind's unit), a
  *          listed feed the price reader refuses before its exponent is known, and the wallet's (not connected, or
  *          holding less than the most the opening can take).
- * Version: 0.1.0
- * Sprint:  19 (site: open a campaign)
+ * Version: 0.1.2 (Sprint 45's fix round: `issuesAt` and `readyToReview` moved here from check.ts, re-exported there;
+ *          0.1.1, Sprint 45: the verdict's refusal as an issue, moved from check.ts)
+ * Sprint:  19 (site: open a campaign); 45
  */
 import { OperatingLevel, rowOf, type BrotErrorName, type GlobalConfig } from "@brot/sdk/read";
 
@@ -20,6 +21,7 @@ import { templateOf } from "./kinds";
 import type { QuoteResult } from "./quote";
 import type { BoxWorld } from "./reads";
 import { isFeedKind } from "../campaign-page/proof";
+import type { BoxCheck } from "./check";
 
 export type Issue = {
   place: RefusalPlace | "wallet";
@@ -42,6 +44,20 @@ export const refusalIssue = (name: BrotErrorName, ctx: RefusalContext, level: Is
   const copy = refusalCopy(name);
   return { place: copy.place, level, text: copy.text(ctx), tag: copy.tag, refusal: name, row: rowOf(name) };
 };
+
+/**
+ * The SDK's refusal of a whole draft as the box shows it (moved here from check.ts in Sprint 45). The program reads an
+ * address with no account (`noMetric`) as the System Program's, empty: say there is none, not whose it is. The price
+ * kind's account is its feed's: a refusal of it shows by the asset, where the box has a field. A curve's target is its
+ * threshold, not typed: a refusal of it (completed, too full) is the pool's, shown by its slot.
+ */
+export function verdictIssue(name: BrotErrorName, ctx: RefusalContext, draft: Draft, noMetric: boolean): Issue {
+  const refused = refusalIssue(name, ctx);
+  const noAccount = refused.place === "account" && !isFeedKind(draft.kind) && noMetric;
+  const moved = draft.kind === "curve" && refused.place === "target" ? "account" : refused.place;
+  const place = isFeedKind(draft.kind) && refused.place === "account" ? "feed" : moved;
+  return noAccount ? { ...refused, text: ISSUES.noAccount[0], tag: ISSUES.noAccount[1] } : { ...refused, place };
+}
 
 const NEEDS: Record<Slot, readonly [string, string]> = {
   kind: ISSUES.reading,
@@ -97,3 +113,10 @@ export function walletIssues(wallet: string | null, balance: bigint | null, maxT
   }
   return [];
 }
+
+/** The issues of one place, for the slot that shows them. */
+export const issuesAt = (check: BoxCheck, place: Issue["place"]) => check.issues.filter((i) => i.place === place);
+
+/** The box can go to "Review and sign": the program's mirror accepts this very draft and nothing else stops it. */
+export const readyToReview = (check: BoxCheck, draft: Draft) =>
+  check.draft === draft && check.verdict?.ok === true && check.issues.length === 0;

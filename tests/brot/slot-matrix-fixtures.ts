@@ -26,6 +26,12 @@ import { settleSplit } from "./money-model";
 import { JOIN } from "./structs";
 import { BASELINES_14_15 } from "./slot-matrix-fixtures-14-15";
 import { BASELINES_23 } from "./slot-matrix-fixtures-23";
+import { BASELINES_44 } from "./slot-matrix-fixtures-44";
+import { BASELINES_47 } from "./slot-matrix-fixtures-47";
+import { BASELINES_49 } from "./slot-matrix-fixtures-49";
+import { BASELINES_50 } from "./slot-matrix-fixtures-50";
+import { BASELINES_52 } from "./slot-matrix-fixtures-52";
+import { BASELINES_55 } from "./slot-matrix-fixtures-55";
 import { BASELINES_V5 } from "./slot-matrix-fixtures-v5";
 import { openArgs, openingWorld } from "./opening";
 import * as P from "./program";
@@ -279,4 +285,11 @@ export const BASELINES: Record<string, () => Promise<Baseline>> = {
   ...BASELINES_14_15,
   ...BASELINES_23,
   ...BASELINES_V5,
+  // Sprint 44: the formats section's setter (the expansion's stubs are disabled in the matrix).
+  ...BASELINES_44,
+  ...BASELINES_47,
+  ...BASELINES_49,
+  ...BASELINES_50,
+  ...BASELINES_52,
+  ...BASELINES_55,
 };

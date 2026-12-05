@@ -31,7 +31,9 @@ import { ataOf, createMint, setTokenAccount } from "./usdc-kit";
 import { storedQuestion } from "./question";
 import { sealedEntry } from "./sealed-support";
 import { addPrize, settlePrizeIx } from "./prizes";
-import { STUBS, stubIx } from "./stubs-v5";
+import { BUILT_47, BUILT_49, BUILT_50, BUILT_52, BUILT_55, SCAFFOLD, STUBS, stubIx } from "./stubs-v5";
+import { defaultFormats } from "./formats-kit";
+import { setFormatsIx } from "./instructions";
 import { reclaimIx, seed, spend } from "./vouchers";
 import { fornadaBeforePause, fornadaUnderPause } from "./prefreeze-pause-fornada";
 import { poolBeforePause, poolUnderPause } from "./prefreeze-pause-pool";
@@ -39,6 +41,12 @@ import { balance, createWorld, expectOk, fundedWallet, send, setTime, type Sent 
 
 /** The pause refuses exactly these, each with its own error (Sprint 25: the credit and the house openings too, I10′). */
 const NEW_MONEY: Record<string, string> = {
+  // Sprint 47: a Cake's creation is the first half of a kind 19 opening.
+  CakeCreate: "OpenWhilePaused",
+  // Sprint 49: a pot's two openings are openings; its joins and its prize are walked on a real pot in
+  // questions-pot-guards.test.ts (here the scaffold's pot does not exist, so they refuse its load).
+  PotOpen: "OpenWhilePaused",
+  HousePotOpen: "OpenWhilePaused",
   UserOpenCampaign: "OpenWhilePaused",
   UserJoinCampaign: "JoinWhilePaused",
   SponsorJoinCampaign: "JoinWhilePaused",
@@ -55,6 +63,37 @@ const NEW_MONEY: Record<string, string> = {
 };
 /** Refused under the pause for a reason of their own: the config exists already; the pause is on already. */
 const OWN_REASON: Record<string, string> = {
+  // Sprint 47: never paused; the scaffold's Cake does not exist, so each refuses its load.
+  CakeRecord: "WrongOwner",
+  CakeResolve: "WrongOwner",
+  CakeRelease: "WrongOwner",
+  // Sprint 49: the pot's joins, prize, review, contest and cancel, on the scaffold's pot, which does not exist:
+  // the load refuses, as it does under no pause. Never paused (the cancel and the review) or paused (the joins and
+  // the prize) on a real pot: questions-pot-guards.test.ts.
+  PotJoin: "WrongOwner",
+  PotVoucherJoin: "WrongOwner",
+  PotAddPrize: "WrongOwner",
+  TeamPotConfirm: "WrongOwner",
+  // The scaffold's zero arguments are refused first: a reason no team key may choose, a contest act of 0.
+  TeamPotVoid: "VoidReasonNotForTeam",
+  TeamPotOpenContest: "BadInstructionData",
+  PotReread: "WrongOwner",
+  AdminPotDecide: "WrongOwner",
+  PotCreatorCancel: "WrongOwner",
+  // Sprint 50: never paused; the scaffold's pot does not exist, so the pot's load refuses first, and the tally's join
+  // slots, the entry's and the fee vault's checks come before it where a slot is the program's.
+  PotTally: "JoinAccountsMismatch",
+  // Sprint 52: the recount loads the pot first (the scaffold's does not exist), never paused.
+  PotGuessRecount: "WrongOwner",
+  // Sprint 55: the post is never paused; on the scaffold's Cake, which does not exist, its load refuses (after the poster's check).
+  LedgerPost: "WrongOwner",
+  PotFinalize: "WrongOwner",
+  PotSettleEntry: "AlreadySettled",
+  PotCollectFee: "WrongOwner",
+  PotSettleCreatorShare: "WrongOwner",
+  PotSettlePrize: "WrongOwner",
+  PotSettleSponsorPrize: "WrongOwner",
+  PotClose: "AlreadyClosed",
   AdminInitializeConfig: "AlreadyInitialized",
   TeamPauseEntries: "AlreadyPaused",
 };
@@ -142,7 +181,7 @@ describe("paused campaign refuses new money, never payouts", () => {
     keep("SponsorAddPrize", await addPrize(w, await fundedWallet(w, 1_000n), a, 500n));
     // Nothing else: a referral link, the team and the creation rules, a second pause, a second config.
     await run("UserLinkReferrer", await B.buildUserLinkReferrer({ referee, referrer: ana.address }));
-    await run("AdminSetTeam", await B.buildSetTeam({ admin, team: team.map((t) => t.address) }));
+    await run("AdminSetTeam", await B.buildSetTeam({ cluster: "devnet", admin, team: team.map((t) => t.address) }));
     const params = F.sdkParams(F.DEFAULT_PARAMS);
     await run("AdminSetCreationParams", await B.buildSetCreationParams({ admin, params }));
     await run("TeamPauseEntries", await B.buildPauseEntries({ teamMember: team[1] }));
@@ -160,9 +199,11 @@ describe("paused campaign refuses new money, never payouts", () => {
       houseOpener: (await fundedWallet(w, 1n)).address,
       voucherAuthority: (await fundedWallet(w, 1n)).address,
     };
-    await run("AdminSetRoles", await B.buildSetRoles({ admin, roles }));
+    await run("AdminSetRoles", await B.buildSetRoles({ cluster: "devnet", admin, roles }));
     await run("AdminSetSwitches", await B.buildSetSwitches({ admin, switches: sections.switches }));
     await run("AdminSetKindParams", await B.buildSetKindParams({ admin, kindParams: { slots: Array(8).fill(0n) } }));
+    // Sprint 44: the formats section's setter moves no money, so the pause never stops it (the kit builds it).
+    await run("AdminSetFormats", await setFormatsIx(admin, defaultFormats()));
     // Sprint 29: the USDC mint, set once; a config change moves no money, so the pause never stops it.
     const mint = await createMint(w.client);
     await run("AdminSetUsdc", await B.buildSetUsdc({ admin, mint }));
@@ -174,6 +215,24 @@ describe("paused campaign refuses new money, never payouts", () => {
     await run("CreatorCancelCampaign", await B.buildCreatorCancelCampaign({ canceller: creator, campaign: e }));
     // Sprint 23's scaffold: each stub refuses every call, under the pause too, with its own error until its sprint.
     for (const s of STUBS) await run(s.name, await stubIx(s, referee));
+    // Sprint 47: the Cake's four, on the scaffold's accounts: its creation is an opening's (OpenWhilePaused); a record,
+    // a resolution and a release never stop, and refuse the scaffold's missing Cake on their own (WrongOwner).
+    for (const s of SCAFFOLD.filter((x) => BUILT_47.includes(x.name))) await run(s.name, await stubIx(s, referee));
+    // Sprint 49: the pot's eleven, on the scaffold's accounts, each signed by the key its instruction asks (the house
+    // opening and the team's acts by a team key, the decision by the admin).
+    const signs = (name: string) =>
+      name === "AdminPotDecide" ? admin : /^(HousePot|TeamPot)/.test(name) ? team[0] : referee;
+    for (const s of SCAFFOLD.filter((x) => BUILT_49.includes(x.name)))
+      await run(s.name, await stubIx(s, signs(s.name)));
+    // Sprint 50: the pot's tally, snapshot, payments and close, on the scaffold's accounts: tally and settlement are never
+    // paused (I10′), so each refuses the scaffold's missing pot on its own load, with the pause on.
+    for (const s of SCAFFOLD.filter((x) => BUILT_50.includes(x.name))) await run(s.name, await stubIx(s, referee));
+    // Sprint 52: the guess pot's recount, never paused: the scaffold's pot does not exist, so its load refuses.
+    for (const s of SCAFFOLD.filter((x) => BUILT_52.includes(x.name))) await run(s.name, await stubIx(s, referee));
+    // Sprint 55: R3's two, on the scaffold's accounts: the post is never paused and refuses the missing LedgerRules at its load (it runs first, 62 before
+    // 79), the admin's setter is a config change and creates it.
+    for (const s of SCAFFOLD.filter((x) => BUILT_55.includes(x.name)))
+      await run(s.name, await stubIx(s, s.name === "AdminSetLedger" ? admin : referee));
     await fornadaUnderPause(w, admin, fornada, keep);
     await poolUnderPause(w, run, pooled, referee);
 
@@ -231,13 +290,17 @@ describe("paused campaign refuses new money, never payouts", () => {
     // The admin's own acts, the handover last; the pause holds until the new admin ends it.
     const [newAdmin, newRecipient] = [await fundedWallet(w), await fundedWallet(w, 1n)];
     await run("AdminSetFeeRecipient", await B.buildSetFeeRecipient({ admin, feeRecipient: newRecipient.address }));
-    await run("AdminTransferAdmin", await B.buildTransferAdmin({ admin, newAdmin: newAdmin.address }));
-    await run("AdminAcceptAdmin", await B.buildAcceptAdmin({ newAdmin }));
+    await run(
+      "AdminTransferAdmin",
+      await B.buildTransferAdmin({ cluster: "devnet", admin, newAdmin: newAdmin.address }),
+    );
+    await run("AdminAcceptAdmin", await B.buildAcceptAdmin({ cluster: "devnet", newAdmin }));
     expect((await F.readConfig(w)).operating_level).toBe(P.OperatingLevel.EntriesHalted);
     await run("AdminResumeEntries", await B.buildResumeEntries({ admin: newAdmin }));
 
     const names = BROT_MARKETS_IDL.instructions.map((ix) => ix.name);
-    expect(names.length).toBe(53);
+    // Sprint 44: 53 to 79, the question expansion's, in the devnet build's IDL.
+    expect(names.length).toBe(80);
     const stubs = Object.fromEntries(STUBS.map((s) => [s.name, "InstructionNotBuilt"]));
     const want = Object.fromEntries(names.map((n) => [n, NEW_MONEY[n] ?? OWN_REASON[n] ?? stubs[n] ?? "ok"]));
     const got = Object.fromEntries(names.map((n) => [n, ran.has(n) ? outcome(ran.get(n)!) : "not run"]));

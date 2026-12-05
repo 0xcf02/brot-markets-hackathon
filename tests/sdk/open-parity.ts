@@ -3,8 +3,9 @@
  *          (from the world's accounts and clock, read before anything is sent) and the program in
  *          LiteSVM, and the two verdicts compared: the same refusal, or both accepting with the same
  *          charge and entry close.
- * Version: 0.1.2 (Sprint 24: the tier, the question marker; 0.1.1, the graduation kind's curve config)
- * Sprint:  05 (SDK)
+ * Version: 0.1.3 (Sprint 46: `extra` inputs, kind 10's two stakes; 0.1.2, Sprint 24: the tier, the question marker;
+ *          0.1.1, the graduation kind's curve config)
+ * Sprint:  05 (SDK); 46
  */
 import { expect } from "bun:test";
 import type { Address, KeyPairSigner } from "@solana/kit";
@@ -48,6 +49,7 @@ export async function sdkVerdict(
   args: I.OpenArgs,
   slots: Slots = {},
   build: OpenCampaignCheckInput["build"] = {},
+  extra: Partial<OpenCampaignCheckInput> = {},
 ) {
   const metricAddress = slots.metric ?? (await P.sponsoredPriceAccount(args.feedId));
   const config = w.client.svm.getAccount(await P.configPda());
@@ -86,6 +88,7 @@ export async function sdkVerdict(
     },
     curveConfigAddress: slots.curveConfig,
     curveConfig: slots.curveConfig ? fetched(w, slots.curveConfig) : null,
+    ...extra,
   });
 }
 
@@ -115,9 +118,10 @@ export async function expectParity(
   expected: BrotErrorName | "accepted",
   over: Partial<I.OpenArgs> = {},
   slots: Slots = {},
+  extra: Partial<OpenCampaignCheckInput> = {},
 ) {
   const args = openArgs(w, over);
-  const sdk = await sdkVerdict(w, signer, args, slots);
+  const sdk = await sdkVerdict(w, signer, args, slots, {}, extra);
   const sent = await send(w, [await I.openCampaignIx(signer, args, slots)]);
   const program = sent.ok ? "accepted" : (errorName(sent.code ?? -1) ?? `code ${sent.code}`);
   expect({ program, sdk: verdictName(sdk) }).toEqual({ program: expected, sdk: expected });

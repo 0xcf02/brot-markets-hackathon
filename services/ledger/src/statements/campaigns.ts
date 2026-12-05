@@ -12,11 +12,17 @@
  *          the reason, never paid on. An opening without a block time carries the known times around it (the second
  *          review). Reads the indexer's file only.
  *          Since Sprint 37's fix round a USDC opening's fee base is held (`USDC_HELD`): BD commissions count SOL only.
- * Version: 0.2.0 (Sprint 37's fix round: USDC held; 0.1.0, the second review: `openedWithin`)
- * Sprint:  32 (BD commissions, Levain goals and Crumbs)
+ *          Since Sprint 48, whether the opening is a kind 19 house demonstration (`houseDemo`, the indexer's cakes.ts),
+ *          which no counted volume takes (statements/joins.ts; QUESTION-FORMATS-SPEC 1.0.4 section 7.9 rule 6).
+ *          Since Sprint 54 a house opening of kind 9 to 18 is one too, by its origin (the indexer's demo-kinds.ts).
+ * Version: 0.4.0 (Sprint 54: kinds 9 to 18; 0.3.1, Sprint 48's fix round: an unknown Cake on a house opening counts as a demonstration; 0.3.0,
+ *          Sprint 48: `houseDemo`; 0.2.0, Sprint 37's fix round: USDC held; 0.1.0, the second review)
+ * Sprint:  32 (BD commissions, Levain goals and Crumbs); 48 (lane qs); 54
  */
 import { SettleMode, type DecodedEvent } from "@brot/sdk/read";
 
+import { houseDemoOf, openedPlace } from "../../../indexer/src/cakes";
+import { isDemoKind } from "../../../indexer/src/demo-kinds";
 import { revive, STORED_EVENT, type StoredEvent } from "../../../indexer/src/codec";
 import { timeBounds, type IndexerFile, type Untimed } from "./facts";
 
@@ -48,6 +54,11 @@ export type Campaign = {
   cancelled: boolean;
   /** `Sol` or `Usdc` (Sprint 37's fix round): a USDC opening counts in no BD figure. */
   currency: string;
+  /**
+   * A kind 19 house demonstration (section 7.9, Sprint 48): in no counted volume and no seeders' rebate. A house kind
+   * 19 opening whose Cake the file cannot tell about counts as one (the safe side; only the house opens one).
+   */
+  houseDemo: boolean;
 };
 
 type Row = {
@@ -59,6 +70,7 @@ type Row = {
   kind: string;
   cancelled: number;
   currency: string;
+  metric_account: string;
 };
 /**
  * A USDC campaign's fee base is listed apart, held, and generates no commission until the founders set a USDC rule
@@ -79,10 +91,25 @@ function feeOf(s: Snapshot, collected: Extract<DecodedEvent, { name: "FeeCollect
   return { base, at };
 }
 
+/**
+ * Whether the opening is a kind 19 house demonstration (the indexer's cakes.ts), read only for kind 19. When the file
+ * cannot tell (no `CakeCreated` found), a house opening counts as one and any other as none: a demonstration opens
+ * only through the house path (`demo_off_house`), so the counted volume and the rebate stay on the safe side.
+ */
+function demoOf(indexer: IndexerFile, r: Row): boolean {
+  // Sprint 54: a house opening of kind 9 to 18 is a demonstration by its origin alone (the indexer's demo-kinds.ts).
+  if (isDemoKind(r.kind)) return r.origin === "House";
+  if (r.kind !== "CakeAnswer") return false;
+  const place = openedPlace(indexer, r.address, r.opening);
+  return houseDemoOf(indexer, r.kind, r.metric_account, place, r.address) ?? r.origin === "House";
+}
+
 /** Every campaign opening the indexer holds, with its money facts, in (address, opening) order. */
 export function campaignsOf(indexer: IndexerFile): Campaign[] {
   const rows = indexer.db
-    .query("SELECT address, opening, creator, origin, creator_is_team, kind, cancelled, currency FROM campaigns")
+    .query(
+      "SELECT address, opening, creator, origin, creator_is_team, kind, cancelled, currency, metric_account FROM campaigns",
+    )
     .all() as Row[];
   const events = indexer.db
     .query(
@@ -123,6 +150,7 @@ export function campaignsOf(indexer: IndexerFile): Campaign[] {
             : null,
         cancelled: r.cancelled === 1,
         currency: r.currency,
+        houseDemo: demoOf(indexer, r),
       };
     })
     .sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : a.opening - b.opening));

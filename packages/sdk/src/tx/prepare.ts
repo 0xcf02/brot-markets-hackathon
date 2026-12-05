@@ -3,10 +3,10 @@
  *          chain's clock through the RPC; check them with the SDK's mirror of the program's rules; build the
  *          instruction from the checked inputs; summarise the very bytes the wallet signs; simulate; and show
  *          the whole debit (amount, rents, network fee) before the wallet. `ok` only when all of it passed.
- * Version: 0.5.0 (Sprint 37b: a USDC campaign's join, its mint read from its token vault, the baker's USDC account read
+ * Version: 0.5.2 (Sprint 55 train fix: `cluster`, required on an R3 campaign; 0.5.1, Sprint 47: the baker checked against a kind 19 house demonstration's operators; 0.5.0, Sprint 37b: a USDC campaign's join, its mint read from its token vault, the baker's USDC account read
  *          first, the units apart in the debit; 0.4.1, Sprint 28's review: a Turbo of 0 refused at the check; 0.4.0,
  *          Sprint 28: the Turbo; 0.3.0, Sprint 11: A-8)
- * Sprint:  05 (SDK); 28; 37b
+ * Sprint:  05 (SDK); 28; 37b; 47
  *
  * A refusal stops here, named as the program names it. The retry guard (A-9): the join is signed against the
  * baker's entry total, returned as `expectedEntryTotal`. Save it before signing; when the answer never comes,
@@ -17,18 +17,23 @@
 import { compileTransaction, type Address, type Transaction, type TransactionSigner } from "@solana/kit";
 
 import { ACCOUNT_LEN, Currency, Side } from "../read/constants";
+import type { Cluster } from "../read/clusters";
 import { decodeCampaign, decodeEntry, decodeGlobalConfig } from "../read/accounts";
 import { decodeTokenAccount } from "../read/chain/token-account";
 import { U32_MAX } from "../read/math/integers";
 import { configAddress, entryAddress, vaultTokenAddress } from "../read/pdas";
+import { ledgerRulesAddress } from "../read/pdas-questions";
 import { assertDeploy } from "../read/program-data";
 import { fetchRaw, readChainTime, rentExemptMinimum, type SolanaRpc } from "../read/rpc";
+import { isR3Campaign } from "../read/validate/demo-join";
 import { checkJoin, type JoinCheck } from "../read/validate/join";
 import { buildJoinCampaign } from "./builders/campaign";
 import { messageFor } from "./message";
+import { clusterContext, requireR3Cluster } from "./prepare-r3";
 import { usdcFunds, type FundsShort } from "./prepare-open-v1";
 import { simulate, type ReadyMessage, type Simulation } from "./simulate";
 import { summarizeMessage, type MessageSummary } from "./summary";
+import { cakesFor } from "./summary-sides";
 
 /** The most slippage a join accepts: the program refuses it if its return estimate falls 20% or more. */
 export const MAX_SLIPPAGE_BPS = 2_000;
@@ -87,6 +92,8 @@ export async function prepareJoin(a: {
   /** A-8: the program deploy (ProgramData's slot) this client was built for; `null` when it knows none. Given, the
    * preparation throws `ProgramUpgraded` unless the program's last deploy is that one. Left out, nothing is checked. */
   deploySlot?: bigint | null;
+  /** The cluster this client talks to: REQUIRED (`"devnet"`) for a join on an R3 campaign, which the summary trusts there alone (D-3); else passed to the summary when given. */
+  cluster?: Cluster;
 }): Promise<PreparedJoin> {
   const slippageBps = a.slippageBps ?? 100;
   if (!Number.isInteger(slippageBps) || slippageBps < 0 || slippageBps > MAX_SLIPPAGE_BPS) {
@@ -105,7 +112,22 @@ export async function prepareJoin(a: {
   if (!metric) throw new Error(`the metric account ${campaign.metricAccount} does not exist`);
   const chain = await readChainTime(a.rpc);
   const config = decodeGlobalConfig(configRaw);
-  const input = { campaign, config, entry, metric, chain, side: a.side, amount: a.amount };
+  // Sprint 55's fix round: an R3 campaign's join reads `LedgerRules` and refuses the poster; the account is fetched here (null when it does not exist).
+  const r3 = isR3Campaign(campaign, metric);
+  requireR3Cluster(r3, a.cluster, "join");
+  const ledgerRules = r3 ? await fetchRaw(a.rpc, await ledgerRulesAddress()) : undefined;
+  // Sprint 47: the baker, so a kind 19 house demonstration refuses its operators here as the join would.
+  const input = {
+    campaign,
+    config,
+    entry,
+    metric,
+    chain,
+    side: a.side,
+    amount: a.amount,
+    baker: a.baker.address,
+    ledgerRules,
+  };
   // The campaign's rate never changes after its opening, so the exact surcharge is the bound the baker signs; a Turbo
   // asked for whose surcharge would be 0 stops here (`TurboTooSmall`), never signed as a bound of 0.
   const check = checkJoin({ ...input, expectedEntryTotal: a.expectedEntryTotal, turbo: a.turbo ?? false });
@@ -128,10 +150,15 @@ export async function prepareJoin(a: {
     joinIndex: check.joinIndex,
     maxTurboLamports: check.turbo,
     usdc,
+    r3,
   });
   const message = await messageFor(a.rpc, a.baker, ix);
   const transaction = compileTransaction(message);
-  const context = { campaigns: new Map([[a.campaign as string, campaign]]) };
+  // Sprint 47's fix round: a kind 19 join names the answer its side backs, from the Cake read above.
+  const context = {
+    ...{ campaigns: new Map([[a.campaign as string, campaign]]), cakes: cakesFor(campaign, metric) },
+    ...clusterContext(a.cluster),
+  };
   const summary = summarizeMessage(transaction.messageBytes, { signer: a.baker.address, context });
   if (!summary.trusted)
     throw new Error(`the SDK built a join its summary does not trust: ${summary.lines.join(" | ")}`);

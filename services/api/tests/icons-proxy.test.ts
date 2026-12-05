@@ -179,11 +179,20 @@ describe("icons route", () => {
 
   test("off, unreachable or too large: the API's error shape", async () => {
     const off = await handlerFor(null)(new Request(`http://127.0.0.1/api/v1/icons/${MINT}`), null);
-    expect([off.status, (await off.json()).error.code]).toEqual([503, "icons_unavailable"]);
+    expect([off.status, ((await off.json()) as { error: { code: string } }).error.code]).toEqual([
+      503,
+      "icons_unavailable",
+    ]);
     const gone = await handlerFor("http://127.0.0.1:1")(new Request(`http://127.0.0.1/api/v1/icons/${MINT}`), null);
-    expect([gone.status, (await gone.json()).error.code]).toEqual([503, "icons_unavailable"]);
+    expect([gone.status, ((await gone.json()) as { error: { code: string } }).error.code]).toEqual([
+      503,
+      "icons_unavailable",
+    ]);
     const { base } = serveStub(() => new Response(new Uint8Array(ICONS_MAX_BYTES + 1)));
     const big = await handlerFor(base)(new Request(`http://127.0.0.1/api/v1/icons/${MINT}`), null);
-    expect([big.status, (await big.json()).error.code]).toEqual([502, "icons_too_large"]);
+    expect([big.status, ((await big.json()) as { error: { code: string } }).error.code]).toEqual([
+      502,
+      "icons_too_large",
+    ]);
   });
 });

@@ -1,8 +1,13 @@
 /**
  * Purpose: which row of the opening's checks (TP 3.4.10) each refusal belongs to, so a preview can say
  *          "row 7: the price moved past your maximum" next to the program's own message.
- * Version: 0.1.1 (Sprint 24: the tier, the run-time schedule rule and the duplicate question; 6053 retired)
- * Sprint:  05 (SDK); 24
+ * Version: 0.1.3 (Sprint 45: P-1c's window with row 5; 0.1.2, Sprint 44: the retired check-in mirror's three refusals
+ *          out; 0.1.1, Sprint 24: the tier, the run-time schedule rule and the duplicate question; 6053 retired)
+ * Sprint:  05 (SDK); 24; 44; 45
+ *
+ * Kinds 9 and 10's refusals (`FormatsSectionUnset`, `SourceNotPublic`, `ClockScheduleUnknown`, `AnswerCertainAtBirth`,
+ * `AnswerImpossibleAtBirth`) have no row yet [REC, Sprint 46]: a row is what the creation box words a refusal by, and
+ * the box offers neither kind; the sprint that opens them there gives them rows and words together.
  *
  * Errors the readers share across kinds (owner, layout, feed) are rows 2 and 4 of the metric account;
  * the SOL/USD slot's are row 7's own codes (Sprint 02 review). An error not listed has no row.
@@ -25,9 +30,7 @@ const ROWS: Partial<Record<BrotErrorName, number>> = {
   TargetTooClose: 3,
   TargetUnreachable: 3,
   TargetNotThreshold: 3,
-  MirrorAuthorityMismatch: 2,
-  MirrorStale: 2,
-  DeadlineNotDayEnd: 5,
+  // Sprint 44: kind 6's three (6285 to 6287) stay numbered, but no opening returns them since its reader went.
   FeedNotOnList: 4,
   PriceNotFullyVerified: 4,
   PriceWrongFeed: 4,
@@ -38,6 +41,8 @@ const ROWS: Partial<Record<BrotErrorName, number>> = {
   DurationTooShort: 5,
   DurationTooLong: 5,
   ScheduleOutOfRange: 5,
+  // Sprint 45 (P-1c): the program checks the weekday window with row 5's schedule, before the reader's rows.
+  OutsideMarketWindow: 5,
   TierUnknown: 7,
   DuplicateQuestion: 10,
   EpochAlreadyStarted: 5,

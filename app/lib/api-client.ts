@@ -7,7 +7,11 @@
  * Sprint:  09 (site shell, theme and wallet); 13
  */
 
-import { CampaignPayoutsSchema, type CampaignPayouts } from "@brot/sdk/schemas";
+import { CampaignPayoutsSchema, type CakeNames, type CampaignPayouts } from "@brot/sdk/schemas";
+
+import type { ActivityItem, ActivityPage } from "./api-activity";
+
+export type { ActivityItem, ActivityPage } from "./api-activity";
 
 export type Health = {
   status: "starting" | "ok" | "stale";
@@ -54,6 +58,8 @@ export type Campaign = {
   currency?: string | number;
   /** 2026-11-13: how it was settled once finalized ("Split", "OneSided", "Refund"); null before, absent from an older API. */
   settle_mode?: string | null;
+  /** Sprint 49: what names a kind 19 campaign's answers (the indexer's word); null or absent on any other. */
+  cake?: CakeNames | null;
 };
 
 export type CampaignList = {
@@ -80,28 +86,6 @@ export type Leaderboard = {
   offset: number;
   limit: number;
   rows: PointsLine[];
-};
-
-/** One item of a campaign's activity on the indexer (Sprint 08): an entry, a settlement, or another event by name. */
-export type ActivityItem =
-  | { type: "entry"; block_time: string | null; seq: string; baker: string; side: "yes" | "no"; amount: string }
-  | {
-      type: "settlement";
-      block_time: string | null;
-      recipient: string;
-      role: "baker" | "creator" | "opener";
-      paid: string;
-    }
-  | { type: "event"; block_time: string | null; name: string };
-
-/** A page of a campaign's activity, oldest first; `next_before` asks for the page before it, null on the first. */
-export type ActivityPage = {
-  as_of_slot: string;
-  chain_time: string | null;
-  campaign: string;
-  opening: number;
-  items: ActivityItem[];
-  next_before: string | null;
 };
 
 export class ApiError extends Error {

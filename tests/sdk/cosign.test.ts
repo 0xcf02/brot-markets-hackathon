@@ -5,8 +5,8 @@
  *          KOL (its summary read-only, the creator's signature, the nonce current, the simulation), signed by the KOL
  *          and landed; a replayed or tampered payload refused; the nonce's four System instructions trusted only in
  *          the SDK's shapes. Filter: `bun test tests/ -t "a co-created opening"`.
- * Version: 0.0.1
- * Sprint:  37b (the co-creator opening, switched off)
+ * Version: 0.0.2 (Sprint 45's fix round: a gold proposal reviewed outside P-1c's window is untimely on devnet)
+ * Sprint:  37b (the co-creator opening, switched off); 45
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { isFailedTransaction } from "@solana/kit-plugin-litesvm";
@@ -34,7 +34,8 @@ import * as T from "@brot/sdk/tx";
 
 import { BTC_PRICE, readCampaign } from "../brot/flows";
 import * as P from "../brot/program";
-import { expectOk, fundedWallet, now, rentFor, send, setTime } from "../brot/setup";
+import { utc, xauAccount, XAU_FEED_ID } from "../brot/p1-support";
+import { expectOk, fundedWallet, now, rentFor, send, setPriceAccount, setTime } from "../brot/setup";
 import { USD, usdcWorld, type UsdcWorld } from "../brot/usdc-support";
 import { startFakeRpc, type FakeRpc } from "./fake-rpc";
 import { ready } from "./prepared";
@@ -49,7 +50,7 @@ const nonceOf = async (w: UsdcWorld) => {
   return { account, state };
 };
 
-async function proposal(w: UsdcWorld, co: KeyPairSigner) {
+async function proposal(w: UsdcWorld, co: KeyPairSigner, over: Record<string, unknown> = {}) {
   expectOk(await send(w, await T.buildNonceCreate({ creator: w.creator, rent: rentFor(w, T.NONCE_ACCOUNT_LEN) })));
   const { account, state } = await nonceOf(w);
   expect(state?.authority).toBe(w.creator.address);
@@ -57,6 +58,7 @@ async function proposal(w: UsdcWorld, co: KeyPairSigner) {
     ...{ kind: ReaderKind.PriceTouch, feedId: P.BTC_USD_FEED_ID, target: (BTC_PRICE * 12n) / 10n },
     ...{ deadlineAt: now(w.client) + 7n * P.DAY, tier: P.Tier.Loaf, currency: Currency.Usdc },
     coCreator: { address: co.address, shareBps: 7_000 },
+    ...over,
   };
   const prepared = ready(
     await T.prepareOpenCampaign({
@@ -154,7 +156,7 @@ describe("a co-created opening", () => {
     expect(cancelled.summary.lines[1]).toBe("This message's act is CreatorCancelCampaign, not an opening: do not sign");
     const team = await review(await sign([await T.buildPauseEntries({ teamMember: kol })]));
     expect(team).toMatchObject({ ok: false, opening: null });
-    const opening = prepared.message.instructions[1];
+    const opening = prepared.message.instructions.find((i) => i.programAddress === P.PROGRAM_ID)!;
     const extra = await review(await sign([opening, cancel]));
     expect(extra.summary.lines[1]).toBe(
       "This message holds something besides one opening of this program: do not sign",
@@ -174,5 +176,23 @@ describe("a co-created opening", () => {
     setTime(w.client, first.opening!.deadlineAt - 60n);
     const late = await T.reviewCoSign(a);
     expect(late).toMatchObject({ ok: false, timely: false, simulation: null });
+  });
+
+  test("a gold proposal reviewed in the window's last minute is untimely on every cluster (Sprint 45, I-1; Sprint 56: the mainnet cluster too)", async () => {
+    const w = await usdcWorld();
+    rpc = startFakeRpc(w);
+    const gold = { feedId: XAU_FEED_ID };
+    const clockAt = async (t: bigint) => {
+      setTime(w.client, t);
+      setPriceAccount(w.client, await xauAccount(), "pyth-btc-usd-devnet", { publishTime: t - 5n, ...gold });
+    };
+    await clockAt(utc(0, 12));
+    const co = await fundedWallet(w, 1n);
+    const { payload } = await proposal(w, co, { feedId: XAU_FEED_ID, deadlineAt: utc(2, 12) });
+    const a = { rpc: createSolanaRpc(rpc.url), transaction: T.decodeCoSign(payload)!, cosigner: co.address };
+    expect((await T.reviewCoSign(a)).timely).toBe(true);
+    await clockAt(utc(1, 19, 59, 30));
+    expect(await T.reviewCoSign(a)).toMatchObject({ ok: false, timely: false, chainNow: utc(1, 19, 59, 30) });
+    expect((await T.reviewCoSign({ ...a, cluster: "mainnet" })).timely).toBe(false); // the SDK holds the window on every cluster [FD 2026-12-04]
   });
 });

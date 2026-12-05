@@ -15,8 +15,7 @@ import { failureCopy, type FailureContext } from "./copy-failures";
 import { perOne, type EntryEstimate, type EntrySide } from "./estimate";
 import { fromRefusal } from "./failures";
 import { SidesTinted } from "./sides-tinted";
-
-const other = (side: EntrySide) => (side === "yes" ? "NO" : "YES");
+import { useSideName } from "@/features/cake/answer-names";
 
 export function EstimateBlock({
   estimate,
@@ -31,9 +30,10 @@ export function EstimateBlock({
   oneSidedFeeBps: number;
   context: FailureContext;
 }) {
+  const sideName = useSideName();
   return (
     <div aria-live="polite" className="en-est text-[13px]" data-tone={side}>
-      {body(estimate, side, amount, oneSidedFeeBps, context)}
+      {body(estimate, side, amount, oneSidedFeeBps, context, sideName)}
     </div>
   );
 }
@@ -44,6 +44,7 @@ function body(
   amount: bigint | null,
   oneSidedFeeBps: number,
   context: FailureContext,
+  sideName: (side: EntrySide) => string,
 ) {
   if (!e || amount === null) return <p className="m-0 text-muted">{PANEL.enterAmount}</p>;
   if (!e.ok) {
@@ -54,7 +55,8 @@ function body(
       </p>
     );
   }
-  const S = side.toUpperCase();
+  const S = sideName(side);
+  const other = (s: EntrySide) => sideName(s === "yes" ? "no" : "yes");
   if (e.mode === "onesided") {
     return (
       <>

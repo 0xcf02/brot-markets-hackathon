@@ -36,17 +36,23 @@ import { escrowReleaseIx } from "../brot/escrow-kit";
 import { sdkPairs30 } from "../brot/codama-30";
 import { sdkPairs43 } from "../brot/codama-43";
 import { setUsdcIx } from "../brot/usdc-kit";
+import { FORMATS, formatsKit, UNSET } from "./formats-sample";
+import { sdkPairs47, shape } from "./cake-pairs";
+import { potSlots, sdkPairs49 } from "./pot-pairs";
+import { sdkPairs50 } from "./pot-pairs-50";
+import { stub, stubIx } from "../brot/stubs-v5";
+import { adminSetLedgerIx, DATA_HASH, HASHES, ledgerPostIx } from "../brot/questions-ledger-kit";
 
-const shape = (ix: Instruction) => ({
-  program: ix.programAddress,
-  data: Array.from(ix.data ?? []),
-  accounts: (ix.accounts ?? []).map((a) => [a.address, a.role]),
-});
 /**
  * The scaffold's stubs (Sprint 23, after gate G0; before it, Sprints 14–15's): in the IDL, refused by the program with
  * `InstructionNotBuilt`, with no SDK builder until their sprints (`NOT_BUILT`). Each sprint deletes its own name when it
  * adds the builder and its pair below.
  */
+// `AdminSetFormats` (78) has its builder since Sprint 44; the Cake's four (53, 54, 60, 61) since 47 (./cake-pairs.ts);
+// the pot's eleven (55 to 59, 63 to 67, 77) since 49 (./pot-pairs.ts); its tally, snapshot, settlements and close (68, 70
+// to 76) since 50 (./pot-pairs-50.ts).
+// Sprint 52: `pot_guess_recount` (69) has its SDK builder now (lane qw's f1175813), so it leaves the list with NOT_BUILT's.
+// Sprint 55: the program built `ledger_post` (62) and `admin_set_ledger` (79), and their SDK builders (lane qw, Part B) are paired below, so none waits.
 const NO_BUILDER_YET: readonly string[] = NOT_BUILT;
 /** A campaign's `question` when it stores no marker. */
 const NO_QUESTION = address("11111111111111111111111111111111");
@@ -115,11 +121,14 @@ describe("sdk builders match the test kit", () => {
         T.buildInitializeConfig({ authority: who, admin: other, feeRecipient: other, params, ...sdkSections() }),
         I.initializeConfigIx({ authority: who, admin: other, feeRecipient: other, params: DEFAULT_PARAMS }),
       ],
-      [T.buildSetTeam({ admin: who, team: [other, who.address] }), I.setTeamIx(who, [other, who.address])],
+      [
+        T.buildSetTeam({ cluster: "mainnet", admin: who, team: [other, who.address] }),
+        I.setTeamIx(who, [other, who.address]),
+      ],
       [T.buildSetCreationParams({ admin: who, params }), I.setCreationParamsIx(who, DEFAULT_PARAMS)],
       [T.buildSetFeeRecipient({ admin: who, feeRecipient: other }), I.setFeeRecipientIx(who, other)],
-      [T.buildTransferAdmin({ admin: who, newAdmin: other }), I.transferAdminIx(who, other)],
-      [T.buildAcceptAdmin({ newAdmin: who }), I.acceptAdminIx(who)],
+      [T.buildTransferAdmin({ cluster: "mainnet", admin: who, newAdmin: other }), I.transferAdminIx(who, other)],
+      [T.buildAcceptAdmin({ cluster: "mainnet", newAdmin: who }), I.acceptAdminIx(who)],
       [T.buildPauseEntries({ teamMember: who }), I.pauseEntriesIx(who)],
       [T.buildResumeEntries({ admin: who }), I.resumeEntriesIx(who)],
       [T.buildOpenCampaign({ creator: who, args: open }), I.openCampaignIx(who, open)],
@@ -204,6 +213,7 @@ describe("sdk builders match the test kit", () => {
       ],
       [
         T.buildSetRoles({
+          cluster: "mainnet",
           admin: who,
           roles: { creditsAuthority: who.address, houseOpener: who.address, voucherAuthority: who.address },
         }),
@@ -265,6 +275,51 @@ describe("sdk builders match the test kit", () => {
       ...(await sdkPairs30(who)),
       // Sprint 43: the pool window's track and close (tests/brot/codama-43.ts).
       ...(await sdkPairs43(who)),
+      ...(await sdkPairs47(who, other, campaign)),
+      // Sprint 49: the pot's eleven (./pot-pairs.ts), against the kit's scaffold table.
+      ...(await sdkPairs49(who, other)).map(([, sdk, kit]): [Instruction, Instruction] => [sdk, kit]),
+      ...(await sdkPairs50(who, other)).map(([, sdk, kit]): [Instruction, Instruction] => [sdk, kit]),
+      // Sprint 52: the typed guess's recount (69), against the kit's scaffold table.
+      [
+        T.buildPotGuessRecount({ pot: (await potSlots(who.address)).pot, radius: 0n }),
+        stubIx(stub("PotGuessRecount"), who, { radius: 0n }, await potSlots(who.address)),
+      ],
+      // Sprint 55: R3's two (79 and 62), against the kit's own builders (tests/brot/questions-ledger-kit.ts).
+      [
+        T.buildAdminSetLedger({ admin: who, poster: other, allowlist: [HASHES[0], HASHES[1]] }),
+        adminSetLedgerIx(who, other, [HASHES[0], HASHES[1]]),
+      ],
+      [
+        T.buildLedgerPost({
+          poster: who,
+          owner: campaign,
+          args: {
+            ruleHash: HASHES[0],
+            fromSlot: 5n,
+            toSlot: 9n,
+            totals: [7n, 0n],
+            crossed: true,
+            crossingSlot: 6n,
+            crossingTime: 1_800_000_000n,
+            dataHash: DATA_HASH,
+          },
+        }),
+        ledgerPostIx(who, await P.cakePda(campaign), campaign, {
+          rule_hash: HASHES[0],
+          from_slot: 5n,
+          to_slot: 9n,
+          totals: [7n, 0n],
+          crossed: true,
+          crossing_slot: 6n,
+          crossing_time: 1_800_000_000n,
+          data_hash: DATA_HASH,
+        }),
+      ],
+      // Sprint 44: the formats section (78), every field away from its default (./formats-sample.ts).
+      [
+        T.buildSetFormats({ admin: who, section: T.formatsSectionFrom(UNSET, FORMATS) }),
+        I.setFormatsIx(who, formatsKit()),
+      ],
     ];
     expect(NO_BUILDER_YET.filter((name) => !IDL.instructions.some((ix) => ix.name === name))).toEqual([]);
     expect(pairs.length).toBe(IDL.instructions.length - NO_BUILDER_YET.length);
@@ -280,7 +335,9 @@ describe("sdk builders match the test kit", () => {
     await expect(
       T.buildOpenCampaign({ creator: who, args: { ...args, maxLamports: 0n, expectedParamsVersion: 0 } }),
     ).rejects.toThrow("metric account");
-    await expect(T.buildSetTeam({ admin: who, team: Array(6).fill(who.address) })).rejects.toThrow("at most 5");
+    await expect(T.buildSetTeam({ cluster: "mainnet", admin: who, team: Array(6).fill(who.address) })).rejects.toThrow(
+      "at most 5",
+    );
     const ids = new Set(Array.from({ length: 64 }, () => T.randomCampaignId()));
     expect(ids.size).toBe(64);
     for (const id of ids) expect(id >= 0n && id < 1n << 64n).toBe(true);

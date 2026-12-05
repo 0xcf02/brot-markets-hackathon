@@ -20,7 +20,7 @@ import { cx } from "@/components/ui/cx";
 import { InfoTip } from "@/components/ui/info-tip";
 import { KindTile } from "@/components/ui/kind-tile";
 import { KIND_NAME } from "../campaign-page/copy";
-import type { KindName } from "../campaign-page/proof";
+import type { OpenKindName } from "./kind-name";
 import type { Issue } from "./check";
 import { BOX, WHAT } from "./copy";
 import { SHORT } from "./copy-short";
@@ -38,13 +38,13 @@ export function WhatSection({
   onKind,
   kindsEnabled,
 }: {
-  kind: KindName;
+  kind: OpenKindName;
   sources: SearchSources;
   /** The config's `kinds_enabled`, `null` until read: which kinds open (Sprint 24). */
   kindsEnabled: number | null;
   issues: readonly Issue[];
   onPick: (s: Suggestion) => void;
-  onKind: (kind: KindName) => void;
+  onKind: (kind: OpenKindName) => void;
 }) {
   const id = useId();
   const [query, setQuery] = useState("");

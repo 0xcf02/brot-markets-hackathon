@@ -10,6 +10,7 @@
  */
 "use client";
 
+import { useSideName } from "@/features/cake/answer-names";
 import { useEffect, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 
@@ -56,6 +57,7 @@ export function UsdcEntryPanel({
   const rents = useRents();
   const [side, setSide] = useState<EntrySide>("yes");
   const [text, setText] = useState("10");
+  const sideName = useSideName();
   const [turbo, setTurbo] = useState(false);
   const flow = useEntryFlow({ campaign: data.address, wallet, onChange: () => (setRound((n) => n + 1), onChange()) });
   const busy = flow.state.step !== "idle";
@@ -63,7 +65,7 @@ export function UsdcEntryPanel({
 
   const c = data.campaign;
   const inputs = data.metric
-    ? { campaign: c, config: data.config, entry: data.mine, metric: data.metric, chain: data.chain }
+    ? { campaign: c, config: data.config, entry: data.mine, metric: data.metric, chain: data.chain, baker: wallet ?? undefined }
     : null;
   const amount = parseUsdc(text);
   const estimate = amount !== null && inputs ? safely(() => estimateEntry(inputs, side, amount)) : null;
@@ -105,7 +107,7 @@ export function UsdcEntryPanel({
   const withTurbo = turbo && turboOpen(c, data.config);
   const review = () =>
     wallet && amount !== null && flow.review({ campaign: data.address, baker: wallet, side, amount, turbo: withTurbo });
-  const other = side === "yes" ? "NO" : "YES";
+  const other = sideName(side === "yes" ? "no" : "yes");
   return (
     <section aria-labelledby="entry-title" className="panel en-panel" data-currency="usdc">
       <h2 id="entry-title" className="panel-head">
@@ -145,7 +147,7 @@ export function UsdcEntryPanel({
       ) : null}
       {estimate?.ok ? (
         <p className="text-sm tabular-nums">
-          {estimate.mode === "onesided" ? USDC_ENTRY.alone(other) : USDC_ENTRY.ifWins(side.toUpperCase(), usdc2(estimate.returns))}
+          {estimate.mode === "onesided" ? USDC_ENTRY.alone(other) : USDC_ENTRY.ifWins(sideName(side), usdc2(estimate.returns))}
         </p>
       ) : null}
       {turboOpen(c, data.config) ? (

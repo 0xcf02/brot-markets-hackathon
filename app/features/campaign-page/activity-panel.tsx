@@ -22,6 +22,7 @@ import { ChanceChart } from "./chance-chart";
 import { FLAGS } from "./copy-v5";
 import { flagsOf, marked, type FlagContext } from "./flags";
 import { utc } from "./format";
+import { useSideName } from "@/features/cake/answer-names";
 
 type Loaded = { campaign: string; items: ActivityItem[] | null };
 
@@ -65,46 +66,55 @@ export function ActivityPanel({
       ) : items.length === 0 ? (
         <p className="m-0 text-sm text-muted">{ACTIVITY.none}</p>
       ) : (
-        <>
-          <ChanceChart
-            points={chanceHistory(items)}
-            label={ACTIVITY.history}
-            marks={flags ? items.map((item) => marked(flagsOf(item, flags))) : undefined}
-          />
-          <p className="m-0 text-xs text-muted" data-notice="flags">
-            {FLAGS.notice}
-          </p>
-          <ol className="m-0 list-none space-y-1 p-0 text-sm">
-            {[...items].reverse().map((item) => (
-              <li
-                key={item.signature + item.seq}
-                className="flex flex-wrap items-baseline gap-x-3 border-t border-line pt-1"
-              >
-                <b className={item.side === "yes" ? "text-yes-fg" : "text-no-fg"}>{item.side.toUpperCase()}</b>
-                <span className="tabular-nums">
-                  {figure(item.amount, moneyOf(currency))} {moneyOf(currency)}
-                </span>
-                <span className="font-mono text-xs text-muted">{shortAddress(item.baker)}</span>
-                {flags
-                  ? flagsOf(item, flags).map((flag) => (
-                      <span key={flag} data-flag={flag} className="rounded-sm border border-line px-1.5 text-[11px]">
-                        {FLAGS[flag]}
-                      </span>
-                    ))
-                  : null}
-                <a
-                  href={explorerTx(item.signature)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="ml-auto text-xs text-muted underline"
-                >
-                  {item.blockTime === null ? "tx" : utc(item.blockTime)}
-                </a>
-              </li>
-            ))}
-          </ol>
-        </>
+        <ActivityItems items={items} flags={flags} currency={currency} />
       )}
     </section>
+  );
+}
+
+/** The loaded entries: the chance chart, the flags' notice and the list, each side by its answer's name (Sprint 47). */
+export function ActivityItems(props: { items: readonly ActivityItem[]; flags: FlagContext | null; currency: number }) {
+  const { items, flags, currency } = props;
+  const sideName = useSideName();
+  return (
+    <>
+      <ChanceChart
+        points={chanceHistory(items)}
+        label={ACTIVITY.historyOf(sideName("yes"))}
+        marks={flags ? items.map((item) => marked(flagsOf(item, flags))) : undefined}
+      />
+      <p className="m-0 text-xs text-muted" data-notice="flags">
+        {FLAGS.notice}
+      </p>
+      <ol className="m-0 list-none space-y-1 p-0 text-sm">
+        {[...items].reverse().map((item) => (
+          <li
+            key={item.signature + item.seq}
+            className="flex flex-wrap items-baseline gap-x-3 border-t border-line pt-1"
+          >
+            <b className={item.side === "yes" ? "text-yes-fg" : "text-no-fg"}>{sideName(item.side)}</b>
+            <span className="tabular-nums">
+              {figure(item.amount, moneyOf(currency))} {moneyOf(currency)}
+            </span>
+            <span className="font-mono text-xs text-muted">{shortAddress(item.baker)}</span>
+            {flags
+              ? flagsOf(item, flags).map((flag) => (
+                  <span key={flag} data-flag={flag} className="rounded-sm border border-line px-1.5 text-[11px]">
+                    {FLAGS[flag]}
+                  </span>
+                ))
+              : null}
+            <a
+              href={explorerTx(item.signature)}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-auto text-xs text-muted underline"
+            >
+              {item.blockTime === null ? "tx" : utc(item.blockTime)}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }

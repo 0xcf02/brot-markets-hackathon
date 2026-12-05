@@ -105,6 +105,7 @@ async function context(statePath: string, outcome: ItemResult["outcome"], cfg = 
   const built: HouseOpening[] = [];
   const alerts: unknown[] = [];
   const ctx: HouseContext = {
+    cluster: "devnet",
     landing: { rpc, payer, dryRun, fees: { floor: 0n, ceiling: 1n, maxLamports: 1n }, batchMax: 1 },
     ...{ schedulePath, statePath, now: () => 1 },
     builders: { houseOpenCampaign: async (o) => (built.push(o), { programAddress: PROGRAM_ID } as Instruction) },

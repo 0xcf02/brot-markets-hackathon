@@ -9,8 +9,9 @@
  *          box is not ready, the reason is said beside the button (2026-11-05: a demo met a disabled button alone).
  *          Once the watch finds the campaign at its id on-chain, this wallet's, the box takes the person to its page
  *          (`onOpened`; never after the sheet left the screen).
- * Version: 0.3.0 (to the campaign's page once it opened; 0.2.1, the reason beside the button)
- * Sprint:  34 (the site for v5); outside the roadmap, 2026-11-05
+ * Version: 0.3.1 (Sprint 45's fix round: Brot's hours and the calendar again before the wallet; 0.3.0, to the
+ *          campaign's page once it opened; 0.2.1, the reason beside the button)
+ * Sprint:  34 (the site for v5); outside the roadmap, 2026-11-05; 45
  */
 "use client";
 
@@ -23,7 +24,7 @@ import { ActSheet } from "@/features/act/act-sheet";
 import { actKey } from "@/features/act/sign-check";
 import { readyToReview, type BoxCheck } from "./check";
 import { CREDIT } from "./copy-v5";
-import { creditAnswered, creditHandOff, prepareCreditOpening } from "./credit-act";
+import { creditAnswered, creditHandOff, creditHoursRefusal, prepareCreditOpening } from "./credit-act";
 import type { Draft } from "./draft";
 import type { DraftAccounts } from "./reads";
 import type { PendingOpening } from "./retry-guard";
@@ -96,6 +97,8 @@ export function CreditOpen(props: {
         onMaybeSent={() => watch(handed.current && creditAnswered(store, handed.current, { maybe: true }))}
         prepare={async (wallet) => {
           if (!check?.args || !check.choice || !ready) return CREDIT.lead;
+          const hours = await creditHoursRefusal(rpc, check.args); // Sprint 45: the hours again, at the chain's clock
+          if (hours) return hours;
           preparedFor.current = { wallet, id: check.args.id };
           return prepareCreditOpening({
             rpc,

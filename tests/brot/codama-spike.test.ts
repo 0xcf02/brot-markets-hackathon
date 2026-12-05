@@ -23,7 +23,9 @@ import {
   DEFAULT_TIERS,
   initConfig,
   sdkSections,
+  sdkValue,
 } from "./flows";
+import { defaultFormats } from "./formats-kit";
 import { codamaPairs25 } from "./codama-25";
 import { codamaPairs26 } from "./codama-26";
 import { codamaPairs27 } from "./codama-27";
@@ -56,6 +58,9 @@ const shape = (ix: Instruction) => ({
 });
 
 // Any of Codama's fixed-size codecs; `any` lets one list hold accounts and events alike.
+// Sprint 44: the formats section, with its zero reserve, as both builders take it.
+const FORMATS = { ...defaultFormats(), _reserved: new Uint8Array(14) };
+
 type AnyCodec = { encode(value: any): ReadonlyUint8Array; decode(bytes: Uint8Array): unknown };
 
 describe("codama client matches the test kit", () => {
@@ -318,6 +323,11 @@ describe("codama client matches the test kit", () => {
       ],
       // Sprint 43: the pool window's track and close.
       ...(await codamaPairs43(who)),
+      // Sprint 44: the formats section's setter (its other 26 are the stubs above).
+      [
+        C.getAdminSetFormatsInstruction({ admin: who, config, formatsSection: sdkValue(FORMATS) as never }),
+        await I.setFormatsIx(who, FORMATS),
+      ],
     ];
     expect(pairs.length).toBe(IDL.instructions.length);
     for (const [codama, kit] of pairs) {

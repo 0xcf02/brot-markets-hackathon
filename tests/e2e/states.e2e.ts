@@ -6,8 +6,9 @@
  *          after which the total grows by exactly that share. "My campaigns" invites a visitor with no wallet to open
  *          one, and shows the test wallet's campaign as its creator, with its reserved 1% and "Receive". No page opens a
  *          WebSocket.
- * Version: 0.1.2 (2026-11-17: the report link opens #report-campaign on Discord; 0.1.1, My campaigns)
- * Sprint:  12 (site: my entries and campaign states)
+ * Version: 0.1.3 (Sprint 46's fix round: the house void's refund line as the page says it; 0.1.2, 2026-11-17: the
+ *          report link opens #report-campaign on Discord; 0.1.1, My campaigns)
+ * Sprint:  12 (site: my entries and campaign states); 46
  */
 import { expect, test, type Page } from "@playwright/test";
 
@@ -40,7 +41,7 @@ test.describe("campaign states", () => {
       ["one-sided", "Result: NO", /less 1%, rounded up to the lamport/],
       ["empty", "Result: NO", /Nobody entered this campaign/],
       ["void-stale", "Voided", /price feed stopped updating before the deadline/],
-      ["void-house", "Voided", /the 10% opening fee goes back too/i],
+      ["void-house", "Voided", /The opening fee goes back too\./],
     ];
     for (const [name, title, body] of cases) {
       const made = await control<Made>("/state", { name });

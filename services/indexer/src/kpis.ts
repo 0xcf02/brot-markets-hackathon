@@ -6,21 +6,28 @@
  *          that ended with a result; the 30-day return (retention.ts); campaigns resolved without error; and each
  *          partner's volume and wallets (partner-report.ts). Counts and lamports only: no address in the output.
  *          Since Sprint 37's fix round a volume counts SOL only, USDC listed apart (`usdc`).
- * Version: 0.2.0 (Sprint 37's fix round: SOL only, USDC apart)
- * Sprint:  08 (indexer, API, relay and points)
+ *          Since Sprint 47's fix round, read through the metric views: house demonstrations out (metric-views.ts).
+ * Version: 0.4.0 (Sprint 50's fix round: the pots' block; 0.3.0, Sprint 46: the void's class with P-1's byte; 0.2.0, Sprint 37's fix round: SOL only, USDC apart)
+ * Sprint:  08 (indexer, API, relay and points); 37; 46; 47 (lane qs)
  *
  * The readings: volume is every entry's lamports (both pools, late joins included); "ended" is a finalized opening,
  * empty when it had no entry, else by the mode finalize stored; the one-sided share is OneSided over Split plus
- * OneSided; "without error" is a resolved campaign never contested and not voided for a house failure, which the
- * program itself names (MissedWindow, TeamHouseFailure: math/void.rs). "On time" (TP §3.5) needs a rule per kind and is
- * not computed yet.
+ * OneSided; "without error" is a resolved campaign never contested and not voided for a house failure. Since Sprint
+ * 46 (lane qs) a house failure is the SDK's `campaignVoidClass` with P-1's byte as the opening copied it
+ * (void-class.ts; QUESTION-FORMATS-SPEC 1.0.2 section 7.10), in place of this file's own two reasons (MissedWindow,
+ * TeamHouseFailure): `PoolTooQuiet` and `ExponentChanged` count too, and a Pyth failure on a campaign opened under
+ * P-1's switch. "On time" (TP §3.5) needs a rule per kind and is not computed yet.
  */
+import type { Cluster } from "@brot/sdk/read";
 import type { Partner } from "@brot/sdk/schemas";
 
 import { freshness } from "./api/queries";
 import type { Store } from "./db/store";
+import { refreshMetricViews } from "./metric-views";
 import { partnerFigures, type PartnerTotals } from "./partner-report";
+import { potsApart, type PotMetrics } from "./pot-metrics";
 import { return30, type Return30 } from "./retention";
+import { storedVoidClass, switchTimeline } from "./void-class";
 
 export type Slice = {
   campaigns: number;
@@ -58,11 +65,14 @@ export type Kpis = {
   partners: PartnerTotals[];
   /** Sprint 37's fix round: USDC listed apart (its campaigns and its entries' units), never in a SOL volume. */
   usdc: { campaigns: number; volume: string };
+  /** Sprint 50's fix round: the pots, counted apart (pot-metrics.ts); absent while the file holds none. */
+  pots?: PotMetrics;
 };
 
 type Row = {
   address: string;
   opening: number;
+  kind: string;
   creator_is_team: number;
   opening_paid_lamports: string;
   opens_at: number;
@@ -74,7 +84,6 @@ type Row = {
   currency: string;
 };
 
-const HOUSE_FAILURES = new Set(["MissedWindow", "TeamHouseFailure"]);
 const bps = (part: bigint, whole: bigint) => (whole === 0n ? 0 : Number((part * 10_000n) / whole));
 
 function slice(rows: readonly Row[], allVolume: bigint): Slice {
@@ -96,9 +105,18 @@ function slice(rows: readonly Row[], allVolume: bigint): Slice {
   return { ...s, ...ended, volume: volume.toString(), volume_share_bps: bps(volume, allVolume) };
 }
 
-/** Every KPI at chain time `now` (Unix seconds), with `partners` from content/partners.json. */
-export function computeKpis(store: Store, partners: readonly Partner[], now: number): Kpis {
-  const rows = store.db.query("SELECT * FROM campaigns").all() as Row[];
+/** Every KPI at chain time `now` (Unix seconds), with `partners` from content/partners.json, for `cluster`'s build. */
+export function computeKpis(
+  store: Store,
+  partners: readonly Partner[],
+  now: number,
+  cluster: Cluster = "devnet",
+): Kpis {
+  refreshMetricViews(store); // Sprint 47's fix round: house demonstrations out (section 7.9, rule 6)
+  const rows = store.db.query("SELECT * FROM metric_campaigns").all() as Row[];
+  const timeline = switchTimeline(store);
+  const houseFailure = (r: Row) =>
+    r.outcome === "Void" && storedVoidClass(store, timeline, r, cluster) === "HouseFailure";
   const pot = (r: Row) => BigInt(r.pool_yes) + BigInt(r.pool_no);
   const usdc = rows.filter((r) => r.currency === "Usdc");
   const allVolume = rows.filter((r) => r.currency !== "Usdc").reduce((t, r) => t + pot(r), 0n);
@@ -113,7 +131,7 @@ export function computeKpis(store: Store, partners: readonly Partner[], now: num
   const keyed = (name: string) =>
     new Set(
       (
-        store.db.query("SELECT DISTINCT campaign, opening FROM events WHERE name = ?").all(name) as {
+        store.db.query("SELECT DISTINCT campaign, opening FROM metric_events WHERE name = ?").all(name) as {
           campaign: string;
           opening: number;
         }[]
@@ -125,9 +143,7 @@ export function computeKpis(store: Store, partners: readonly Partner[], now: num
   const voids: Record<string, number> = {};
   for (const r of done)
     if (r.outcome === "Void") voids[r.void_reason ?? "None"] = (voids[r.void_reason ?? "None"] ?? 0) + 1;
-  const failed = done.filter(
-    (r) => contested.has(`${r.address}#${r.opening}`) || HOUSE_FAILURES.has(r.void_reason ?? ""),
-  ).length;
+  const failed = done.filter((r) => contested.has(`${r.address}#${r.opening}`) || houseFailure(r)).length;
   return {
     ...freshness(store),
     judged_at: String(now),
@@ -146,11 +162,12 @@ export function computeKpis(store: Store, partners: readonly Partner[], now: num
       yes: done.filter((r) => r.outcome === "Yes").length,
       no: done.filter((r) => r.outcome === "No").length,
       void: voids,
-      house_failures: done.filter((r) => HOUSE_FAILURES.has(r.void_reason ?? "")).length,
+      house_failures: done.filter(houseFailure).length,
       contested: done.filter((r) => contested.has(`${r.address}#${r.opening}`)).length,
       without_error: done.length - failed,
     },
     partners: partnerFigures(store, partners).totals,
     usdc: { campaigns: usdc.length, volume: usdc.reduce((t, r) => t + pot(r), 0n).toString() },
+    ...potsApart(store),
   };
 }

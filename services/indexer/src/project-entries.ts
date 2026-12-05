@@ -8,9 +8,10 @@
  *          with a house or team key (Ronaldo, 2026-10-25), a team key or the house opener at that join (team-at.ts).
  *          And whether the join was late: only on a YES price result, at or after the YES proof's publish time (the
  *          program's rule, join_tally.rs), read from the join's block time; `null` while the result is not known or a
- *          block time is missing. Pure.
- * Version: 0.0.2 (the fix round: the sealed flag; decision A)
- * Sprint:  31 (indexer v3)
+ *          block time is missing. Pure. Since Sprint 47, kind 19's arm too (`LateRule::of`): a YES whose stored publish
+ *          time, the Cake's `info_at`, is not zero.
+ * Version: 0.0.3 (Sprint 47: kind 19's late arm; 0.0.2, the fix round: the sealed flag; decision A)
+ * Sprint:  31 (indexer v3); 47 (lane qs)
  *
  * The late flag compares the block time with the cut-off: the program compares the join's `joined_at`, its clock's
  * Unix time, which is the block time a node reports for that slot. crumbs-inputs.ts checks the flag's sum against the
@@ -43,7 +44,9 @@ export function sealedOf(events: readonly Placed[]): Set<string> {
 /** A join at `blockTime` was late (1), on time (0), or not known yet (null). */
 export function lateOf(row: CampaignRow | null, blockTime: bigint | null): number | null {
   if (row === null || row.outcome === "Unresolved") return null;
-  if (row.outcome !== "Yes" || row.kind !== "PriceTouch") return 0;
+  // Sprint 47: kind 19's arm (`late_arm`), a YES whose Cake gave a crossing time, never at zero (no event).
+  const cake = row.kind === "CakeAnswer" && row.resolved_publish_time !== null && row.resolved_publish_time !== 0;
+  if (row.outcome !== "Yes" || (row.kind !== "PriceTouch" && !cake)) return 0;
   if (row.resolved_publish_time === null || blockTime === null) return null;
   return Number(blockTime) >= row.resolved_publish_time ? 1 : 0;
 }

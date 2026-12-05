@@ -6,8 +6,9 @@
  *          schedule: pasted, checked by the very schema the keeper's house opener reads (`HouseScheduleSchema`), each
  *          item's next period shown, and saved as the `house-schedule.json` the keeper's unit loads. The file reaches
  *          the server by the server's owner (G-server): the panel writes nothing there and holds no key.
- * Version: 0.1.0
- * Sprint:  33 (the team panel for v5)
+ *          Since Sprint 45's fix round, a gold or stock item is refused on the site's calendar too (./house-hours.ts).
+ * Version: 0.1.1 (Sprint 45's fix round: the calendar)
+ * Sprint:  33 (the team panel for v5); 45
  */
 "use client";
 
@@ -19,6 +20,8 @@ import { buildCreatorCancelCampaign } from "@brot/sdk/tx";
 
 import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
+import { SITE_CLUSTER } from "@/lib/config";
+import { houseHoursProblems } from "./house-hours";
 import { TextArea } from "../discord/form-bits";
 import { ActPanel } from "../ops/act-panel";
 import { Short, when } from "../ops/frame";
@@ -48,8 +51,10 @@ export function HousePage({ house }: HouseSlice) {
     }
   }, [text]);
   const team = read.state === "ok" ? read.config.teamLen : null;
+  // Sprint 45's fix round: gold and stock items against the site's calendar; a problem refuses the save.
+  const closed = parsed && "ok" in parsed ? houseHoursProblems(parsed.ok, checkedAt, SITE_CLUSTER) : [];
   const download =
-    parsed && "ok" in parsed
+    parsed && "ok" in parsed && closed.length === 0
       ? `data:application/json;charset=utf-8,${encodeURIComponent(`${JSON.stringify(parsed.ok, null, 2)}\n`)}`
       : null;
   return (
@@ -106,9 +111,13 @@ export function HousePage({ house }: HouseSlice) {
                 </li>
               ))}
             </ul>
-            <a className="text-sm text-accent-soft underline" href={download!} download="house-schedule.json">
-              Save house-schedule.json for the house opener&apos;s unit
-            </a>
+            {closed.length > 0 ? (
+              <Notice tone="danger">The schedule is refused: {closed.join("; ")}.</Notice>
+            ) : (
+              <a className="text-sm text-accent-soft underline" href={download!} download="house-schedule.json">
+                Save house-schedule.json for the house opener&apos;s unit
+              </a>
+            )}
           </>
         ) : null}
       </Card>

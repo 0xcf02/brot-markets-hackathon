@@ -24,6 +24,7 @@ import { HOME, LIVE, PHONE } from "./copy";
 import { HomePhoneRead } from "./home-phone-read";
 import { sides } from "./home-slide";
 import { countdown, useTicking } from "./use-ticking";
+import { kindAnswers } from "@/features/cake/view";
 
 type Props = {
   card: Card;
@@ -38,6 +39,7 @@ type Props = {
 };
 
 export function HomePhone({ card, index, total, active, now, reading, onGo }: Props) {
+  const names = kindAnswers(card.kind, reading?.cake);
   const tick = useTicking(now, active);
   const yes = card.yesShare === null ? null : Math.round(card.yesShare * 100);
   const lone = (card.yesLamports === 0n) !== (card.noLamports === 0n);
@@ -47,7 +49,7 @@ export function HomePhone({ card, index, total, active, now, reading, onGo }: Pr
   // As in the design, the button holds its side and what 1 SOL returns now; it opens the campaign with that side.
   const side = (key: "yes" | "no", sub: string) => (
     <Link className={`hp-side ${key}`} href={`/c/${card.id}?side=${key}`}>
-      <b>{key.toUpperCase()}</b>
+      <b>{names[key]}</b>
       {sub ? <small>{sub}</small> : null}
     </Link>
   );
@@ -84,11 +86,11 @@ export function HomePhone({ card, index, total, active, now, reading, onGo }: Pr
             <div className="hp-split">
               <span className="y">
                 <b className="num">{yes}%</b>
-                <small>YES · {short(card.yesLamports, card.money)}</small>
+                <small>{names.yes} · {short(card.yesLamports, card.money)}</small>
               </span>
               {lone ? <span className="chip">{PHONE.lone}</span> : null}
               <span className="n">
-                <small>{short(card.noLamports, card.money)} · NO</small>
+                <small>{short(card.noLamports, card.money)} · {names.no}</small>
                 <b className="num">{100 - yes}%</b>
               </span>
             </div>
@@ -98,6 +100,7 @@ export function HomePhone({ card, index, total, active, now, reading, onGo }: Pr
             no={Number(card.noLamports)}
             prize={Number(card.prizeLamports)}
             sponsor={Number(card.sponsorLamports ?? 0n)}
+            names={names}
           />
           <div className="hp-sides">
             {side("yes", s.yes)}

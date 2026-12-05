@@ -18,26 +18,36 @@ import { CLUSTER } from "@/lib/config";
 import { ART } from "./card-draw";
 import { WIN } from "./copy";
 import type { Win } from "./model";
-import { winView, type WinCampaign } from "./present";
+import { winView, type WinCampaign, type WinView } from "./present";
 import { markSeen, SEE_WIN, shouldRaise } from "./seen";
 import { useSolUsdNow } from "./use-sol-usd-now";
 import { VictoryDialog } from "./victory-dialog";
 
 /** `address`: the campaign account's address (the seen flag's key); `data`: the campaign as the screen needs it. */
-type Props = { address: string; data: WinCampaign; wallet: string; win: Win; question: string };
+type Props = {
+  address: string;
+  data: WinCampaign;
+  wallet: string;
+  win: Win;
+  question: string;
+  /** Sprint 52: a pot's own page path (`/p/<pot>?opening=2`), where the campaign's `/c/<id>` does not fit. */
+  page?: string;
+  /** Sprint 52: what changes in a pot's view after the campaign's rules built it (its words for the winning answers). */
+  refine?: (view: WinView) => WinView;
+};
 
 const siteHost = () => (typeof window === "undefined" ? "brot.markets" : `${window.location.host}${BASE_PATH}`);
 
-export function WinBox({ address, data, wallet, win, question }: Props) {
+export function WinBox({ address, data, wallet, win, question, page, refine }: Props) {
   const [open, setOpen] = useState(false);
   const toast = useToast();
   const money = data.money;
   const price = useSolUsdNow(open && money === "SOL");
-  const link = `${siteHost()}/c/${data.id}`;
-  const view = useMemo(
-    () => winView(data, win, question, price, link, CLUSTER !== "mainnet-beta"),
-    [data, win, question, price, link],
-  );
+  const link = `${siteHost()}${page ?? `/c/${data.id}`}`;
+  const view = useMemo(() => {
+    const built = winView(data, win, question, price, link, CLUSTER !== "mainnet-beta");
+    return refine ? refine(built) : built;
+  }, [data, win, question, price, link, refine]);
   const campaign = address;
   const art = asset(ART[money]);
   const { net, multiple } = view;

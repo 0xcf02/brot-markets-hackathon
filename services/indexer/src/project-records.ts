@@ -8,20 +8,38 @@
  *          event belongs to, stored in `events.subject`. A spend or reclaim with no load before it (a gap) writes no
  *          row. Runs inside the ingest's transaction, after the campaigns, so a `VoucherUsed` knows its opening.
  *          Since Sprint 37, a voucher's currency and mint, from the token transfer of its load (voucher_tokens).
- * Version: 0.0.2 (Sprint 37: a voucher's currency)
- * Sprint:  31 (indexer v3); 37 (lane s37a)
+ *          Since Sprint 47, a kind 19 Cake's events are stored under the Cake (`events.subject`), with no table.
+ * Version: 0.0.3 (Sprint 47: the Cake's events; 0.0.2, Sprint 37: a voucher's currency)
+ * Sprint:  31 (indexer v3); 37 (lane s37a); 47 (lane qs)
  */
-import type { BrotEvent } from "@brot/sdk/read";
+import type { BrotEvent, Cluster } from "@brot/sdk/read";
 
 import { revive, STORED_EVENT, type StoredEvent } from "./codec";
 import type { Store } from "./db/store";
+import { potOf } from "./pot-events";
 import { inserter } from "./project";
 import type { Row } from "./project-entries";
+import { projectPot } from "./project-pot";
 
-export type Subject = { kind: "credits" | "voucher"; key: string };
+/** A record's address; `from` is the place of the earliest event a write stored for it (a pot's projection starts there). */
+export type Subject = {
+  kind: "credits" | "voucher" | "cake" | "pot";
+  key: string;
+  from?: { slot: number; ord: number };
+};
 
-/** The record a campaign-less event, or a `VoucherUsed`, belongs to; null for any other. */
-export function subjectOf(event: BrotEvent): Subject | null {
+/**
+ * The record a campaign-less event, or a `VoucherUsed`, belongs to; null for any other. Since Sprint 50 a pot's events,
+ * and its Cake's `CakeRecorded` and `CakeResolved` (`potCakes`: the Cake addresses the writer found to be a pot's,
+ * `["pot_cake", owner]`), belong to the pot: one record, one gap check (pot-events.ts).
+ */
+export function subjectOf(
+  event: BrotEvent,
+  potCakes: ReadonlySet<string> = new Set(),
+  reserved: ReadonlySet<string> = new Set(),
+): Subject | null {
+  const pot = potOf(event, potCakes, reserved);
+  if (pot !== null) return { kind: "pot", key: pot };
   switch (event.name) {
     case "CreditsSet":
     case "CreditsClosed":
@@ -30,10 +48,20 @@ export function subjectOf(event: BrotEvent): Subject | null {
     case "VoucherUsed":
     case "VoucherReclaimed":
       return { kind: "voucher", key: event.data.voucher };
+    // Sprint 47: a kind 19 Cake's events, read whole by its route (cakes.ts, api/cake.ts); no table of their own.
+    case "CakeCreated":
+    case "CakeReleased":
+    case "CakeRecorded":
+    case "CakeResolved":
+      return { kind: "cake", key: event.data.cake };
     default:
       return null;
   }
 }
+
+/** The earlier of two places in the chain (a write's earliest event of a record). */
+export const earliest = (a: { slot: number; ord: number } | undefined, b: { slot: number; ord: number }) =>
+  a !== undefined && (a.slot < b.slot || (a.slot === b.slot && a.ord <= b.ord)) ? a : b;
 
 type Stored = StoredEvent & { opening: number | null };
 
@@ -104,8 +132,9 @@ function projectVoucher(store: Store, voucher: string): void {
 const currencyOf = (loaded: { mint: string } | null) =>
   loaded ? { currency: "Usdc", mint: loaded.mint } : { currency: "Sol", mint: null };
 
-/** Rewrites the record's row(s). */
-export function projectSubject(store: Store, subject: Subject): void {
+/** Rewrites the record's row(s); a Cake has none (its events are its record). */
+export function projectSubject(store: Store, subject: Subject, cluster: Cluster = "devnet"): void {
   if (subject.kind === "credits") projectCredits(store, subject.key);
-  else projectVoucher(store, subject.key);
+  else if (subject.kind === "voucher") projectVoucher(store, subject.key);
+  else if (subject.kind === "pot") projectPot(store, subject.key, cluster, subject.from);
 }

@@ -5,7 +5,7 @@
  *          used), the day of the result, the kind's tile in the dark palette, and the card's input. Pure, so tests
  *          read it. The campaign comes from its account (the live page) or from the read API once it closed. Since
  *          2026-11-16 the view carries the settlement a shared link names, and the server's card uses it too.
- * Version: 0.3.0 (the shared link's key; 0.2.0, a closed campaign's win; 0.1.0, the first screen)
+ * Version: 0.4.1 (Sprint 54: a house demonstration of kinds 9 to 18 is none to win; 0.4.0, the fix round: the figures in ./figures.ts, a null `house_demo` hides on every opening; 0.3.0, the shared link's key; 0.2.0, a closed campaign's win; 0.1.0, the first screen)
  * Sprint:  outside the roadmap (the Victory Screen, Brioche card #100)
  */
 import { Outcome, ReaderKind, type Campaign } from "@brot/sdk/read";
@@ -13,11 +13,19 @@ import type { ClosedCampaign } from "@brot/sdk/schemas";
 
 import type { KindName } from "@/features/campaign-page/proof";
 import { KIND_NAME } from "@/features/campaigns/readings";
-import { figure, moneyOf, type Money } from "@/features/usdc/money";
+import { moneyOf, type Money } from "@/features/usdc/money";
 import type { CardInput } from "./card-layout";
 import { LINES } from "./copy";
 import { enteredOf, multipleOf, netOf, receivedOf, sidesOf, type Win } from "./model";
+import { CAKE_COPY } from "@/features/cake/copy";
+import { itemCakeOf } from "@/features/cake/naming";
+import { kindAnswers } from "@/features/cake/view";
+import { amountOf, dayOf, shortDayOf, usdOf } from "./figures";
+import { isHouseDemo } from "./house-demo";
+import { QUESTION_CARD } from "@/features/campaign-page/question-kind-facts";
 import { shareKeyOf } from "./share-link";
+
+export { amountOf, countOf, dayOf, shortDayOf, usdOf } from "./figures";
 
 /** The kinds as the card and the receipt name them: the letters of `KindTile`. */
 export const TILE: Record<KindName, { letter: string; label: string }> = {
@@ -30,47 +38,21 @@ export const TILE: Record<KindName, { letter: string; label: string }> = {
   checkins: { letter: "C", label: "Check-ins" },
   average: { letter: "A", label: "Average price" },
   close: { letter: "T", label: "Price at close" },
-};
-
-/** The number in an amount as shown, and its decimals, for the count-up: "+3.17 SOL" → 3.17, 2. */
-export function countOf(shown: string): { value: number; decimals: number } {
-  const digits = /[\d,]+(?:\.(\d+))?/.exec(shown);
-  if (!digits) return { value: 0, decimals: 0 };
-  return { value: Number(digits[0].replace(/,/g, "")), decimals: digits[1]?.length ?? 0 };
-}
-
-/** "3.17 SOL", "0.0042 SOL", "12.50 USDC". */
-export function amountOf(value: bigint, money: Money): string {
-  const n = figure(value, money);
-  return `${money === "SOL" ? n.replace(/(\.\d\d\d*?)0+$/, "$1") : n} ${money}`;
-}
-
-/** A SOL amount in US$ at `price` (an integer and its power of ten), to the cent: "≈ US$594.06". */
-export function usdOf(lamports: bigint, price: { price: bigint; exponent: number } | null): string | null {
-  if (!price || price.price <= 0n || lamports <= 0n) return null;
-  const up = 10n ** BigInt(Math.max(0, price.exponent));
-  const down = 10n ** 9n * 10n ** BigInt(Math.max(0, -price.exponent));
-  const cents = (lamports * price.price * up * 100n) / down;
-  return `≈ US$${(cents / 100n).toLocaleString("en-US")}.${(cents % 100n).toString().padStart(2, "0")}`;
-}
-
-/** "Nov 12" for a time in seconds, in UTC: the receipt's short day. */
-export const shortDayOf = (seconds: bigint): string =>
-  new Date(Number(seconds) * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-
-/** "Nov 12, 2026" for a time in seconds, in UTC. */
-export const dayOf = (seconds: bigint): string =>
-  new Date(Number(seconds) * 1000).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  clock: { letter: "K", label: "Clock" },
+  "stake-share": { letter: "S", label: "Stake share" },
+  cake: { letter: CAKE_COPY.tile, label: CAKE_COPY.kind },
+  // Sprint 55: the house demonstrations never reach a win surface (`isHouseDemo`); a letter and a label keep the record whole.
+  ...Object.fromEntries(Object.entries(QUESTION_CARD).map(([k, v]) => [k, { letter: v.tile, label: v.label }])),
+} as Record<KindName, { letter: string; label: string }>;
 
 export type WinView = {
   money: Money;
   kind: KindName;
   outcome: "YES" | "NO";
+  /** The result's word as shown: YES or NO, or kind 19's answer name. */
+  outcomeWord?: string;
+  /** A pot's share panel adds one short line under its legend (Sprint 52, privacy L3): a shared picture cannot be taken back. */
+  shareNote?: string;
   question: string;
   multiple: string;
   net: string;
@@ -89,6 +71,8 @@ export type WinView = {
   line: string;
   /** The settlement a shared link names (share-link.ts), when the win was read from the chain. */
   shareKey: string | null;
+  /** Sprint 52: a pot's own tile (the letter and label of its kind), where the campaign's `kind` has none for it. */
+  tile?: { letter: string; label: string };
   card: CardInput;
 };
 
@@ -99,9 +83,15 @@ export type WinCampaign = {
   /** The reader kind's name, as `ReaderKind` names it ("PriceTouch"). */
   kind: string;
   outcome: "YES" | "NO";
+  /** The result's word as shown: YES or NO, or kind 19's answer name. */
+  outcomeWord?: string;
   pot: bigint;
   /** When the result was recorded (seconds); 0 when unknown, and the settlement's time is shown. */
   resolvedAt: bigint;
+  /** Sprint 47: a kind 19 house demonstration, by its Cake's flag: no win-share link (section 7.9). */
+  demo?: boolean;
+  /** Sprint 47: kind 19's answers' names, from its Cake (the neutral pair when it is not read). */
+  answers?: { yes: string; no: string };
 };
 
 export const winCampaignOf = (c: Campaign): WinCampaign => ({
@@ -115,12 +105,18 @@ export const winCampaignOf = (c: Campaign): WinCampaign => ({
 
 /** A closed campaign as the read API gives it (the account is gone once every payout went out). */
 export const closedWinCampaignOf = (c: ClosedCampaign): WinCampaign => ({
+  // Sprint 48 and the fix round: a kind 19 win shows only on the indexer's `house_demo: false`; true, null (it cannot tell)
+  // and absent all hide it, on every opening, as My wins does (QUESTION-FORMATS-SPEC section 7.9, rule 3). Sprint 54: and a
+  // house opening of kinds 9 to 18, whatever the indexer's flag says (the client reads the rule from `origin` and `kind` too).
+  demo: (c.kind === "CakeAnswer" && c.house_demo !== false) || isHouseDemo(c),
   id: BigInt(c.id),
   money: c.currency === "Usdc" ? "USDC" : "SOL",
   kind: c.kind,
   outcome: c.outcome === "No" ? "NO" : "YES",
   pot: BigInt(c.pool_yes) + BigInt(c.pool_no) + BigInt(c.prize_lamports) + BigInt(c.sponsor_prize_lamports),
   resolvedAt: 0n,
+  // Sprint 49: a closed kind 19 win names its answers from the item's `cake`; the neutral pair without one.
+  answers: itemCakeOf(c)?.names ?? undefined,
 });
 
 export function winView(
@@ -133,6 +129,9 @@ export function winView(
 ): WinView {
   const { money, outcome, pot } = campaign;
   const kind = KIND_NAME[campaign.kind] ?? "price";
+  // Sprint 47 (red team H1): kind 19's result and sides by its answers' names, never YES or NO.
+  const names = kindAnswers(campaign.kind, campaign.answers ? { answers: campaign.answers } : null);
+  const outcomeWord = outcome === "YES" ? names.yes : names.no;
   const some = (v: bigint) => (v > 0n ? amountOf(v, money) : null);
   const net = `+${amountOf(netOf(win), money)}`;
   const usd = money === "SOL" ? usdOf(netOf(win), price) : null;
@@ -146,7 +145,8 @@ export function winView(
     multiple: multipleOf(win),
     net,
     usd,
-    sides: sidesOf(win),
+    sides: sidesOf(win, names),
+    outcomeWord,
     entered: amountOf(enteredOf(win), money),
     enteredTurbo: some(win.put.turbo),
     enteredVoucher: some(win.put.voucher),
@@ -156,7 +156,7 @@ export function winView(
     resolvedOn,
     resolvedShort: shortDayOf(when),
     line: LINES[Number(campaign.id % BigInt(LINES.length))],
-    shareKey: shareKeyOf(win),
+    shareKey: campaign.demo ? null : shareKeyOf(win),
   } as const;
   const card: CardInput = {
     coin: money,
@@ -165,6 +165,7 @@ export function winView(
     entered: view.entered,
     usd,
     outcome,
+    outcomeWord,
     question,
     kind: TILE[kind],
     resolvedOn,

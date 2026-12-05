@@ -56,7 +56,8 @@ describe("every import rule fires", () => {
         writeFileSync(join(dir, path), `${source}\n`);
       }
       const args = ["x", "--bun", "depcruise", SDK, "services", "--config", ".dependency-cruiser.cjs", "-T", "json"];
-      const run = spawnSync(process.execPath, args, { cwd: dir, encoding: "utf8" });
+      // Sprint 44: the JSON report passed 4 MB with the question expansion's generated client; the default buffer cut it.
+      const run = spawnSync(process.execPath, args, { cwd: dir, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
       const report = JSON.parse(run.stdout) as { summary: { violations: { rule: { name: string } }[] } };
       const fired = new Set(report.summary.violations.map((v) => v.rule.name));
       expect([...fired].sort()).toEqual(Object.keys(PLANTS).sort());

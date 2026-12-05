@@ -9,8 +9,12 @@
  *          rates it uses, passed in (example.ts), never as every campaign's. Since Sprint 36 (lane s36f1) it says what
  *          the program does: a house campaign's share is Brot's, the Turbo fee, Brot's part of an added prize and a
  *          refunded voucher's principal are kept, and a no-entry void for Brot's cause returns the opening fee.
- * Version: 0.4.0 (Sprint 36: what the program keeps; 0.3.0, Sprint 34: the tiers, no fixed rate or amount)
- * Sprint:  13 (site: ranking, notices and copy); 19; 34; 36
+ * Version: 0.4.3 (Sprint 48's fix round, FD 2026-11-24 "ok para as frses troca brots por technical failure": the four
+ *          lines that named Brot as a void's cause name a technical failure; 0.4.2, Sprint 46's fix round, FD 2026-11-24:
+ *          the void's outside causes in one sentence with P-1's exception,
+ *          the house-failure line without "Brot's fault";
+ *          0.4.0, Sprint 36: what the program keeps; 0.3.0, Sprint 34: the tiers, no fixed rate or amount)
+ * Sprint:  13 (site: ranking, notices and copy); 19; 34; 36; 46; 48
  */
 import { pct } from "../entry/copy";
 
@@ -70,12 +74,16 @@ export const FEES = {
   voidTitle: "Voided",
   voidText:
     "When a campaign cannot be decided, every entry comes back in full, with no fee, and the prize goes back to whoever opened it.",
+  // [FD 2026-11-24, wording by the orchestrator] The house-failure line, no cause named as such.
   voidHouse:
-    "The opening fee comes back too when the cause was Brot's: a reading Brot's service missed, or a void the team records as Brot's fault.",
+    "The opening fee comes back too when a reading was missed through a technical failure, or when the team records a void as a technical failure.",
+  // [FD 2026-11-24] One sentence, always, drawn with the page (no switch read): true whatever P-1's switch said when a
+  // campaign opened (QUESTION-FORMATS-SPEC 1.0.2 section 7.10; the program's `is_pyth_failure`: kind 0's stale or
+  // unreadable feed, kind 8's stale one). English only, as the rest of this page.
   voidOutside:
-    "Brot keeps the opening fee when the cause was outside Brot: an account that can no longer be read, a price feed that stopped updating, or a void the team records as an outside cause.",
+    "Brot keeps the opening fee when the void was not a technical failure: an account that can no longer be read, or a void the team records as an outside cause. The exception is a price campaign opened while the Pyth-failure rule is on: if its price feed stops updating or can no longer be read, everything comes back, the opening fee included.",
   voidEmpty:
-    "With no entry at all, the cause decides the same way: the opening fee comes back when the void was Brot's. Brot keeps it when the creator cancels, and when a campaign nobody entered resolves YES or NO.",
+    "With no entry at all, the cause decides the same way: the opening fee comes back when the void was a technical failure. Brot keeps it when the creator cancels, and when a campaign nobody entered resolves YES or NO.",
 
   openingTitle: "Opening a campaign",
   opening:
@@ -94,7 +102,7 @@ export const FEES = {
     "Voided: every entry back in full, with no fee. The prize back to whoever opened.",
     "One side only, or a losing side too small to pay the fees: every entry back, the first wallet's in full and the others less Brot's one-sided fee, whichever side was right. The prize back to whoever opened.",
     "On a price campaign that resolves YES, an entry made at or after the time of its YES proof comes back whole, with no fee.",
-    "The opening fee comes back only when the cause of a void was Brot's, whether or not anyone entered.",
+    "The opening fee comes back only when a void was a technical failure, whether or not anyone entered.",
     "The part of an entry a voucher paid is never refunded to the baker: it goes back to Brot's fee vault.",
     "No early exit, and no refunds other than these. No instruction lets anyone, the team included, move or return an entry by hand.",
     "Payouts and refunds go to the wallet that entered, after the result is final: Brot's service sends them, and anyone can send them too. No time is promised.",

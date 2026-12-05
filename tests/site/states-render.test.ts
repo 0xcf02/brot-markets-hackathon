@@ -4,9 +4,9 @@
  *          through the recording RPC, and the state panel and the wallet's payout panel are rendered with the site's
  *          React on the server. The words are copy-states.ts; the amounts are the SDK's mirror of the program.
  *          Filter: `bun test tests/ -t "every public state renders"`.
- * Version: 0.1.2 (Sprint 34's review: the review rule in the campaign's own window; 0.1.1, Sprint 34: the split and
- *          the one-sided refund in the campaign's own rates)
- * Sprint:  12 (site: my entries and campaign states); 34
+ * Version: 0.1.4 (Sprint 46: `ExponentChanged`'s case moved to ./void-words.test.ts; 0.1.3, Sprint 44; 0.1.2, Sprint
+ *          34's review: the review rule in the campaign's own window; 0.1.1, Sprint 34: the campaign's own rates)
+ * Sprint:  12 (site: my entries and campaign states); 34; 44; 46
  *
  * The components are imported by a computed path, so the tests' typecheck does not follow them into the site's TSX
  * (the site typechecks them with its own configuration).
@@ -137,7 +137,7 @@ describe("every public state renders", () => {
       sha256: NOTE_HASH,
     };
     const h = text(panel(await read(house.id), note));
-    const words = [STATES.void, VOID_REASON[VoidReason.TeamHouseFailure], "Our keeper missed it.", STATES.refunded];
+    const words = [STATES.void, VOID_REASON[VoidReason.TeamHouseFailure]!, "Our keeper missed it.", STATES.refunded];
     for (const w of [...words, STATES.prizeBack, STATES.feeRefunded, WAITING, REPORT.link]) expect(h).toContain(w);
     const outside = text(panel(await pageIn("void-outside")));
     expect(outside).toContain(STATES.feeKept);
@@ -154,6 +154,7 @@ describe("every public state renders", () => {
     const cancelled = text(panel(await pageIn("void-empty", cancel)));
     expect(cancelled).toContain(STATES.feeKeptCancel);
     expect(cancelled).not.toContain(STATES.feeRefunded);
+    // Since Sprint 46, `ExponentChanged`'s void and the house-failure refund line: ./void-words.test.ts.
   });
 
   test("a house campaign's split names Brot's house share, never a creator's (Sprint 36, s36f1)", async () => {

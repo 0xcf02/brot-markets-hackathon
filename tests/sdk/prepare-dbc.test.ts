@@ -57,7 +57,7 @@ describe("the sdk on the graduation kind", () => {
     const prepared = ready(await prepareGraduation(w, pool));
     expect(prepared.check).toMatchObject({ ok: true, priceExponent: 0 });
     expect(prepared.summary.trusted).toBe(true);
-    const line = prepared.summary.lines[1];
+    const line = prepared.summary.lines[2];
     expect(line).toContain(`DbcGraduated of Meteora curve ${pool}: YES if it completes by the deadline`);
     expect(line).toContain(`threshold 85.000000000 SOL) with its curve config ${config}`);
     expect(prepared.simulation.events.map((e) => e.name)).toEqual(["CampaignOpened"]);

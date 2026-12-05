@@ -5,13 +5,17 @@
  *          partner campaign, never an address (the campaign is its id and its opening time); and per partner, the
  *          volume and the distinct wallets across its campaigns, for the KPIs. From the indexer's finalized rows only.
  *          A named campaign the file does not hold, or one no team key opened (P-3), is said so in its report.
- * Version: 0.1.0
- * Sprint:  08 (indexer, API, relay and points)
+ *          Since Sprint 47's fix round, read through the metric views: house demonstrations out (metric-views.ts).
+ *          Since Sprint 51 the figures also carry `pots`, the pots a partner names (partner-pots.ts), demonstrations out.
+ * Version: 0.2.0 (Sprint 51: `pots`; 0.1.0)
+ * Sprint:  08 (indexer, API, relay and points); 47 (lane qs); 51
  */
 import { formatSol, formatUtc } from "@brot/sdk/read";
 import type { Partner } from "@brot/sdk/schemas";
 
 import type { Store } from "./db/store";
+import { refreshMetricViews } from "./metric-views";
+import { partnerPotFigures, type PartnerWithPots } from "./partner-pots";
 
 export type CampaignFigures = {
   partner: string;
@@ -60,11 +64,12 @@ type Entry = { baker: string; side: string; amount: string; is_creator: number }
 
 /** Each partner campaign's figures, and each partner's totals; the bakers never leave this function. */
 export function partnerFigures(store: Store, partners: readonly Partner[]) {
+  refreshMetricViews(store); // Sprint 47's fix round: house demonstrations out (section 7.9, rule 6)
   const campaigns: CampaignFigures[] = [];
   const totals: PartnerTotals[] = [];
-  const findRow = store.db.query("SELECT * FROM campaigns WHERE id = ? AND opens_at = ?");
+  const findRow = store.db.query("SELECT * FROM metric_campaigns WHERE id = ? AND opens_at = ?");
   const entriesOf = store.db.query(
-    "SELECT baker, side, amount, is_creator FROM entries WHERE campaign = ? AND opening = ?",
+    "SELECT baker, side, amount, is_creator FROM metric_entries WHERE campaign = ? AND opening = ?",
   );
   for (const p of partners) {
     const everyone = new Set<string>();
@@ -104,7 +109,8 @@ export function partnerFigures(store: Store, partners: readonly Partner[]) {
       ...(usdcFound ? { volume_usdc: volumeUsdc.toString() } : {}),
     });
   }
-  return { campaigns, totals };
+  // Sprint 51: the pots a partner names beside its campaigns (partner-pots.ts); empty while no partner names one.
+  return { campaigns, totals, pots: partnerPotFigures(store, partners as readonly PartnerWithPots[]) };
 }
 
 /** The report's file name: the partner's key, the campaign's id and its opening time. */

@@ -3,8 +3,9 @@
  *          version; it opens again as it is; a file of another version, or one that is not the indexer's, is refused
  *          and never changed; a read-only open refuses an empty file and every write; `tx` rolls back on a throw; the
  *          dump lists the rebuildable tables. Filter: `bun test services/indexer`.
- * Version: 0.1.2 (schema 5, Sprint 37: the USDC tables; 0.1.1, schema 2: the referral tables, rebuildable)
- * Sprint:  08 (indexer, API, relay and points); 14 (referral, lane L14R); 37
+ * Version: 0.1.4 (Sprint 48: the additive `cake_contents`; 0.1.3, Sprint 46: the additive `skipped_events`; 0.1.2,
+ *          schema 5, Sprint 37: the USDC tables; 0.1.1, schema 2: the referral tables, rebuildable)
+ * Sprint:  08 (indexer, API, relay and points); 14 (referral, lane L14R); 37; 46; 48
  */
 import { afterAll, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
@@ -26,6 +27,7 @@ describe("the indexer's SQLite file", () => {
     expect((store.db.query("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(SCHEMA_VERSION);
     const tables = store.db.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all();
     expect(tables.map((t) => (t as { name: string }).name)).toEqual([
+      "cake_contents",
       "campaigns",
       "checkpoints",
       "credits",
@@ -36,10 +38,14 @@ describe("the indexer's SQLite file", () => {
       "feed_history",
       "meta",
       "points",
+      "pot_contents",
+      "pot_entries",
+      "pots",
       "referral_entries",
       "referrals",
       "settlements",
       "signatures",
+      "skipped_events",
       "sponsor_prizes",
       "token_payouts",
       "tx_positions",
@@ -69,6 +75,11 @@ describe("the indexer's SQLite file", () => {
       "token_payouts",
       "escrow_releases",
       "voucher_tokens",
+      "skipped_events",
+      "cake_contents",
+      "pot_contents",
+      "pots",
+      "pot_entries",
     ]);
     again.close();
   });

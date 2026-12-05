@@ -5,11 +5,13 @@
  *          10% opening fee goes. A house-failure void refunds the fee, entries or none (Sprint 35's fix round, F-02):
  *          the summary states the branch the program will take when it knows the campaign, and the rule when it
  *          does not (review fix F6). A re-read names a proof only when one is offered (F9).
- * Version: 0.3.3 (Sprint 43: the pool-price kind's two silences refused as signed reasons, `PoolTooQuiet` a house
- *          failure; 0.3.2, Sprint 35's fix round: a house-failure void refunds the fee with no entry too; 0.3.1, Sprint 23's
- *          scaffold review: `CreatorCancelled` refused as a signed reason; 0.3.0, the act from the signed byte, the
- *          second review's S1; D2: stage 1's 24 hours and the escalation)
- * Sprint:  14 (lane L14B, review fixes F6 and F9; D2; the second review's S1); 23; 35; 43
+ * Version: 0.4.1 (Sprint 45's fix round: the fee's words in ./summary-void.ts, shared with the team void; 0.4.0,
+ *          Sprint 45: the fee's way from `campaign_void_class`, P-1's byte included, and `ExponentChanged` a
+ *          house failure; 0.3.4, Sprint 44: `ExponentChanged` refused as a signed reason; 0.3.3, Sprint 43: the
+ *          pool-price kind's two silences refused as signed reasons, `PoolTooQuiet` a house failure; 0.3.2, Sprint 35's
+ *          fix round: a house-failure void refunds the fee with no entry too; 0.3.1, Sprint 23's scaffold review:
+ *          `CreatorCancelled` refused as a signed reason; 0.3.0, the act from the signed byte, the second review's S1)
+ * Sprint:  14 (lane L14B, review fixes F6 and F9; D2; the second review's S1); 23; 35; 43; 45
  */
 import type { Instruction } from "@solana/kit";
 
@@ -17,17 +19,25 @@ import { TEAM_OPEN_CONTEST_DISCRIMINATOR } from "../idl/generated/instructions";
 import { BrotMarketsInstruction as B } from "../idl/generated/programs";
 import type { Campaign } from "../read/accounts";
 import { bytesToHex } from "../read/bytes";
-import { ContestDecision, ContestStage, PROGRAM_ID, Status, SYSTEM_PROGRAM_ID, VoidReason } from "../read/constants";
+import type { Cluster } from "../read/clusters";
+import { ContestDecision, ContestStage, PROGRAM_ID, Status, VoidReason } from "../read/constants";
 import { formatUtc } from "../read/format";
 import { TEAM_VOID_REASONS } from "./decide-contest";
+import { voidReturns } from "./summary-void";
+
+export { HOUSE_FAILURES } from "./summary-void";
 
 type Slots = Record<string, { address: string }>;
 
-/** The reasons only the program records, never a signer: the creator's cancel, and Sprint 43's two pool silences. */
+/**
+ * The reasons only the program records, never a signer: the creator's cancel, Sprint 43's two pool silences, and
+ * Sprint 44's `ExponentChanged` (9: the devnet build refuses it from a signer, the mainnet build has no reason 9).
+ */
 const UNSIGNABLE: readonly VoidReason[] = [
   VoidReason.CreatorCancelled,
   VoidReason.PoolTooQuiet,
   VoidReason.PoolSwapsDisabled,
+  VoidReason.ExponentChanged,
 ];
 
 /**
@@ -37,32 +47,21 @@ const UNSIGNABLE: readonly VoidReason[] = [
  * Sprint 43). `null` for any other instruction or reason.
  */
 export function signedReasonProblem(type: B, data: { reason?: unknown; voidReason?: unknown }): string | null {
-  const reason = type === B.TeamVoidCampaign ? data.reason : type === B.AdminDecideContest ? data.voidReason : null;
+  // Sprint 49: a pot's void and decision take the same reasons (`team_pot_void`, `admin_pot_decide`).
+  const team = type === B.TeamVoidCampaign || type === B.TeamPotVoid;
+  const admin = type === B.AdminDecideContest || type === B.AdminPotDecide;
+  const reason = team ? data.reason : admin ? data.voidReason : null;
   if (!UNSIGNABLE.includes(reason as VoidReason)) return null;
   return `the program refuses ${VoidReason[reason as VoidReason]} as a team's or the admin's void reason (BadInstructionData)`;
 }
 
-/** A void reason's class decides the 10% opening fee (the program's `void_reason.rs`). */
-const HOUSE_FAILURES: readonly VoidReason[] = [
-  VoidReason.MissedWindow,
-  VoidReason.TeamHouseFailure,
-  VoidReason.PoolTooQuiet,
-];
-
-/**
- * What a void with `reason` returns, as the program's `opener_return` decides it: an outside cause keeps the fee; a
- * house failure refunds it, whether an entry landed or not (Sprint 35's fix round, F-02; spec I5′).
- */
-function voidReturns(reason: VoidReason, stored: Campaign | undefined): string {
-  const all = "every entry and the prize go back";
-  if (!HOUSE_FAILURES.includes(reason)) return `${all}, and the 10% opening fee stays with Brot`;
-  if (stored !== undefined && stored.firstBaker === SYSTEM_PROGRAM_ID)
-    return "the prize and the 10% opening fee go back to whoever opened (no entry is in the pot)";
-  return `${all}, and the 10% opening fee goes back to whoever opened`;
-}
-
-/** The admin's decision at stage 2 of a contest, in words, from the bytes signed and the campaign as read. */
-export function decisionText(campaign: string | undefined, d: Record<string, any>, stored?: Campaign): string {
+/** The admin's decision at stage 2 of a contest, in words, from the bytes signed, the campaign as read and its cluster. */
+export function decisionText(
+  campaign: string | undefined,
+  d: Record<string, any>,
+  stored?: Campaign,
+  cluster?: Cluster,
+): string {
   const note = `note hash ${bytesToHex(d.noteHash)}`;
   if (d.decision === ContestDecision.Confirm) {
     const refused =
@@ -75,7 +74,7 @@ export function decisionText(campaign: string | undefined, d: Record<string, any
   if (!TEAM_VOID_REASONS.includes(d.voidReason)) {
     return `As the admin, void contested campaign ${campaign} (${reason}), which the program refuses (VoidReasonNotForTeam); ${note}`;
   }
-  return `As the admin, void contested campaign ${campaign} (${reason}): ${voidReturns(d.voidReason, stored)}; ${note}`;
+  return `As the admin, void contested campaign ${campaign} (${reason}): ${voidReturns(d.voidReason, stored, cluster)}; ${note}`;
 }
 
 /** Stage 1's deadline as a date, when the screen read the campaign at stage 1; nothing otherwise. */

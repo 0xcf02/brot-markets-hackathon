@@ -9,8 +9,13 @@
  *          held (statements/joins.ts). A seeder wallet's plain entries are not seeder joins and earn no rebate (they
  *          earn Crumbs as anyone's, decision B). Cumulative, paid weekly by the pipeline. Reads only.
  *          A USDC opening's seeder joins are held, never paid as lamports (RT-1, statements/usdc-held.ts).
- * Version: 0.0.2 (USDC held; 0.0.1, Sprint 32)
- * Sprint:  32 (BD commissions, Levain goals and Crumbs)
+ *          Since Sprint 48, a kind 19 house demonstration earns no rebate, as the counted volume counts none of it
+ *          (statements/campaigns.ts's `houseDemo`) [FD 2026-11-24, Ronaldo: "1 opcao a, pode tirar"].
+ *          Pots (Sprint 52, the fix round, decision 5): a pot earns no rebate until the founders rule on pots. The first build of this
+ *          pass paid a finalized pot's on-time seeder joins; it was taken out again (the program sets no seeder flag on a pot, so no
+ *          statement changes: the same rules, `seeder-rebate/1`, as before the sprint).
+ * Version: 0.0.5 (Sprint 52's fix round: pots earn none; 0.0.4, Sprint 52: pots; 0.0.3, Sprint 48: no house demonstration; 0.0.2, USDC held; 0.0.1, Sprint 32)
+ * Sprint:  32 (BD commissions, Levain goals and Crumbs); 48 (lane qs); 52
  */
 import { partOf, type Rate } from "../bd/rules";
 import type { EarnedFile } from "../payouts/earned";
@@ -34,7 +39,7 @@ export function seederRebateStatement(i: { indexer: IndexerFile; asOf: AsOf }): 
   const held: { what: string; reason: string }[] = [];
   for (const c of campaignsOf(i.indexer)) {
     const mode = c.finalized?.snapshot.mode;
-    if (mode !== "Split" && mode !== "OneSided") continue;
+    if (c.houseDemo || (mode !== "Split" && mode !== "OneSided")) continue; // a demonstration earns none [FD]
     const key = `${c.address}:${c.opening}`;
     const list = joins.get(key) ?? [];
     if (!list.some((j) => j.seeder)) continue;

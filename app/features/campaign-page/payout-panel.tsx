@@ -5,7 +5,7 @@
  *          wallet that opened the campaign, its creator share (with "Receive" only when the share is reserved below
  *          the rent minimum, the one claim on the site) and the prize returned. Amounts are the SDK's mirror of the
  *          program; nothing here computes money. On a paid win, the way into the Victory Screen (features/victory).
- * Version: 0.3.0 (the Victory Screen: the settlement read with the joins; 0.2.1, Sprint 37b: the campaign's currency)
+ * Version: 0.3.1 (Sprint 54: the win's demo flag in ./win-campaign.ts; 0.3.0, the Victory Screen: the settlement read with the joins; 0.2.1, Sprint 37b: the campaign's currency)
  * Sprint:  12 (site: my entries and campaign states)
  */
 "use client";
@@ -18,16 +18,18 @@ import { rpc } from "@/lib/rpc";
 import { ClaimButton } from "@/features/claim/claim-button";
 import { exactOf, figure, moneyOf, type Money } from "@/features/usdc/money";
 import { UsdcOwedLines } from "@/features/usdc/escrow-lines";
+import { useSideName } from "@/features/cake/answer-names";
 import { OPEN_ACCOUNT } from "@/features/usdc/copy-usdc";
 import { isWin } from "@/features/victory/model";
-import { winCampaignOf } from "@/features/victory/present";
 import { useEntryWin } from "@/features/victory/use-win";
 import { WinBox } from "@/features/victory/win-box";
 import { exactSol, OPENER, WAITING, YOURS } from "./copy-states";
 import type { PageData } from "./load";
 import { openerViewOf, pageStateOf, yourPayoutOf, type YourPayout } from "./states";
+import { pageWinCampaign } from "./win-campaign";
 
 function PayoutLine({ payout, money }: { payout: YourPayout; money: Money }) {
+  const sideName = useSideName();
   const sol4 = (v: bigint) => figure(v, money);
   const exactSol = (v: bigint) => exactOf(v, money);
   switch (payout.kind) {
@@ -36,8 +38,8 @@ function PayoutLine({ payout, money }: { payout: YourPayout; money: Money }) {
     case "estimate":
       return (
         <>
-          {payout.ifYes !== null ? <p className="m-0 tabular-nums">{YOURS.ifWins("YES", sol4(payout.ifYes), money)}</p> : null}
-          {payout.ifNo !== null ? <p className="m-0 tabular-nums">{YOURS.ifWins("NO", sol4(payout.ifNo), money)}</p> : null}
+          {payout.ifYes !== null ? <p className="m-0 tabular-nums">{YOURS.ifWins(sideName("yes"), sol4(payout.ifYes), money)}</p> : null}
+          {payout.ifNo !== null ? <p className="m-0 tabular-nums">{YOURS.ifWins(sideName("no"), sol4(payout.ifNo), money)}</p> : null}
           <p className="m-0 text-xs text-muted">{YOURS.estimateNote}</p>
         </>
       );
@@ -121,11 +123,13 @@ function OpenerLines({ data, onChange }: { data: PageData; onChange: () => void 
 type PanelProps = { data: PageData; wallet: string | null; round: number; onChange: () => void; question: string };
 
 export function PayoutPanel(props: PanelProps) {
+  const sideName = useSideName();
   const { data, wallet } = props;
   const state = pageStateOf(data.campaign, data.view, data.chain);
   // What reached the baker once the Entry is gone (the pot's payout and the Turbo's), and what went in.
   const settled = useEntryWin(data, wallet, state, props.round);
-  const winCampaign = useMemo(() => winCampaignOf(data.campaign), [data.campaign]);
+  // Sprint 47: a kind 19 house demonstration has no win-share link (features/cake).
+  const winCampaign = useMemo(() => pageWinCampaign(data.campaign, data.metric), [data.campaign, data.metric]);
   const mine = data.mine && data.mine.amountYes + data.mine.amountNo > 0n ? data.mine : null;
   const payout = yourPayoutOf({
     campaign: data.campaign,
@@ -142,8 +146,8 @@ export function PayoutPanel(props: PanelProps) {
   const money = moneyOf(data.campaign.currency);
   const sides = mine
     ? [
-        mine.amountYes > 0n && `YES ${exactOf(mine.amountYes, money)} ${money}`,
-        mine.amountNo > 0n && `NO ${exactOf(mine.amountNo, money)} ${money}`,
+        mine.amountYes > 0n && `${sideName("yes")} ${exactOf(mine.amountYes, money)} ${money}`,
+        mine.amountNo > 0n && `${sideName("no")} ${exactOf(mine.amountNo, money)} ${money}`,
       ]
         .filter(Boolean)
         .join(" and ")

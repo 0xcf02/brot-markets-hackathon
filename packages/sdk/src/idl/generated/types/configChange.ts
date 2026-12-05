@@ -28,6 +28,7 @@ export enum ConfigChange {
   Switches,
   KindParams,
   Usdc,
+  Formats,
 }
 
 export type ConfigChangeArgs = ConfigChange;

@@ -2,13 +2,15 @@
  * Purpose: the small pieces the approved prototype's cards, rows and slides share (ui/parts.js): the kind tile with its
  *          letter on the kind's colour ($, B, L, P, V, G), the kind's label, and the state chip with its dot and words,
  *          never colour alone. The chip's words are the app's own (components/ui/state-chip.tsx, Sprint 12).
- * Version: 0.1.1 (the sixth kind, G for a Meteora launch curve's graduation)
- * Sprint:  10 (campaign list), in the UI overhaul; the sixth kind's site
+ * Version: 0.1.2 (Sprint 46: K for the Clock, S for a stake share; 0.1.1, the sixth kind, G for a launch curve)
+ * Sprint:  10 (campaign list), in the UI overhaul; the sixth kind's site; 46
  */
 import { cx } from "@/components/ui/cx";
 import type { KindName } from "@/features/campaign-page/proof";
 import type { Card } from "./model";
 import { kindName } from "./readings";
+import { CAKE_COPY } from "@/features/cake/copy";
+import { QUESTION_CARD } from "@/features/campaign-page/question-kind-facts";
 import type { CardChip } from "./state-line";
 
 export const KINDS: Record<KindName, { label: string; long: string; tile: string }> = {
@@ -21,9 +23,18 @@ export const KINDS: Record<KindName, { label: string; long: string; tile: string
   checkins: { label: "Check-ins", long: "People who check in at an event", tile: "C" },
   average: { label: "Pool average", long: "A token's average price in its own pool", tile: "A" },
   close: { label: "Closing price", long: "A price at the deadline", tile: "T" },
+  // Sprint 46 [PROP]: kinds 9 and 10, shown only on their campaigns (opened only while their switches are on).
+  clock: { label: "Clock", long: "The network reaches a slot or an epoch", tile: "K" },
+  "stake-share": { label: "Stake share", long: "A validator's share of the stake", tile: "S" },
+  // Sprint 47 [PROP]: kind 19, shown only on its campaigns (opened only while bit 19 is on).
+  cake: { label: CAKE_COPY.kind, long: CAKE_COPY.kindLong, tile: CAKE_COPY.tile },
+  // Sprint 55 [PROP]: kinds 11 to 15, 17 and 18, shown only on their campaigns (opened only while their bits are on).
+  ...QUESTION_CARD,
 };
 
-export const kindLabel = (card: Pick<Card, "kind">): string => KINDS[kindName(card)].label;
+/** The kind's label; since Sprint 49 a kind 19 card with the API's `cake` is named by its format. */
+export const kindLabel = (card: Pick<Card, "kind" | "cake">): string =>
+  card.cake?.kindName ?? KINDS[kindName(card)].label;
 
 export function KindTile({ kind, small, className }: { kind: KindName; small?: boolean; className?: string }) {
   return (

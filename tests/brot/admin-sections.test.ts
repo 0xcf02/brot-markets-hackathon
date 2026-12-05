@@ -81,6 +81,7 @@ describe("the v2 section setters", () => {
         P.ConfigChange.Roles,
         () =>
           T.buildSetRoles({
+            cluster: "devnet",
             admin,
             roles: { creditsAuthority: a.address, houseOpener: b.address, voucherAuthority: c.address },
           }),
@@ -153,10 +154,11 @@ describe("the v2 section setters", () => {
     await expectRefused(w, "eleven sponsors", await I.setLimitsIx(admin, sponsors), "LimitOutOfRange");
     const turbo = { ...DEFAULT_LIMITS, turbo_fee_bps: 5_001 };
     await expectRefused(w, "a Turbo fee above 50%", await I.setLimitsIx(admin, turbo), "LimitOutOfRange");
-    const house = { ...DEFAULT_LIMITS, house_kinds: 1 << 9 };
-    await expectRefused(w, "a tenth house kind", await I.setLimitsIx(admin, house), "LimitOutOfRange");
-    const kinds = { ...DEFAULT_SWITCHES, kinds_enabled: 1 << 9 };
-    await expectRefused(w, "a tenth kind switched on", await I.setSwitchesIx(admin, kinds), "LimitOutOfRange");
+    // Sprint 44: the devnet build knows kinds 0 to 19 (QUESTION-FORMATS-SPEC section 12), so bit 20 names none.
+    const house = { ...DEFAULT_LIMITS, house_kinds: 1 << 20 };
+    await expectRefused(w, "a twenty-first house kind", await I.setLimitsIx(admin, house), "LimitOutOfRange");
+    const kinds = { ...DEFAULT_SWITCHES, kinds_enabled: 1 << 20 };
+    await expectRefused(w, "a twenty-first kind switched on", await I.setSwitchesIx(admin, kinds), "LimitOutOfRange");
     // Sprint 43: the pool-price kind's slots, each past its bound (a US$999 floor, a 20 s gap cap).
     const shallow = { slots: [999n, 0n, 0n, 0n, 0n, 0n, 0n, 0n] };
     await expectRefused(w, "a pool floor under US$1,000", await I.setKindParamsIx(admin, shallow), "LimitOutOfRange");

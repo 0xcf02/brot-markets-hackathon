@@ -109,7 +109,7 @@ describe("keyed API and the ledger", () => {
       fake = answer;
       expect(await lookup(oddBase, 100)).toEqual({ ok: false, reason: "unavailable" });
     }
-    fake = () => recorded!.clone(); // a proven answer, replayed to a new request (another nonce)
+    fake = () => recorded!.clone() as unknown as Response; // a proven answer, replayed to a new request (another nonce)
     expect(await lookup(oddBase)).toEqual({ ok: false, reason: "unavailable" });
     fake = (r) => signedOk(r);
     expect(await lookup(oddBase)).toEqual({ ok: true, keyId: ID("c"), quota: 5, used: 1, day: OK.day });

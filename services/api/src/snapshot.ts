@@ -9,9 +9,15 @@
  *          its fallback while the indexer has no label for an opening (the fix round). Since the RPC credit cut of
  *          2026-11-18 the service reads through snapshot-carry.ts, which shares the helpers below; `takeSnapshot`
  *          stays the whole read it is tested against.
- * Version: 0.4.0 (2026-11-18: the shared helpers, `listedAt`; 0.3.0, Sprint 31: the prize sponsors; the config's team
- *          only as the label's fallback; 0.2.2, the config's team; 0.2.1, the tag byte; 0.2.0, the deploy slot)
- * Sprint:  08 (indexer and API, hackathon MVP; the third part); 23; 31 (the API DTOs); RPC credit cut, 2026-11-18
+ *          Since Sprint 46's fix round, an account listed with the program's size and tag that the SDK refuses (an enum
+ *          value no variant names, a layout version it does not know) is still never shown, and is handed to
+ *          `onUndecodable` for the `undecodable_event` alert (red team L3), by `takeSnapshot` and by the listings of
+ *          snapshot-carry.ts alike.
+ * Version: 0.4.1 (merge of `main`: 0.4.0, 2026-11-18, the shared helpers, `listedAt`, on top of 0.3.1, Sprint 46: the
+ *          refusal alerted, `kind19On`; 0.3.0, Sprint 31: the prize sponsors; the config's team only as the label's
+ *          fallback; 0.2.2, the config's team; 0.2.1, the tag byte; 0.2.0, the deploy slot)
+ * Sprint:  08 (indexer and API, hackathon MVP; the third part); 23; 31 (the API DTOs); 46; 47 (lane qs); RPC credit
+ *          cut, 2026-11-18
  *
  * Not in this slice: the "Closed because the outcome is knowable" state, which needs the metric account for each
  * campaign. Campaigns show Open until their entries close by time or epoch.
@@ -55,6 +61,8 @@ export type Snapshot = {
   team?: readonly Address[] | null;
   /** The slot of the program's last deploy (ProgramData); null or absent when it was not read. */
   deploySlot?: bigint | null;
+  /** Sprint 47's fix round: kind 19's switch bit is on (the leaderboard names house demonstrations only then). */
+  kind19On?: boolean;
 };
 
 /** The program's GlobalConfig (owner, length, tag and version checked); null if unread. */
@@ -78,15 +86,25 @@ export async function readDeploySlot(rpc: SolanaRpc): Promise<bigint | null> {
 
 type ListedAccount = { pubkey: Address; account: { owner: Address; data: readonly [string, string] } };
 
-/** Each listed account decoded by the SDK's loader; one it refuses is skipped. */
-function decodedList<T>(accounts: readonly ListedAccount[], decode: (a: never) => T) {
+/** An account of the program's size and tag that the SDK refused: its address, its kind and the refusal's name. */
+export type OnUndecodable = (address: string, kind: string, error: string) => void;
+
+/** Each listed account decoded by the SDK's loader; one it refuses is skipped, and named. */
+function decodedList<T>(
+  accounts: readonly ListedAccount[],
+  kind: string,
+  decode: (a: never) => T,
+  onUndecodable?: OnUndecodable,
+) {
   const out: { pubkey: Address; value: T }[] = [];
   for (const { pubkey, account } of accounts) {
     const data = new Uint8Array(getBase64Encoder().encode(account.data[0]));
     try {
       out.push({ pubkey, value: decode({ owner: account.owner, data } as never) });
-    } catch {
-      continue; // not an account of this program (wrong owner, tag or version): skipped, never read further
+    } catch (error) {
+      // Not an account this build reads (an owner, a version, an enum value): skipped, never read further, named.
+      onUndecodable?.(pubkey, kind, error instanceof Error ? error.name : "Error");
+      continue;
     }
   }
   return out;
@@ -95,18 +113,18 @@ function decodedList<T>(accounts: readonly ListedAccount[], decode: (a: never) =
 type Kind = "campaign" | "prizeSponsor";
 const filtersOf = (kind: Kind) => [...accountFilters(kind)];
 
-/** The program's accounts of one kind, each decoded by the SDK's loader; one it refuses is skipped. */
-async function listed<T>(rpc: SolanaRpc, kind: Kind, decode: (a: never) => T) {
+/** The program's accounts of one kind, each decoded by the SDK's loader; one it refuses is skipped, and named. */
+async function listed<T>(rpc: SolanaRpc, kind: Kind, decode: (a: never) => T, onUndecodable?: OnUndecodable) {
   const accounts = await rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters: filtersOf(kind) }).send();
-  return decodedList(accounts, decode);
+  return decodedList(accounts, kind, decode, onUndecodable);
 }
 
 /** The same listing with the slot the node answered at, which snapshot-carry.ts compares with its batch's. */
-export async function listedAt<T>(rpc: SolanaRpc, kind: Kind, decode: (a: never) => T) {
+export async function listedAt<T>(rpc: SolanaRpc, kind: Kind, decode: (a: never) => T, onUndecodable?: OnUndecodable) {
   const { context, value } = await rpc
     .getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters: filtersOf(kind), withContext: true })
     .send();
-  return { slot: context.slot, list: decodedList(value, decode) };
+  return { slot: context.slot, list: decodedList(value, kind, decode, onUndecodable) };
 }
 
 /** The rows of the decoded campaigns, each judged at `chain`, by campaign id. */
@@ -128,17 +146,21 @@ export function sponsorsOf(list: readonly { value: PrizeSponsor }[]): Map<string
   return sponsors;
 }
 
-/** What the snapshot takes from the config: whether entries are halted, and the team keys; null when unread. */
+/**
+ * What the snapshot takes from the config: whether entries are halted, kind 19's switch bit and the team keys; null
+ * when unread (kind 19 off then).
+ */
 export const configFields = (config: GlobalConfig | null) => ({
   entriesHalted: config ? config.operatingLevel !== OperatingLevel.Normal : null,
+  kind19On: config ? Math.floor(config.switches.kindsEnabled / 2 ** 19) % 2 === 1 : false,
   team: config ? teamOf(config) : null,
 });
 
 /** Everything read again, each listing and account: the reference snapshot-carry.ts's output is tested against. */
-export async function takeSnapshot(rpc: SolanaRpc): Promise<Snapshot> {
+export async function takeSnapshot(rpc: SolanaRpc, onUndecodable?: OnUndecodable): Promise<Snapshot> {
   const chain = await readChainTime(rpc);
-  const rows = rowsOf(await listed(rpc, "campaign", decodeCampaign), chain);
-  const sponsors = sponsorsOf(await listed(rpc, "prizeSponsor", decodePrizeSponsor));
+  const rows = rowsOf(await listed(rpc, "campaign", decodeCampaign, onUndecodable), chain);
+  const sponsors = sponsorsOf(await listed(rpc, "prizeSponsor", decodePrizeSponsor, onUndecodable));
   const [config, deploySlot] = await Promise.all([readConfig(rpc), readDeploySlot(rpc)]);
   return {
     takenAt: new Date().toISOString(),
