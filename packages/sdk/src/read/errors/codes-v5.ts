@@ -4,12 +4,12 @@
  *          Sprint 26, 6256 and 6257 since Sprint 28, 6264 to 6269 since Sprint 29, 6270 to 6273 since Sprint 29b. ./codes.ts appends them to `BROT_ERROR_CODES`;
  *          tests/sdk/contract-source.test.ts and tests/brot/idl.test.ts compare the whole map with error.rs and the IDL.
  *          6225 to 6248 since Sprint 30, the Fornada (V1); 6249 since Sprint 35's fix round, the fee recipient; 6285 to
- *          6287 since the check-in mirror; 6288 to 6299 since Sprint 43, the pool-price kind; the next code is 6300.
- * Version: 0.0.11 (Sprint 43: 6288 to 6299, the pool-price kind and its window; 0.0.10, Sprint 35's fix round: 6249 `FeeRecipientNotAllowed`; 0.0.9, Sprint 30: 6225 to 6244, the Fornada; 0.0.8, Sprint 29b: 6270 and 6271, the escrow; 6219 retired; 0.0.7, Sprint 29: 6264 to 6269, USDC and co-creators; 0.0.6, Sprint 28: 6256 `TurboPayoutOutsideShare`, 6257 `TurboRefundNotExact`; 0.0.5, Sprint 26: 6255
+ *          6287 since the check-in mirror; 6288 to 6299 since Sprint 43, the pool-price kind; 6300 since catalogue V3; 6403 to 6408 since Sprint 57, rule 3.
+ * Version: 0.0.12 (Sprint 57: 6403 to 6408; 0.0.11, Sprint 43: 6288 to 6299, the pool-price kind and its window; 0.0.10, Sprint 35's fix round: 6249 `FeeRecipientNotAllowed`; 0.0.9, Sprint 30: 6225 to 6244, the Fornada; 0.0.8, Sprint 29b: 6270 and 6271, the escrow; 6219 retired; 0.0.7, Sprint 29: 6264 to 6269, USDC and co-creators; 0.0.6, Sprint 28: 6256 `TurboPayoutOutsideShare`, 6257 `TurboRefundNotExact`; 0.0.5, Sprint 26: 6255
  *          `JudgeAddsNoPrize`; 0.0.4, Sprint 27: 6253 `VoucherToFeeNotExact`, 6254
  *          `VoucherForItsLoader`; 0.0.3, 2026-10-26: 6251 `AdminOpensNoCampaign`, 6252 `RoleOverlap`; 0.0.2, Sprint 25:
  *          6250)
- * Sprint:  23 (the scaffold after gate G0); 25; the founders' rules after it; 26; 27; 28; 29; 43
+ * Sprint:  23 (the scaffold after gate G0); 25; the founders' rules after it; 26; 27; 28; 29; 43; 57
  */
 export const CODES_V5 = {
   InstructionNotBuilt: 6189,
@@ -123,4 +123,11 @@ export const CODES_V5 = {
   TrackNotTopLevel: 6299,
   // Catalogue V3 (2026-11-11): the closing-price kind (`PriceAtClose`).
   CloseProofNotFirst: 6300,
+  // Sprint 57 (rule 3): a role key never joins or buys; one code per key class. 6409 and 6410 stay unused.
+  AdminCannotJoin: 6403,
+  PendingAdminCannotJoin: 6404,
+  TeamKeyCannotJoin: 6405,
+  CreditsAuthorityCannotJoin: 6406,
+  HouseOpenerCannotJoin: 6407,
+  VoucherAuthorityCannotJoin: 6408,
 } as const;
