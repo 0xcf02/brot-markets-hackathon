@@ -110,7 +110,7 @@ describe("house demonstration of kinds 11 to 15, 17 and 18", () => {
     expectOk(await join(w, await fundedWallet(w), o.campaign, { side: P.Side.Yes, amount: P.SOL }));
   });
 
-  test("a campaign a wallet opened refuses none of them: its operators' keys are nothing there", async () => {
+  test("a campaign a wallet opened has no demonstration rule: its operators' keys are nothing there, and rule 3 (Sprint 57) refuses the team and the house opener on its own", async () => {
     const w = await poolsWorld();
     const o = await openedPool(w, {
       kind: K.DammV2FeesAtLeast,
@@ -118,8 +118,8 @@ describe("house demonstration of kinds 11 to 15, 17 and 18", () => {
       deadlineAt: deadlineOf(w, K.DammV2FeesAtLeast),
       path: "paid",
     });
-    expectOk(await join(w, w.team, o.campaign, { side: P.Side.Yes, amount: P.SOL }));
-    expectOk(await join(w, w.opener, o.campaign, { side: P.Side.No, amount: P.SOL }));
+    expectError(await join(w, w.team, o.campaign, { side: P.Side.Yes, amount: P.SOL }), "TeamKeyCannotJoin");
+    expectError(await join(w, w.opener, o.campaign, { side: P.Side.No, amount: P.SOL }), "HouseOpenerCannotJoin");
   });
 });
 

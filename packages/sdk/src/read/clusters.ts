@@ -47,10 +47,14 @@ export const FIRST_EXPANSION = {
   configChange: ConfigChange.Formats,
 } as const;
 
-/** The expansion's error blocks (spec section 10): 6301 to 6405, the devnet build's only, named or reserved. */
-export const EXPANSION_ERROR_RANGE = { first: 6_301, last: 6_405 } as const;
-/** The codes those blocks name today, in error.rs's order (each sprint names the rest of its block). */
-export const EXPANSION_ERROR_CODES: readonly number[] = Object.values(CODES_QUESTIONS);
+/** The expansion's error blocks (spec section 10): 6301 to 6402, the devnet build's only (but 6322), named or reserved. Rule 3's 6403 to 6408 follow them in every build. */
+export const EXPANSION_ERROR_RANGE = { first: 6_301, last: 6_402 } as const;
+/** `OutsideMarketWindow`: inside the expansion's blocks, and compiled into every build since Sprint 57's A1. */
+export const EVERY_BUILD_EXPANSION_ERROR = 6_322;
+/** The codes those blocks name today that only the devnet build has, in error.rs's order (each sprint names the rest of its block). */
+export const EXPANSION_ERROR_CODES: readonly number[] = Object.values(CODES_QUESTIONS).filter(
+  (code) => code !== EVERY_BUILD_EXPANSION_ERROR,
+);
 
 export type ClusterList = {
   /** Every kind byte the build's `ReaderKind` names: any other is `UnknownReaderKind` at row 1. */
@@ -176,9 +180,12 @@ export const clusterHasEvent = (cluster: Cluster, discriminator: number): boolea
   CLUSTERS[cluster].events.includes(discriminator);
 export const clusterHasVoidReason = (cluster: Cluster, reason: number): boolean =>
   (CLUSTERS[cluster].voidReasons as readonly number[]).includes(reason);
-/** The mainnet build defines no code of the expansion's blocks, named or not (6301 to 6405). */
+/** The mainnet build defines no code of the expansion's blocks, named or not (6301 to 6402), but 6322 (Sprint 57's A1). */
 export const clusterHasErrorCode = (cluster: Cluster, code: number): boolean =>
-  cluster === "devnet" || code < EXPANSION_ERROR_RANGE.first || code > EXPANSION_ERROR_RANGE.last;
+  cluster === "devnet" ||
+  code === EVERY_BUILD_EXPANSION_ERROR ||
+  code < EXPANSION_ERROR_RANGE.first ||
+  code > EXPANSION_ERROR_RANGE.last;
 /** A mask `kinds_enabled` or `house_kinds` may hold on the cluster (`LimitOutOfRange` for any other bit). */
 export const kindMaskFits = (cluster: Cluster, mask: number): boolean =>
   ((mask >>> 0) & ~CLUSTERS[cluster].kindBits) === 0;

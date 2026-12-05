@@ -68,11 +68,12 @@ describe("what part B changed in Sprint 46's kinds 9 and 10", () => {
       const o = await opened(w, at(w, ask("house")));
       for (const who of [w.opener, w.team, w.admin])
         for (const sent of await fourJoins(w, who, o.campaign)) expectError(sent, "OperatorCannotJoin");
-      // Any other wallet still joins, and a campaign a wallet opened refuses the team and the house as before.
+      // Any other wallet still joins. A campaign a wallet opened has no demonstration rule, but since Sprint 57 rule 3 refuses the team and
+      // the house opener there, each with its own error (they joined it before).
       expectOk(await join(w, await fundedWallet(w), o.campaign, { side: P.Side.Yes, amount: P.SOL }));
       const own = await opened(w, at(w, ask("paid")));
-      expectOk(await join(w, w.team, own.campaign, { side: P.Side.Yes, amount: P.SOL }));
-      expectOk(await join(w, w.opener, own.campaign, { side: P.Side.No, amount: P.SOL }));
+      expectError(await join(w, w.team, own.campaign, { side: P.Side.Yes, amount: P.SOL }), "TeamKeyCannotJoin");
+      expectError(await join(w, w.opener, own.campaign, { side: P.Side.No, amount: P.SOL }), "HouseOpenerCannotJoin");
     });
 
   test("kind 10's source floor is now read before the public bits: a zero floor is SubjectBelowFloor, the house's opening too, where the bits said SourceNotPublic and the house opened", async () => {

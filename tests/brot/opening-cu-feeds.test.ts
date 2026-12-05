@@ -9,8 +9,8 @@
  *          the meter; the greatest of them must stay under the SDK's `OPENING_COMPUTE_UNITS`, which the paid opening (`prepareOpenCampaign`), the
  *          credit opening (`prepareCreditOpening`), the keeper's landing and the team's scripts ask for. The table prints with BROT_CU_PRINT=1.
  *          Needs target/deploy/brot_markets.so.
- * Version: 0.2.0 (the fix round of the whole-family reviews: the credit and the house opening measured too)
- * Sprint:  56 (lane qc)
+ * Version: 0.3.0 (Sprint 57's A3: the greatest of every binary held under 100,000 units; 0.2.0, the fix round of the whole-family reviews: the credit and the house opening measured too)
+ * Sprint:  56 (lane qc); 57 (lane qp)
  */
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
@@ -163,6 +163,9 @@ describe("an opening on every listed feed stays under the SDK's compute-unit lim
             );
         }
         expect(Number(greatest)).toBeLessThanOrEqual(OPENING_COMPUTE_UNITS);
+        // Sprint 57's A3 (compile-time lists, binary search): measured 2026-12-05, devnet greatest 40,882 and mainnet 45,010, against 91,350 and 237,041
+        // before. No opening on either binary is allowed back above half the transaction's default 200,000: a late feed no longer costs more.
+        expect(Number(greatest)).toBeLessThan(100_000);
       },
       600_000,
     );
