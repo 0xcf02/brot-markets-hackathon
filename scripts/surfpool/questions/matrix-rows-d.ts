@@ -81,8 +81,8 @@ export const ROWS_D: Row[] = [
     "kind 7",
     "Raydium CPMM pool record",
     "pool-cpmm-sol-active (mainnet)",
-    "yes in the binary; opening refused until its audit (bit 7)",
-    "NOT RUN: the kind opens only by the admin switch (bit 7), and its window is copied by `track_pool_window` in passes of a day-long observation ring (the pool, its vaults, its LP mint, the record and the window account, six accounts of captured bytes): not built in this harness for lack of time in the fix round; the LiteSVM reference readers-pool.test.ts is the proof. Open.",
+    "yes: kind 7, instructions 51 and 52 and `PoolWindow` are in the binary; it opens only once the admin switches bit 7 on (its audit)",
+    "the mainnet binary runs it too (`--binary mainnet`), the admin switching bit 7 on; the captured pool, record, mint and vaults at their own addresses, the window copied by `track_pool_window` in passes of the run's own ring (one entry every 120 s) by a wallet that pays its rent; SOL: YES by the median at the target itself, a stage 1 contest re-read by the window; USDC: NO a unit below it, the 12-hour window crossed; `close_pool_window` returns the rent to the wallet that tracked it",
     "readers-pool.test.ts",
   ),
   house(
