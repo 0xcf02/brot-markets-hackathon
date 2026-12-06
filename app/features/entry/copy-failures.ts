@@ -130,7 +130,7 @@ const TEXT: Record<FailureKey, (c: FailureContext) => FailureCopy> = {
     title: "This wallet can't enter",
     text:
       c.programMessage ??
-      "A wallet that holds a Brot role may not join or buy a ticket. Use a wallet that holds no role.",
+      "A wallet that holds a Brot role may not join or take a ticket. Use a wallet that holds no role.",
     way: "close",
   }),
   walletChanged: () => ({

@@ -121,7 +121,7 @@ export const POT_REFUSALS: Partial<Record<BrotErrorName, Said>> = {
   PriceConfidenceTooWide: ["The price could not be read well enough now.", "Try again in a moment."],
 };
 
-/** Rule 3's six refusals (Sprint 57's fix round): a role key never joins or buys, one per key class. */
+/** Rule 3's six refusals (Sprint 57's fix round): a role key never joins or takes a ticket, one per key class. */
 const ROLE_KEY_REFUSALS: readonly string[] = [
   "AdminCannotJoin",
   "PendingAdminCannotJoin",
