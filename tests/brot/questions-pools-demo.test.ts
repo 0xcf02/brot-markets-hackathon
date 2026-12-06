@@ -3,12 +3,13 @@
  *          the house opened refuses on each of the four join paths (`user_join_campaign`, `user_join_with_voucher`,
  *          `seeder_join_campaign`, `sponsor_join_campaign`) the house opener, the team keys, the admin and the two operator
  *          keys `house_open_campaign` copied into the campaign's reserve (`OperatorCannotJoin`); any other wallet joins; a
- *          campaign a wallet opened refuses none of them. The keys ride an optional 64-byte trailer of the instruction's data:
+ *          campaign a wallet opened refuses none of them (a demonstration's non-role operator joins it; since Sprint 57 rule 3 refuses the
+ *          team and the house opener there, a separate rule with its own errors). The keys ride an optional 64-byte trailer of the instruction's data:
  *          what it stores (offsets 766 to 829, byte 765 untouched, written once) and what it refuses. Kinds 11 to 14 run on
  *          the pools of ./questions-pools-kit.ts (kind 12 returned in Sprint 54); what the rule changed for Sprint 46's
  *          kinds 9 and 10 is ./questions-pools-behaviour.test.ts's. Needs the SBF build (the devnet one). Filter:
  *          `bun test tests/ -t "house demonstration of kinds"`.
- * Version: 0.3.0 (Sprint 54: kind 12 listed again; 0.2.0, Sprint 53's fix round: no kind 12, kind 14's deadline, "once" asserted, the joins in ./questions-pools-joins.ts)
+ * Version: 0.3.1 (Sprint 57's fix round: the paid-campaign case restored with a non-role operator; 0.3.0, Sprint 54: kind 12 listed again; 0.2.0, Sprint 53's fix round: no kind 12, kind 14's deadline, "once" asserted, the joins in ./questions-pools-joins.ts)
  * Sprint:  53 (kinds 11 to 14 and the house demonstrations)
  */
 import { describe, expect, test } from "bun:test";
@@ -110,14 +111,27 @@ describe("house demonstration of kinds 11 to 15, 17 and 18", () => {
     expectOk(await join(w, await fundedWallet(w), o.campaign, { side: P.Side.Yes, amount: P.SOL }));
   });
 
-  test("a campaign a wallet opened has no demonstration rule: its operators' keys are nothing there, and rule 3 (Sprint 57) refuses the team and the house opener on its own", async () => {
+  test("a campaign a wallet opened has no demonstration rule: a demonstration's non-role operator joins it, and rule 3 (Sprint 57) refuses the team and the house opener on its own", async () => {
     const w = await poolsWorld();
+    const kind = K.DammV2FeesAtLeast;
+    // The operator holds NO role: it is not the admin, a team key or a role key, so only the demonstration rule ever named it.
+    const op1 = await fundedWallet(w);
+    const demo = await openedPool(w, {
+      kind,
+      target: targets[kind]!,
+      deadlineAt: deadlineOf(w, kind),
+      operators: [op1.address],
+    });
+    expectError(await join(w, op1, demo.campaign, { side: P.Side.Yes, amount: P.SOL }), "OperatorCannotJoin");
     const o = await openedPool(w, {
-      kind: K.DammV2FeesAtLeast,
-      target: targets[K.DammV2FeesAtLeast]!,
-      deadlineAt: deadlineOf(w, K.DammV2FeesAtLeast),
+      kind,
+      target: targets[kind]! + 1n,
+      deadlineAt: deadlineOf(w, kind),
       path: "paid",
     });
+    // The case this test was written for (Sprint 53): the demonstration stops at the house's campaigns, so the same operator joins a wallet's.
+    expectOk(await join(w, op1, o.campaign, { side: P.Side.Yes, amount: P.SOL }));
+    // Rule 3 (Sprint 57) is the other rule, on its own: the keys the demonstration used to leave alone are refused with their own errors.
     expectError(await join(w, w.team, o.campaign, { side: P.Side.Yes, amount: P.SOL }), "TeamKeyCannotJoin");
     expectError(await join(w, w.opener, o.campaign, { side: P.Side.No, amount: P.SOL }), "HouseOpenerCannotJoin");
   });
