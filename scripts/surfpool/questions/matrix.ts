@@ -62,11 +62,15 @@ const NOTES: Record<string, Pick<Row, "run" | "note">> = {
     note: "a stage 1 contest re-proven by the duel's four proofs, in both currencies (asserted at stage 1); `53x`: the team sends it to the admin who VOIDS it (TeamOutsideCause), every wallet paid back to the unit",
   },
   "54": {
-    note: "EXCEPTION: the devnet build refuses BONK and WIF in a Cake (`FeedNotOnList`); the run checks the refusal, the settlement is the host test values_cake_bounds.rs on mainnet bytes; the summary counts it apart (`refusal checked`), never among the passes",
+    note: "EXCEPTION: the devnet build refuses BONK and WIF in a Cake (`FeedNotOnList`); the run checks the refusal, the settlement is the host test values_cake_bounds.rs on mainnet bytes; it never reaches its golden check, so the summary counts it apart (`refusal checked`), never among the passes (as `9s`)",
+  },
+  "9s": {
+    note: "settles nothing: on the devnet binary only the refusal is checked, on the mainnet binary the gold campaign opens and the run returns (no window there yet); it never reaches its golden check, so the summary counts it apart (`refusal checked`) on both",
   },
   "55": { note: "a contest to stage 2 (asserted), the admin confirms, in both currencies" },
   "137": {
-    note: "a line of 15 bps and a pool rising 20 from E0 to E1: Above wins; a contest to stage 2 (asserted), the admin confirms, in both currencies (not a census question: Sprint 48's row)",
+    run: "`137` `137b`",
+    note: "a line of 15 bps and a pool rising 20 from E0 to E1: Above wins; `137b`: a rise of 10, Below wins (NO), so the line itself is held; a contest to stage 2 (asserted), the admin confirms, in both currencies (not a census question: Sprint 48's row)",
   },
   "63": { note: CONTEST_PRICE },
   "71": { note: CONTEST_PRICE },
