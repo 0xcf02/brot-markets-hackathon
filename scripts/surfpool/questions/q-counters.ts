@@ -7,13 +7,12 @@
  *          four pools grew most and `70` which of five vaults (F4), `100` the order of three (F11), `81` a guess of one pool's growth
  *          (F7). 73, 88, 92 and 96 on counters are NOT BUILT (QUESTION-FORMATS-SPEC 7.9). The LiteSVM references are questions-counters.test.ts and
  *          questions-counters-pots.test.ts.
- * Version: 0.1.1 (Sprint 57, lane qw: the header says what holds today)
+ * Version: 0.1.2 (Sprint 57's train: the TODO is answered by run `r3`; 0.1.1)
  * Sprint:  56 (lane qp, Part B)
  *
  *          The operator: the program refuses the house opener's, the team's, the admin's and the named operator's joins on these
- *          demonstrations (`OperatorCannotJoin`) and the LiteSVM tests prove it, but NO run here tries such a join: the key is only named.
- *          TODO (Sprint 57, rule 3, lane qp, not merged when this was written): the orchestrator adds the Surfpool run that tries a
- *          refused key's join, once rule 3 (which widens the refused keys to the role keys on every path) has merged.
+ *          demonstrations (`OperatorCannotJoin`) and the LiteSVM tests prove it; no run here tries such a join. Rule 3 (Sprint 57: every
+ *          role key is refused every join, with its own code 6403 to 6408) is run `r3` (./q-rule3.ts), on both binaries.
  */
 import { generateKeyPairSigner, getAddressEncoder, type Address } from "@solana/kit";
 

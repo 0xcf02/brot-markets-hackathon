@@ -6,13 +6,12 @@
  *          (a house campaign's share is Brot's). One run per kind: `26` stands for kind 11 and for 27, `31` kind 12, `28` kind 13,
  *          `41` kind 17, `49` kind 18. The LiteSVM reference is tests/brot/questions-pools.test.ts. Kind 15 (34) has only DEVNET bytes
  *          and is not run; kind 16 (40) is closed.
- * Version: 0.1.1 (Sprint 57, lane qw: the header says what holds today)
+ * Version: 0.1.2 (Sprint 57's train: the TODO is answered by run `r3`; 0.1.1)
  * Sprint:  56 (lane qp, Part B)
  *
  *          The operators: the program refuses the house opener's, the team's, the admin's and the named operators' joins on a house
- *          demonstration (`OperatorCannotJoin`) and the LiteSVM tests prove it, but NO run here tries such a join: the two keys are only named.
- *          TODO (Sprint 57, rule 3, lane qp, not merged when this was written): the orchestrator adds the Surfpool run that tries a
- *          refused key's join, once rule 3 (which widens the refused keys to the role keys on every path) has merged.
+ *          demonstration (`OperatorCannotJoin`) and the LiteSVM tests prove it; no run here tries such a join. Rule 3 (Sprint 57: every
+ *          role key is refused every join, with its own code 6403 to 6408) is run `r3` (./q-rule3.ts), on both binaries.
  */
 import { generateKeyPairSigner } from "@solana/kit";
 

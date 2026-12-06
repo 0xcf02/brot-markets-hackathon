@@ -134,4 +134,14 @@ export const ROWS_E: Row[] = [
     "readers-dbc.test.ts",
     "the house's free opening with the config as the tenth account; the target is the config's 85 SOL threshold",
   ),
+  row(
+    "r3",
+    "role keys never join (rule 3, 6403 to 6408)",
+    "rule 3",
+    "the config's keys",
+    "no third-party bytes: a price campaign on BTC's mainnet capture, three house legs for the Fornada's ticket (SOL)",
+    "yes: rule 3 is compiled into every build (Sprint 57)",
+    "role-keys.test.ts, role-keys-fornada.test.ts",
+    "the admin, a pending admin, two team keys, the credits authority, the house opener and the voucher authority are each refused a user join (and, in SOL, a Fornada ticket) with their own code and nothing moved; a plain wallet and the fee recipient (not refused, [FD 2026-12-05]) join; settles nothing, so the summary counts it as `refusal checked`",
+  ),
 ];
