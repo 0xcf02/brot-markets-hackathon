@@ -61,9 +61,6 @@ export const MAINNET_ONLY = ["15", "16", "17"];
 /** Runs whose money is SOL by the LiteSVM reference they reproduce (121m: its numbers are lamports). */
 export const SOL_ONLY = new Set(["121m"]);
 
-/** Runs that only check the program's REFUSAL and settle nothing (54 while the devnet build refuses BONK and WIF in a Cake): counted apart in the summary. */
-export const REFUSAL_ONLY = new Set(["54"]);
-
 export type Scenario = (w: QWorld, usdc: boolean) => Promise<string>;
 export const SCENARIOS: Record<string, Scenario> = {
   ...{ ...clockRuns, ...duelRuns, ...potRuns, ...clockPotRuns },
@@ -89,7 +86,14 @@ export const SCENARIOS: Record<string, Scenario> = {
     ...yieldLineRuns,
   },
 };
-export const SLOT_MS: Record<string, number> = { ...SLOT_MS_OF, "76": 450, "90": 400, "93": 400, "137": 400 };
+export const SLOT_MS: Record<string, number> = {
+  ...SLOT_MS_OF,
+  "76": 450,
+  "90": 400,
+  "93": 400,
+  "137": 400,
+  "137b": 400,
+};
 
 /**
  * A run's slot time. `51n` needs its deadline within 250 s before the epoch's start on the 300 s grid: the start is

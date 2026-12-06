@@ -5,7 +5,7 @@
  *          the run's own stakes and the config's rates) produced, each wallet in the run's own order (the creator, then the bakers); the
  *          one LiteSVM test that asserts absolute amounts, questions-ledger-money.test.ts, is run as `121m` and held to ITS numbers.
  *          `QP_GOLDEN=print` prints the table's lines instead of holding to them.
- * Version: 0.1.0
+ * Version: 0.2.0 (Sprint 57, lane qw: `goldenReached`, the mechanical mark of a run that settled)
  * Sprint:  56 (lane qp, fix round)
  */
 import type { Cx } from "./campaign-flow";
@@ -14,8 +14,11 @@ import { check, say } from "./world";
 
 type Due = { sol: bigint; usdc: bigint };
 let run = "";
-/** The runner names the run (the question's key: `79b`, `121v`) before it starts. */
-export const setRun = (name: string) => (run = name);
+/** Whether the run held its dues to the pinned ones: the mark of a run that settled and paid (the runner counts a run without it apart). */
+let reached = false;
+/** The runner names the run (the question's key: `79b`, `121v`) before each attempt; it also clears the mark. */
+export const setRun = (name: string) => ((run = name), (reached = false));
+export const goldenReached = () => reached;
 
 /** Holds the run's dues, wallet by wallet in the run's order, to the pinned ones (or prints them). */
 export function holdGolden(cx: Cx, owed: Map<string, Due>) {
@@ -24,10 +27,13 @@ export function holdGolden(cx: Cx, owed: Map<string, Due>) {
     .map((who) => owed.get(who) ?? { sol: 0n, usdc: 0n })
     .map((d) => `${d.sol}:${d.usdc}`)
     .join(",");
-  if (process.env.QP_GOLDEN === "print")
+  if (process.env.QP_GOLDEN === "print") {
+    reached = true;
     return console.log(`[golden] ${JSON.stringify(label)}: ${JSON.stringify(line)},`);
+  }
   const pinned = GOLDEN[label];
   check(pinned !== undefined, `no golden payouts are pinned for ${label}`);
   check(pinned === line, `${label}: the dues ${line} are not the pinned ${pinned}`);
   say("golden", `${label}: ${line.split(",").length} wallets' dues equal the pinned amounts`);
+  reached = true;
 }
