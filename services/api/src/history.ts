@@ -38,7 +38,7 @@ import {
   type SolanaRpc,
 } from "@brot/sdk/read";
 
-import { readEvents, type UnknownEvent } from "../../keeper/src/unknown-events";
+import { readEvents, type AheadEvent, type UnknownEvent } from "../../keeper/src/unknown-events";
 
 /**
  * The events the points rule reads (`pointsTable`, `finalResults`); `CampaignOpened` splits a reused address. Since
@@ -64,12 +64,14 @@ const TX = {
 const throttled = (error: unknown) =>
   isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR) && error.context.statusCode === 429;
 
-/** Sprint 46: `cluster`, the build whose events are kept (devnet's by default); `onUnknown`, each one skipped. */
+/** Sprint 46: `cluster`, the build the API is set for (devnet's by default; since Sprint 57 its events are read from both builds' list, A4); `onUnknown`, each one skipped. */
 export type HistoryOptions = {
   perRefresh?: number;
   timeoutMs?: number;
   cluster?: Cluster;
   onUnknown?: (event: UnknownEvent) => void;
+  /** Sprint 57: each event kept that the build lacks (one alert per discriminator, by the caller). */
+  onAhead?: (event: AheadEvent) => void;
 };
 
 export type History = {
@@ -131,8 +133,9 @@ export function createHistory(rpc: SolanaRpc, options: HistoryOptions = {}): His
       if (!tx) return null;
       // A known event with an enum value its decoder does not list is named (`undecodable`) and alerted, never guessed;
       // the transaction's other events are kept.
-      const { events: known, unknown, undecodable } = readEvents(tx as unknown as RpcTransaction, cluster);
+      const { events: known, unknown, undecodable, ahead } = readEvents(tx as unknown as RpcTransaction, cluster);
       for (const event of [...unknown, ...undecodable]) options.onUnknown?.(event);
+      for (const event of ahead) options.onAhead?.(event);
       return known.filter((e) => KEPT.has(e.name));
     } catch (error) {
       return throttled(error) ? "throttled" : isUnsupportedVersion(error) ? "unreadable" : null;

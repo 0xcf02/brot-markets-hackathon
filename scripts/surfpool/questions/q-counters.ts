@@ -1,14 +1,18 @@
 /**
  * Purpose: the counter demonstrations on the surfnet (QUESTION-FORMATS-SPEC 3.2, 6.3, 6.4, 6.7, 6.11 and 7.9), in SOL and USDC: the HOUSE opens
  *          a Cake on pools' or vaults' counters (the captured MAINNET DAMM v2 pool, Kamino vault and CLMM pool, written at fresh addresses
- *          with a counter each; their programs are not on an offline surfnet), one operator key named and barred from every join, every baseline read at
+ *          with a counter each; their programs are not on an offline surfnet), one operator key named in the opening, every baseline read at
  *          birth, every measure recorded together inside the 300 s grace after the deadline (`buildCounterRecord`), resolved, reviewed
  *          and paid to the unit. `56` a duel of two DAMM v2 pools, `61` of two Kamino vaults, `62` of a DAMM v2 and a CLMM pool (a campaign, kind 19), `67` which of
  *          four pools grew most and `70` which of five vaults (F4), `100` the order of three (F11), `81` a guess of one pool's growth
  *          (F7). 73, 88, 92 and 96 on counters are NOT BUILT (QUESTION-FORMATS-SPEC 7.9). The LiteSVM references are questions-counters.test.ts and
  *          questions-counters-pots.test.ts.
- * Version: 0.1.0
+ * Version: 0.1.2 (Sprint 57's train: the TODO is answered by run `r3`; 0.1.1)
  * Sprint:  56 (lane qp, Part B)
+ *
+ *          The operator: the program refuses the house opener's, the team's, the admin's and the named operator's joins on these
+ *          demonstrations (`OperatorCannotJoin`) and the LiteSVM tests prove it; no run here tries such a join. Rule 3 (Sprint 57: every
+ *          role key is refused every join, with its own code 6403 to 6408) is run `r3` (./q-rule3.ts), on both binaries.
  */
 import { generateKeyPairSigner, getAddressEncoder, type Address } from "@solana/kit";
 

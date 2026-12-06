@@ -4,7 +4,7 @@
  *          routes that set it (the touch's, race-land.ts, and the curve stamp's, race-stamps.ts) write `KEEPER_RACE_STATE`; the next process
  *          loads it and still tells the team, without reproducing the refusal; a file written before the field loads as none; a stored value
  *          that is not a subject and a minute is ignored (the rest of the scan still loads); a scan made for another creation of the Cake
- *          drops it with the frontier. [PROP] the field is optional in format 2, no version bump.
+ *          drops it with the frontier. The field is optional in format 2, no version bump [FD 2026-12-05, "Aceitar as três (Recomendado)"].
  * Version: 0.1.0
  * Sprint:  56 (lane qc)
  */

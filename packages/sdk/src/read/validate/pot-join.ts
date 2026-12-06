@@ -3,14 +3,15 @@
  *          3.4, 4.3, 7.1, 7.5 and 7.9; programs/brot-markets/src/instructions/pots/{join_core,join_slots}.rs): from the
  *          pot, its Cake, the baker's entry on the answer, the config and the chain's clock, the first refusal the
  *          program would return, or the return estimate the join will be checked against. The program decides (A-10).
- * Version: 0.3.0 (Sprint 50: `weighAt`, the floor at a later landing time; 0.2.0, the fix round: the estimate is a floor,
+ * Version: 0.3.1 (Sprint 57: rule 3's role keys; 0.3.0, Sprint 50: `weighAt`, the floor at a later landing time; 0.2.0, the fix round: the estimate is a floor,
  *          weighted by the join's own time; 0.1.0)
- * Sprint:  49 (lane qw: the pot in the SDK); 50
+ * Sprint:  49 (lane qw: the pot in the SDK); 50; 57
  *
  * Order, as `join_core.rs` runs it after its slot checks: the pot's own Cake (`CakeMismatch`); `Open` (`PotNotOpen`);
  * the answer one of the question's (`AnswerOutOfRange`; a guess pot's join is Sprint 52's, `InstructionNotBuilt`) and no
  * guess on any other pot (`BadInstructionData`); before the entry close (`EntriesClosed`); the lock, the Cake no longer
- * `Open` or an event recorded (`PotLocked`); a house pot's refused keys (`OperatorCannotJoin`); the pause; the pot's
+ * `Open` or an event recorded (`PotLocked`); a house pot's refused keys (`OperatorCannotJoin`); rule 3's role keys (Sprint 57,
+ * ./role-keys.ts); the pause; the pot's
  * minimum, applied to each join; the Turbo the baker signs for; the entry total the baker signs; the estimate
  * (`pot_estimate_bps`, a floor weighted by the join's own time). A wallet may back several answers: its other entries are not looked at.
  * The voucher join (58) has its own rules and no preparation here, as a campaign's has none.
@@ -20,6 +21,7 @@ import { CakeState, Format, SubjectSource } from "../../idl/generated/types";
 import type { FetchedAccount } from "../quote";
 import { checkRaceJoin, checkWhenUnlocked, rangesClockReached } from "./pot-join-race";
 import { onGuessGrid } from "./pot-guess-grid";
+import { roleKeysCannotJoin } from "./role-keys";
 import { isTeamKey, type GlobalConfig } from "../accounts";
 import { POT_FLAGS } from "../accounts-questions";
 import { OperatingLevel, Status } from "../constants";
@@ -117,6 +119,8 @@ function check(i: PotJoinCheckInput): Extract<PotJoinCheck, { ok: true }> {
   // The guess lies on the question's grid, inside its range (`join_guess::grid_ok`, after the house keys and before the pause).
   const grid = { min: cake.content.guessMin, max: cake.content.guessMax, step: cake.content.guessStep };
   if (guessPot && !onGuessGrid(grid, i.guess ?? 0n)) refuse("GuessOffGrid");
+  // Sprint 57, rule 3: a role key never joins (6403 to 6408), after the house pot's keys and the grid, before the pause.
+  roleKeysCannotJoin(config, baker);
   if (config.operatingLevel !== OperatingLevel.Normal) refuse("JoinWhilePaused");
   if (i.amount < pot.minEntryLamports) refuse("BelowCampaignMinEntry");
   const asked = i.turbo ? maxBig(turboSurcharge(i.amount, pot.turboSurchargeBps), 1n) : undefined;

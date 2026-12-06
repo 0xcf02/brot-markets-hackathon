@@ -5,7 +5,7 @@
  *          finalized now on a given verdict (the snapshot's own input). Mirrors pot_rule in
  *          settlement/settle_entry.rs, opener_return and prize_return in settlement/collect_fee/amount.rs, the
  *          due check of settlement/settle_creator_share.rs, and input_of in settlement/snapshot.rs.
- * Version: 0.1.6 (Sprint 45: a void's class read with the campaign, P-1's byte included; 0.1.5, Sprint 43: the
+ * Version: 0.1.7 (Sprint 57: the optional read mode of the void class, for the services; 0.1.6, Sprint 45: a void's class read with the campaign, P-1's byte included; 0.1.5, Sprint 43: the
  *          pool-price kind's two automatic voids; 0.1.4, Sprint 35's fix round: a house-failure void returns the
  *          opening fee with no entry too; 0.1.3, Sprint 26: the added prizes' pot parts in the snapshot's input; 0.1.2,
  *          Sprint 27: an entry's voucher principal, which a refund sends to the fee vault; 0.1.1, Sprint 25: a house
@@ -20,6 +20,7 @@
 import type { Campaign, Entry } from "../../idl/generated/accounts";
 import { Origin, Outcome, SettleMode, Side, VoidReason } from "../../idl/generated/types";
 import type { Cluster } from "../clusters";
+import type { ReadMode } from "../clusters-read";
 import { refuse } from "../errors";
 import { campaignVoidClass } from "./campaign-void";
 import { toU64 } from "./integers";
@@ -63,10 +64,10 @@ export const entryOwed = (c: Campaign, entry: Entry): EntryPayout =>
 /** What `settle_prize` returns to whoever opened (`prize_return`): nothing in a `Split`, whose prize is inside the
  * winners' pot; otherwise the prize, and the opening fee too on a house-failure void, entries or none (Sprint 35), the
  * class read with the campaign (Sprint 45: `opener_return`'s gated call of `campaign_void_class`). */
-export function prizeReturnOf(c: Campaign, cluster?: Cluster): { prize: bigint; openingFee: bigint } {
+export function prizeReturnOf(c: Campaign, cluster?: Cluster, mode?: ReadMode): { prize: bigint; openingFee: bigint } {
   if (c.settleMode === SettleMode.Unset) refuse("NotFinalized");
   if (c.settleMode === SettleMode.Split) return { prize: 0n, openingFee: 0n };
-  const houseVoid = c.settleMode === SettleMode.Refund && campaignVoidClass(c, cluster) === "HouseFailure";
+  const houseVoid = c.settleMode === SettleMode.Refund && campaignVoidClass(c, cluster, mode) === "HouseFailure";
   return { prize: c.prizeLamports, openingFee: houseVoid ? c.openingFeeLamports : 0n };
 }
 
@@ -92,14 +93,14 @@ export function creatorShareStatus(c: Campaign): CreatorShareStatus {
 }
 
 /** The verdict a stored outcome gives the snapshot (`verdict`, its class `snapshot_class`'s); `null` while unresolved. */
-export function storedVerdict(c: Campaign, cluster?: Cluster): Verdict | null {
+export function storedVerdict(c: Campaign, cluster?: Cluster, mode?: ReadMode): Verdict | null {
   switch (c.outcome) {
     case Outcome.Yes:
       return { kind: "Yes" };
     case Outcome.No:
       return { kind: "No" };
     case Outcome.Void: {
-      const voidClass = campaignVoidClass(c, cluster);
+      const voidClass = campaignVoidClass(c, cluster, mode);
       return voidClass ? { kind: "Void", voidClass } : null;
     }
     default:

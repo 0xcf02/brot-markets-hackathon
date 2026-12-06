@@ -15,9 +15,10 @@ operations: `deploy/vps/runbooks/api-keys.md`; the limits' measurement: `bench/k
 
 ## The question expansion (Sprint 46, lane qs)
 
-QUESTION-FORMATS-SPEC 1.0.2 sections 9, 15 and 18. The leaderboard's history keeps only the events of the build it reads
-(`API_CLUSTER` through the SDK's `clusterFromName`: devnet's for both of its names, since a local cluster runs the
-default build [PROP]); any other event of the program is skipped and raises `unknown_event` through the keeper's alerter
+QUESTION-FORMATS-SPEC 1.0.2 sections 9, 15 and 18. The leaderboard's history keeps every event the SDK decodes (Sprint 57's A4: the read list, the union of both
+builds'; an event the build named by `API_CLUSTER` lacks raises one `event_ahead_of_build`; `API_CLUSTER` goes through
+the SDK's `clusterFromName`: devnet's for both of its names, since a local cluster runs the default build [PROP]); any
+event of the program the SDK does not decode is skipped and raises `unknown_event` through the keeper's alerter
 (`deploy/vps/runbooks/unknown-event.md`), and the history goes on. A known event whose enum value no variant names never
 reaches the board: since the fix round it is named and raises `undecodable_event` (with its campaign and `seq`), and
 its transaction's other events are kept. The snapshot decodes kinds 9 and 10 by name and never lists an account whose

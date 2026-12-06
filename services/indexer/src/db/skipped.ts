@@ -15,7 +15,8 @@
  * skipped.
  */
 import type { Database } from "bun:sqlite";
-import { clusterHasEvent, EVENTS, type Cluster } from "@brot/sdk/read";
+import { EVENTS, type Cluster } from "@brot/sdk/read";
+import { serviceReadsEvent } from "@brot/sdk/service-read";
 
 import type { UnknownEvent } from "../../../keeper/src/unknown-events";
 
@@ -77,9 +78,9 @@ export const frozenCampaigns = (db: Database): string[] =>
 export const forgetSignature = (db: Database, signature: string) =>
   db.run("DELETE FROM skipped_events WHERE signature = ?", [signature]);
 
-/** Whether `cluster`'s build now reads an event of this discriminator and size. */
+/** Whether a service of `cluster` now reads an event of this discriminator and size (the read list, Sprint 57's A4). */
 function readsNow(cluster: Cluster, discriminator: number | null, length: number | null): boolean {
-  if (discriminator === null || length === null || !clusterHasEvent(cluster, discriminator)) return false;
+  if (discriminator === null || length === null || !serviceReadsEvent(cluster, discriminator)) return false;
   const entry = EVENTS.find((e) => e.discriminator === discriminator);
   return entry !== undefined && (length === entry.decoder.fixedSize + 2 || entry.name === "ConfigChanged");
 }

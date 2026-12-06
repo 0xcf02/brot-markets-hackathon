@@ -70,6 +70,16 @@ export const ROWS_A: Row[] = [
     part: "A",
   },
   {
+    q: "137",
+    name: "a stake pool's SOL per token, Above or Below a change",
+    on: "kind 19, F2",
+    source: "stake pool",
+    bytes: "stakepool-jitosol (mainnet)",
+    mainnet: NO_QF,
+    reference: "questions-cake-pools.test.ts (the F2 test)",
+    part: "A",
+  },
+  {
     q: "63",
     name: "which rises most this week",
     on: "pot F4",

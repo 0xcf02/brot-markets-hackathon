@@ -6,7 +6,7 @@
  *          was built (the page reloads after a back-off), or a site that does not know its program's version. Each
  *          says what happened, what it cost and the way out; the program's own message (from the SDK's error map) is
  *          shown under it. D-m words; English (L-01).
- * Version: 0.2.1 (A-8, 2026-10-10; Sprint 19: the program's line without "Row N:")
+ * Version: 0.3.0 (Sprint 57's fix round: `roleKey`; 0.2.1, A-8, 2026-10-10; Sprint 19: the program's line without "Row N:")
  * Sprint:  11 (site: campaign page and entry)
  */
 import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
@@ -19,6 +19,8 @@ export type FailureContext = {
   minEntry?: string;
   floor?: string;
   need?: { amount: string; rents: string; fee: string };
+  /** The program's own message for a refusal (the SDK's error map): the `roleKey` failure shows it as its text. */
+  programMessage?: string | null;
 };
 
 /**
@@ -121,6 +123,15 @@ const TEXT: Record<FailureKey, (c: FailureContext) => FailureCopy> = {
     title: "Your USDC account can't pay this entry",
     text: "Your USDC account in this campaign's currency is missing, frozen, or holds less than the entry and its Turbo. Nothing was sent. Change the amount, or top up that USDC account and try again.",
     way: "amount",
+  }),
+  // Sprint 57, rule 3: the program's own message (one per key class, from the IDL), so a role key sees which role and what to do,
+  // before anything is sent. The fallback is only for a message the map lacks. [PROP]
+  roleKey: (c) => ({
+    title: "This wallet can't enter",
+    text:
+      c.programMessage ??
+      "A wallet that holds a Brot role may not join or take a ticket. Use a wallet that holds no role.",
+    way: "close",
   }),
   walletChanged: () => ({
     title: "Your wallet changed",

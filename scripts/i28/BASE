@@ -8,6 +8,7 @@
 #   2980e428 (questions/integration before Sprint 44)     69706b328028c149417c58d7a38b47ee34d6822344ca0181aa551966be4ddc99
 #   f95b3e69 T-3b: kind 7 in the mainnet build            4cdb2bb65fd84a066bccdf94ad4ea3c08d0375336ad8561ecebdc7a9e4f7eb67
 #   53878775 kind 6, the check-in mirror, retired         488b651fb65188208694c5da60f1066f9e2d827aaf6ba22174c070af1b380e45
+#   13615318 Sprint 57: rule 3, A1 in every build, A3     dba5a872814225956e291acbc347759a198e64428363acf44a9a040ce9093334
 # Both named commits fail the mainnet cargo test (kind 7's test expected the refusal until e3119888, whose mainnet
 # build is the same): a mainnet release of "T-3b and kind 6 only" takes e3119888 or later.
 #
@@ -26,4 +27,4 @@
 #      the next push and pull request run against the new base.
 #
 # The base:
-538787754055fdc83138e965642bb33fde2fdbd5 488b651fb65188208694c5da60f1066f9e2d827aaf6ba22174c070af1b380e45
+1361531818bdbcdcf1a9a79f48c3cf77a79031c4 dba5a872814225956e291acbc347759a198e64428363acf44a9a040ce9093334

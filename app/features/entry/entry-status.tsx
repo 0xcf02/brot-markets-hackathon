@@ -112,8 +112,8 @@ export function FailureView({
   onCheck: () => void;
   onClose: () => void;
 }) {
-  const copy = failureCopy(state.failure.key, context);
   const { code, name, programMessage } = state.failure;
+  const copy = failureCopy(state.failure.key, { ...context, programMessage });
   const act =
     copy.way === "amount"
       ? onAmount
@@ -141,7 +141,7 @@ export function FailureView({
       </p>
       {cost ? <p className="m-0 text-muted">{cost}</p> : null}
       {copy.way === "reload" ? <ReloadCountdown /> : null}
-      {code !== null && name && programMessage ? (
+      {code !== null && name && programMessage && programMessage !== copy.text ? (
         <p className="m-0 font-mono text-[11px] text-muted">{programLine(code, name, programMessage)}</p>
       ) : null}
       {copy.way === "faucet" && CLUSTER === "devnet" ? (

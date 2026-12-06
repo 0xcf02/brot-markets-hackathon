@@ -644,9 +644,22 @@ export const BROT_MARKETS_ERROR__LEDGER_POST_OUT_OF_TIME = 0x1900; // 6400
 export const BROT_MARKETS_ERROR__LEDGER_CROSSING_INVALID = 0x1901; // 6401
 /** LedgerTotalInvalid: A ledger total a rule cannot produce, or a total for a subject the Cake does not have */
 export const BROT_MARKETS_ERROR__LEDGER_TOTAL_INVALID = 0x1902; // 6402
+/** AdminCannotJoin: The admin key may not join or buy a ticket. Use a wallet that holds no role. */
+export const BROT_MARKETS_ERROR__ADMIN_CANNOT_JOIN = 0x1903; // 6403
+/** PendingAdminCannotJoin: The pending admin key may not join or buy a ticket. Use a wallet that holds no role. */
+export const BROT_MARKETS_ERROR__PENDING_ADMIN_CANNOT_JOIN = 0x1904; // 6404
+/** TeamKeyCannotJoin: A team key may not join or buy a ticket. Use a wallet that holds no role. */
+export const BROT_MARKETS_ERROR__TEAM_KEY_CANNOT_JOIN = 0x1905; // 6405
+/** CreditsAuthorityCannotJoin: The credits authority key may not join or buy a ticket. Use a wallet that holds no role. */
+export const BROT_MARKETS_ERROR__CREDITS_AUTHORITY_CANNOT_JOIN = 0x1906; // 6406
+/** HouseOpenerCannotJoin: The house opener key may not join or buy a ticket. Use a wallet that holds no role. */
+export const BROT_MARKETS_ERROR__HOUSE_OPENER_CANNOT_JOIN = 0x1907; // 6407
+/** VoucherAuthorityCannotJoin: The voucher authority key may not join or buy a ticket. Use a wallet that holds no role. */
+export const BROT_MARKETS_ERROR__VOUCHER_AUTHORITY_CANNOT_JOIN = 0x1908; // 6408
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
+  | typeof BROT_MARKETS_ERROR__ADMIN_CANNOT_JOIN
   | typeof BROT_MARKETS_ERROR__ADMIN_OPENS_NO_CAMPAIGN
   | typeof BROT_MARKETS_ERROR__ALREADY_CLOSED
   | typeof BROT_MARKETS_ERROR__ALREADY_INITIALIZED
@@ -689,6 +702,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__CREATOR_SHARE_BPS_ABOVE_CEILING
   | typeof BROT_MARKETS_ERROR__CREATOR_SHARE_NOT_DUE
   | typeof BROT_MARKETS_ERROR__CREDITS_ABOVE_CEILING
+  | typeof BROT_MARKETS_ERROR__CREDITS_AUTHORITY_CANNOT_JOIN
   | typeof BROT_MARKETS_ERROR__CREDITS_EXPIRED
   | typeof BROT_MARKETS_ERROR__CREDITS_NOT_CLOSABLE
   | typeof BROT_MARKETS_ERROR__CREDITS_REVISION_MISMATCH
@@ -758,6 +772,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__GUESS_OFF_GRID
   | typeof BROT_MARKETS_ERROR__HOUSE_FAILURE_RELABEL
   | typeof BROT_MARKETS_ERROR__HOUSE_KIND_NOT_ALLOWED
+  | typeof BROT_MARKETS_ERROR__HOUSE_OPENER_CANNOT_JOIN
   | typeof BROT_MARKETS_ERROR__ILLEGAL_TRANSITION
   | typeof BROT_MARKETS_ERROR__INSTRUCTION_NOT_BUILT
   | typeof BROT_MARKETS_ERROR__INVALID_CONTEST_DECISION
@@ -822,6 +837,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__PAYOUT_BELOW_RENT
   | typeof BROT_MARKETS_ERROR__PAYOUT_EXCEEDS_SNAPSHOT
   | typeof BROT_MARKETS_ERROR__PDA_MISMATCH
+  | typeof BROT_MARKETS_ERROR__PENDING_ADMIN_CANNOT_JOIN
   | typeof BROT_MARKETS_ERROR__POOL_HAS_NO_SOL_SIDE
   | typeof BROT_MARKETS_ERROR__POOL_MINT_AUTHORITY_LIVE
   | typeof BROT_MARKETS_ERROR__POOL_MINT_NOT_ALLOWED
@@ -908,6 +924,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__TARGET_TOO_CLOSE
   | typeof BROT_MARKETS_ERROR__TARGET_UNREACHABLE
   | typeof BROT_MARKETS_ERROR__TEAM_ACT_ON_OWN_CAMPAIGN
+  | typeof BROT_MARKETS_ERROR__TEAM_KEY_CANNOT_JOIN
   | typeof BROT_MARKETS_ERROR__TEAM_KEY_OPENS_HOUSE
   | typeof BROT_MARKETS_ERROR__TEAM_KEY_OUTSIDE_REVIEW
   | typeof BROT_MARKETS_ERROR__TEAM_SLOT_NOT_EMPTY
@@ -939,6 +956,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__USDC_MINT_INVALID
   | typeof BROT_MARKETS_ERROR__USDC_NOT_SET
   | typeof BROT_MARKETS_ERROR__VOID_REASON_NOT_FOR_TEAM
+  | typeof BROT_MARKETS_ERROR__VOUCHER_AUTHORITY_CANNOT_JOIN
   | typeof BROT_MARKETS_ERROR__VOUCHER_BELOW_MIN_ENTRY
   | typeof BROT_MARKETS_ERROR__VOUCHER_EXPIRED
   | typeof BROT_MARKETS_ERROR__VOUCHER_FOR_ITS_LOADER
@@ -966,6 +984,7 @@ let brotMarketsErrorMessages: Record<BrotMarketsError, string> | undefined;
 if (process.env["NODE_ENV"] !== "production") {
   brotMarketsErrorMessages = {
     [BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY]: `The account still holds lamports, so it cannot be closed`,
+    [BROT_MARKETS_ERROR__ADMIN_CANNOT_JOIN]: `The admin key may not join or buy a ticket. Use a wallet that holds no role.`,
     [BROT_MARKETS_ERROR__ADMIN_OPENS_NO_CAMPAIGN]: `The admin opens no campaign: a paid, credit or house opening signed by the admin`,
     [BROT_MARKETS_ERROR__ALREADY_CLOSED]: `The campaign is already closed`,
     [BROT_MARKETS_ERROR__ALREADY_INITIALIZED]: `The account already exists; the program never re-initialises one`,
@@ -1008,6 +1027,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__CREATOR_SHARE_BPS_ABOVE_CEILING]: `\`creator_share_bps\` is above \`MAX_CREATOR_SHARE_BPS\` (v1 only: since Sprint 23 the tier share, 6186)`,
     [BROT_MARKETS_ERROR__CREATOR_SHARE_NOT_DUE]: `No creator share is due: a house campaign (collect_fee takes its share for Brot), a one-sided pot, a void, a refund or a zero share`,
     [BROT_MARKETS_ERROR__CREDITS_ABOVE_CEILING]: `A tier's credits would be above its ceiling (credits_max)`,
+    [BROT_MARKETS_ERROR__CREDITS_AUTHORITY_CANNOT_JOIN]: `The credits authority key may not join or buy a ticket. Use a wallet that holds no role.`,
     [BROT_MARKETS_ERROR__CREDITS_EXPIRED]: `The creator's credits have expired`,
     [BROT_MARKETS_ERROR__CREDITS_NOT_CLOSABLE]: `The credits record still holds unexpired credits`,
     [BROT_MARKETS_ERROR__CREDITS_REVISION_MISMATCH]: `The credits record is not at the revision the grant was prepared on`,
@@ -1077,6 +1097,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__GUESS_OFF_GRID]: `The guess is off the question's grid or outside its range`,
     [BROT_MARKETS_ERROR__HOUSE_FAILURE_RELABEL]: `Under the Pyth-failure rule, this void returns everything and cannot be relabelled as an outside cause`,
     [BROT_MARKETS_ERROR__HOUSE_KIND_NOT_ALLOWED]: `House campaigns do not open in this kind (house_kinds)`,
+    [BROT_MARKETS_ERROR__HOUSE_OPENER_CANNOT_JOIN]: `The house opener key may not join or buy a ticket. Use a wallet that holds no role.`,
     [BROT_MARKETS_ERROR__ILLEGAL_TRANSITION]: `The transition is not in the table of TP 3.4.2`,
     [BROT_MARKETS_ERROR__INSTRUCTION_NOT_BUILT]: `This instruction is not built yet: it refuses every call until its sprint`,
     [BROT_MARKETS_ERROR__INVALID_CONTEST_DECISION]: `The contest decision is neither Confirm nor Void`,
@@ -1141,6 +1162,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__PAYOUT_BELOW_RENT]: `This payout would leave an empty wallet below the rent-exempt minimum: anyone may fund the wallet first`,
     [BROT_MARKETS_ERROR__PAYOUT_EXCEEDS_SNAPSHOT]: `A payout would exceed the snapshot's distributable amount`,
     [BROT_MARKETS_ERROR__PDA_MISMATCH]: `The address is not the program-derived address its seeds and bump give`,
+    [BROT_MARKETS_ERROR__PENDING_ADMIN_CANNOT_JOIN]: `The pending admin key may not join or buy a ticket. Use a wallet that holds no role.`,
     [BROT_MARKETS_ERROR__POOL_HAS_NO_SOL_SIDE]: `The pool has no wrapped-SOL side, so it has no SOL counter to read`,
     [BROT_MARKETS_ERROR__POOL_MINT_AUTHORITY_LIVE]: `The pool's token still has a mint or a freeze authority`,
     [BROT_MARKETS_ERROR__POOL_MINT_NOT_ALLOWED]: `The pool's token is a Token-2022 mint with an extension other than its name and icon, or not a mint`,
@@ -1227,6 +1249,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__TARGET_TOO_CLOSE]: `Row 3: the target is within the minimum distance of the current value`,
     [BROT_MARKETS_ERROR__TARGET_UNREACHABLE]: `Row 3: the target is out of reach (a price at or below zero, or past the far bound)`,
     [BROT_MARKETS_ERROR__TEAM_ACT_ON_OWN_CAMPAIGN]: `A key cannot judge a campaign it created: a team key's confirm, void or contest, the admin's decision`,
+    [BROT_MARKETS_ERROR__TEAM_KEY_CANNOT_JOIN]: `A team key may not join or buy a ticket. Use a wallet that holds no role.`,
     [BROT_MARKETS_ERROR__TEAM_KEY_OPENS_HOUSE]: `A team key opens only house campaigns (house_open_campaign)`,
     [BROT_MARKETS_ERROR__TEAM_KEY_OUTSIDE_REVIEW]: `The team key acts only while the campaign is InReview`,
     [BROT_MARKETS_ERROR__TEAM_SLOT_NOT_EMPTY]: `A team slot past \`team_len\` is not zero`,
@@ -1258,6 +1281,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__USDC_MINT_INVALID]: `The USDC mint is not a classic SPL Token mint of six decimals, initialized`,
     [BROT_MARKETS_ERROR__USDC_NOT_SET]: `The USDC mint is not set`,
     [BROT_MARKETS_ERROR__VOID_REASON_NOT_FOR_TEAM]: `A team key cannot void with this reason`,
+    [BROT_MARKETS_ERROR__VOUCHER_AUTHORITY_CANNOT_JOIN]: `The voucher authority key may not join or buy a ticket. Use a wallet that holds no role.`,
     [BROT_MARKETS_ERROR__VOUCHER_BELOW_MIN_ENTRY]: `The voucher holds nothing, or less than the campaign's minimum entry`,
     [BROT_MARKETS_ERROR__VOUCHER_EXPIRED]: `The voucher has expired: it is no longer spent, only reclaimed for its loader`,
     [BROT_MARKETS_ERROR__VOUCHER_FOR_ITS_LOADER]: `A voucher cannot be loaded for the key that loads it`,

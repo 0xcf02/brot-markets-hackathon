@@ -3,7 +3,7 @@
  *          the id the program declares with an upgrade authority held in memory (as `solana-test-validator
  *          --upgradeable-program` would), the sponsored SOL/USD and BTC/USD accounts kept fresh from the captured
  *          devnet bytes, and captured mainnet accounts of the other kinds written in place.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 57, lane qw: a failed step stops the surfnet; the surfnet's start can be injected, for the test)
  * Sprint:  05 (SDK and the devnet cycle), lane OPS
  *
  * The captured files are never edited: a price account is read, its publish time and posted slot changed in
@@ -90,15 +90,25 @@ export async function refreshPrices(rpc: Rpc): Promise<bigint> {
 }
 
 /** Starts the surfnet, installs the program and writes the captured accounts. */
-export async function startLocalWorld(soPath = PROGRAM_SO, slotMs = 400): Promise<LocalWorld> {
-  const surfnet = await startOfflineSurfnet(undefined, slotMs);
+export async function startLocalWorld(
+  soPath = PROGRAM_SO,
+  slotMs = 400,
+  start: typeof startOfflineSurfnet = startOfflineSurfnet, // a test passes a fake surfnet (tests/ops/world-cleanup.test.ts)
+): Promise<LocalWorld> {
+  const surfnet = await start(undefined, slotMs);
   const rpc = surfnet.rpc;
   const upgradeAuthority = await generateKeyPairSigner();
-  const programSha256 = await installProgram(rpc, upgradeAuthority.address, soPath);
-  await airdrop(rpc, upgradeAuthority.address, 10n * SOL);
-  await refreshPrices(rpc);
-  await writeFixture(rpc, "damm-sol-usdc");
-  await writeFixture(rpc, "stakepool-jitosol");
+  let programSha256: string;
+  try {
+    programSha256 = await installProgram(rpc, upgradeAuthority.address, soPath);
+    await airdrop(rpc, upgradeAuthority.address, 10n * SOL);
+    await refreshPrices(rpc);
+    await writeFixture(rpc, "damm-sol-usdc");
+    await writeFixture(rpc, "stakepool-jitosol");
+  } catch (error) {
+    surfnet.stop(); // a missing binary or a failed write must not leave the surfnet running (Sprint 57, F9)
+    throw error;
+  }
   console.log(
     `local surfnet ${surfnet.version} (offline) at ${rpc.url}; program ${PROGRAM_ID} sha256 ${programSha256}`,
   );

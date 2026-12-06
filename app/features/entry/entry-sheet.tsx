@@ -48,7 +48,7 @@ export function EntrySheet({
         : state.step === "done"
           ? DONE.title
           : state.step === "failed"
-            ? failureCopy(state.failure.key, context).title
+            ? failureCopy(state.failure.key, { ...context, programMessage: state.failure.programMessage }).title
             : "";
   const floor = state.step === "failed" && state.floorBps !== null ? perOne(BigInt(state.floorBps)) : undefined;
   // The review names its network beside the title, as long as that is not mainnet (the redesign of 2026-10-15).

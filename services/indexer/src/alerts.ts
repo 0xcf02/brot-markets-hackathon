@@ -31,6 +31,7 @@ export type AlertKind =
   | "switch_changed"
   | "voucher_reclaimed_off"
   | "unknown_event"
+  | "event_ahead_of_build"
   | "undecodable_event"
   | "void_class_mismatch"
   | "cake_unreadable";

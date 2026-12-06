@@ -75,17 +75,26 @@ describe("a skipped event recorded", () => {
     }
   });
 
-  test("a release that reads the event stores it at its next start, with no rebuild", async () => {
+  test("a release that reads the event stores it at its next start, with no rebuild (the file an older mainnet release left)", async () => {
     const size = EVENTS.find((e) => e.discriminator === 64)!.decoder.fixedSize;
     const pot = rawEvent(64, new Array(size).fill(0));
     const script: Script = { txs: [txOf("a", 10, [opened(C)]), rawTx("b", 11, [pot])] };
     const store = openStore(":memory:");
-    expect((await setup(script, { cluster: "mainnet", store }).ingest.refresh()).unknown).toBe(1);
+    // Before Sprint 57 a mainnet indexer skipped 64 as `not-on-cluster`: its file held that row, the signature done and no event.
+    // Read once as this release reads it, then put back as the older one left it.
+    await setup(script, { cluster: "mainnet", store }).ingest.refresh();
+    const signature = script.txs[1]!.transaction.signatures[0]!;
+    store.db.run("DELETE FROM events WHERE name = 'PotCancelled'");
+    store.db.run(
+      `INSERT INTO skipped_events (signature, ix_index, inner_index, slot, ord, discriminator, length, why, campaign, seq)
+       VALUES (?, 0, 0, 11, 0, 64, ?, 'not-on-cluster', '', NULL)`,
+      [signature, size + 2],
+    );
     const names = () =>
       (store.db.query("SELECT name FROM events ORDER BY slot").all() as { name: string }[]).map((r) => r.name);
     expect(names()).toEqual(["CampaignOpened"]);
-    // The same file, read by a build that knows the event (devnet's lists hold 64 `PotCancelled`).
-    const r = await setup(script, { cluster: "devnet", store }).ingest.refresh();
+    // The same file, started by this release (a mainnet one, which now reads 64): the row is forgotten, the event stored.
+    const r = await setup(script, { cluster: "mainnet", store }).ingest.refresh();
     expect([r.unknown, names()]).toEqual([0, ["CampaignOpened", "PotCancelled"]]);
     expect(store.db.query("SELECT count(*) AS n FROM skipped_events").get()).toEqual({ n: 0 });
   });
