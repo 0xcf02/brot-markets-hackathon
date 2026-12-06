@@ -55,7 +55,7 @@ export function hoursAt(a: {
 }): Issue[] {
   const hours = windowedHours(a.cluster, a.kind, a.feedHex);
   if (hours === null) return [];
-  // The SDK refuses the window on every cluster since Sprint 56 (the mainnet program does not have it), so the refusal carries its row everywhere.
+  // The SDK refuses the window on every cluster since Sprint 56, and the mainnet program enforces it since Sprint 57 (A1), so the refusal carries its row everywhere.
   const issue = (place: Issue["place"], words: HoursWords, window: boolean): Issue => ({
     place,
     level: "refuse",

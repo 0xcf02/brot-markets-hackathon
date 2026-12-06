@@ -1,9 +1,10 @@
 /**
- * Purpose: the compute-unit limit an opening asks for (Sprint 56, item 10 [FD 2026-12-04, "SDK pede limite + 57"]). `require_listed`
- *          (programs/brot-markets/src/feeds.rs) decodes the compiled list's hex entries one by one, so an opening's cost grows with the feed's
- *          place in the list: Surfpool measured SOL, the fourth entry, at 35,873 units, JitoSOL, the 28th, at 112,566, and gold, the last, over
- *          the 200,000 a transaction gets by default (`ProgramFailedToComplete`, "exceeded CUs meter"). An opening built by this SDK goes with a
- *          `SetComputeUnitLimit` of `OPENING_COMPUTE_UNITS`, so the cost no longer depends on which feed it names. The limit sets no price:
+ * Purpose: the compute-unit limit an opening asks for (Sprint 56, item 10 [FD 2026-12-04, "SDK pede limite + 57"]). Before Sprint 57's
+ *          A3, `require_listed` (programs/brot-markets/src/feeds.rs) decoded the compiled list's hex entries one by one, so an opening's cost
+ *          grew with the feed's place in the list: Surfpool measured SOL, the fourth entry, at 35,873 units, JitoSOL, the 28th, at 112,566, and
+ *          gold, the last, over the 200,000 a transaction gets by default (`ProgramFailedToComplete`, "exceeded CUs meter"). Since A3 the list is
+ *          compile-time bytes and a binary search, and the greatest opening measures 45,010 on mainnet, so the cost no longer depends on which
+ *          feed an opening names. An opening built by this SDK still goes with a `SetComputeUnitLimit` of `OPENING_COMPUTE_UNITS`. The limit sets no price:
  *          a priority fee is the caller's own, bounded by the summary (./summary-budget.ts), and the limit alone costs nothing.
  * Version: 0.1.2 (Sprint 57: the measurement after A3, comments only; 0.1.1, the credit and the house opening measured, a wider greatest)
  * Sprint:  56 (lane qc); 57 (lane qp)

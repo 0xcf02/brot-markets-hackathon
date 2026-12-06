@@ -1,8 +1,9 @@
 /**
  * Purpose: the compute units of an opening on EVERY listed feed, on both binaries (Sprint 56, item 10 [FD 2026-12-04, "SDK pede limite + 57"]):
- *          `require_listed` (feeds.rs) decodes the compiled list's hex entries one by one, so an opening's cost grows with the feed's place in the
- *          list (Surfpool measured SOL, the fourth entry, at 35,873 units, JitoSOL, the 28th, at 112,566, and gold, the 63rd and last, over the
- *          transaction's default 200,000). The three instructions that run it (`flow::asked`: `user_open_campaign`, `user_open_with_credit` and
+ *          Before Sprint 57's A3, `require_listed` (feeds.rs) decoded the compiled list's hex entries one by one, so an opening's cost grew with the
+ *          feed's place in the list (Surfpool measured SOL, the fourth entry, at 35,873 units, JitoSOL, the 28th, at 112,566, and gold, the 63rd
+ *          and last, over the transaction's default 200,000); since A3 the list is compile-time bytes and a binary search, and the cost is flat
+ *          (the greatest, 45,010 on mainnet, stays under 100,000). The three instructions that run it (`flow::asked`: `user_open_campaign`, `user_open_with_credit` and
  *          `house_open_campaign`) each open every listed feed as a price campaign, in SOL and in USDC, on the devnet binary (`target/deploy`,
  *          devnet's 18 feeds, kinds 0 and 8) and, when `target/mainnet/brot_markets.so` is built (`cargo build-sbf --no-default-features
  *          --features mainnet`), on the mainnet binary (its 64, kind 0: the build never opens kind 8), under a 1.4 million limit so none fails on
@@ -172,7 +173,7 @@ describe("an opening on every listed feed stays under the SDK's compute-unit lim
   }
 
   test("the SDK's limit is the greatest measured plus its margin, and below the transaction's maximum", () => {
-    expect(OPENING_COMPUTE_UNITS).toBeGreaterThan(200_000); // the default a gold opening exceeds
+    expect(OPENING_COMPUTE_UNITS).toBeGreaterThan(200_000); // the limit keeps its margin above the default 200,000, though no opening needs it since A3 (greatest 45,010)
     expect(OPENING_COMPUTE_UNITS).toBeLessThanOrEqual(1_400_000);
   });
 });
