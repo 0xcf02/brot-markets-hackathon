@@ -5,7 +5,7 @@
  *          team keys, the three roles each on its own key, a fee recipient of its own, vouchers valid for a day, and
  *          the real USDC mint (its captured mainnet bytes) set by the admin; then the flips, each planned by the same
  *          planner as scripts/deploy/switch-flip.ts and sent with the admin's key, and the refusals it checks.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 57, lane qw: a failed step stops the surfnet; the world's start can be injected, for the test)
  * Sprint:  37 (V1 switch-on), lane s37c
  *
  * Nothing reaches any cluster: the surfnet has no datasource, and the rehearsal runs inside `isolateOrExit`'s namespace.
@@ -72,8 +72,12 @@ export async function wallet(w: SwitchWorld, sol: bigint, usdc?: bigint): Promis
 }
 
 /** `binary`: the devnet build (target/deploy, deploy/devnet's file) or the `mainnet` feature build (target/mainnet, deploy/mainnet's file). */
-export async function startSwitchWorld(slotMs?: number, binary: "devnet" | "mainnet" = "devnet"): Promise<SwitchWorld> {
-  const world = await startLocalWorld(binary === "mainnet" ? "target/mainnet/brot_markets.so" : undefined, slotMs);
+export async function startSwitchWorld(
+  slotMs?: number,
+  binary: "devnet" | "mainnet" = "devnet",
+  start: typeof startLocalWorld = startLocalWorld, // a test passes a fake world (tests/ops/world-cleanup.test.ts)
+): Promise<SwitchWorld> {
+  const world = await start(binary === "mainnet" ? "target/mainnet/brot_markets.so" : undefined, slotMs);
   try {
     return await prepareWorld(world, binary);
   } catch (error) {

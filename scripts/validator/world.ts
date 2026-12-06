@@ -3,7 +3,7 @@
  *          the id the program declares with an upgrade authority held in memory (as `solana-test-validator
  *          --upgradeable-program` would), the sponsored SOL/USD and BTC/USD accounts kept fresh from the captured
  *          devnet bytes, and captured mainnet accounts of the other kinds written in place.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 57, lane qw: a failed step stops the surfnet; the surfnet's start can be injected, for the test)
  * Sprint:  05 (SDK and the devnet cycle), lane OPS
  *
  * The captured files are never edited: a price account is read, its publish time and posted slot changed in
@@ -90,8 +90,12 @@ export async function refreshPrices(rpc: Rpc): Promise<bigint> {
 }
 
 /** Starts the surfnet, installs the program and writes the captured accounts. */
-export async function startLocalWorld(soPath = PROGRAM_SO, slotMs = 400): Promise<LocalWorld> {
-  const surfnet = await startOfflineSurfnet(undefined, slotMs);
+export async function startLocalWorld(
+  soPath = PROGRAM_SO,
+  slotMs = 400,
+  start: typeof startOfflineSurfnet = startOfflineSurfnet, // a test passes a fake surfnet (tests/ops/world-cleanup.test.ts)
+): Promise<LocalWorld> {
+  const surfnet = await start(undefined, slotMs);
   const rpc = surfnet.rpc;
   const upgradeAuthority = await generateKeyPairSigner();
   let programSha256: string;
