@@ -38,7 +38,7 @@
     "self-test": "node scripts/os-self-test.js",
     "codemap": "node scripts/codemap.js",
     "prepare": "git config core.hooksPath .husky || echo \"git hooks not installed (not a git repository?)\"",
-    "lint:sdk": "bunx --bun depcruise packages/sdk/src services --config .dependency-cruiser.cjs && tsc -p packages/sdk --noEmit && bun scripts/sdk-portability.ts"
+    "lint:sdk": "bunx --bun depcruise packages/sdk/src services app --config .dependency-cruiser.cjs && tsc -p packages/sdk --noEmit && bun scripts/sdk-portability.ts"
   },
   "devDependencies": {
     "@anchor-lang/core": "^1.2.0",

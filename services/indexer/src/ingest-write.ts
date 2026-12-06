@@ -34,7 +34,7 @@ import {
   type RpcTransaction,
 } from "@brot/sdk/read";
 
-import { readEvents, type UnknownEvent } from "../../keeper/src/unknown-events";
+import { readEvents, type AheadEvent, type UnknownEvent } from "../../keeper/src/unknown-events";
 import { cakeCreateData } from "./cake-content";
 import { campaignOf } from "./cake-events";
 import { jsonOf, rawOf } from "./codec";
@@ -122,7 +122,14 @@ function tokenWriter(store: Store) {
  * What one signature's write did: the campaigns it touched and the events it skipped as unknown; or, when an event of
  * it is undecodable (an enum value no variant names), nothing written and the campaigns it freezes (`frozen`).
  */
-export type Written = { touched: Set<string>; unknown: UnknownEvent[]; undecodable: UnknownEvent[]; frozen: string[] };
+export type Written = {
+  touched: Set<string>;
+  unknown: UnknownEvent[];
+  undecodable: UnknownEvent[];
+  frozen: string[];
+  /** Sprint 57: events stored that the build lacks (a mainnet indexer meeting an upgraded program); never on devnet. */
+  ahead: AheadEvent[];
+};
 
 /** A writer over `store` for `cluster`'s build, with the Crumbs cutoff `netFrom`; each call writes one signature. */
 export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFrom: number | null = null) {
@@ -138,7 +145,7 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
   );
   const writeTokens = tokenWriter(store);
   return async function write(p: Pending, tx: RpcTransaction): Promise<Written> {
-    const { events, unknown, undecodable } = readEvents(tx, cluster);
+    const { events, unknown, undecodable, ahead } = readEvents(tx, cluster);
     if (undecodable.length > 0) {
       // The hard error stays the data's (section 15): nothing of this signature is written, and only the campaigns it
       // touches are frozen, its own events' and the undecodable ones' (their conventional campaign, trusted only when
@@ -148,7 +155,7 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
         (c): c is string => c !== null && keys.has(c),
       );
       store.tx(() => recordSkipped(store.db, p, undecodable, frozen));
-      return { touched: new Set(), unknown, undecodable, frozen };
+      return { touched: new Set(), unknown, undecodable, frozen, ahead: [] };
     }
     const tokens = await tokenRows(tx, events);
     const potCakes = await potCakesOf(events);
@@ -194,6 +201,6 @@ export function signatureWriter(store: Store, cluster: Cluster = "devnet", netFr
     });
     // A pot is no campaign: it is projected as a subject, and only listed as touched for the ingest's gap check.
     for (const s of subjects.values()) if (s.kind === "pot") touched.add(s.key);
-    return { touched, unknown, undecodable, frozen: [] };
+    return { touched, unknown, undecodable, frozen: [], ahead };
   };
 }

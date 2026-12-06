@@ -33,7 +33,7 @@
 import { createRpcCalls, rpcFor } from "@brot/sdk/read";
 
 import { createAlerter } from "../../keeper/src/alert";
-import { unknownDetail, unknownKey } from "../../keeper/src/unknown-events";
+import { aheadDetail, aheadKey, unknownDetail, unknownKey } from "../../keeper/src/unknown-events";
 import { loadApiConfig } from "./config";
 import { createCrumbsProxy } from "./crumbs-proxy";
 import { createEdge } from "./edge";
@@ -82,6 +82,8 @@ const history = createHistory(config.historyRpcUrl ? rpcFor(config.historyRpcUrl
     void alerter.alert(u.why === "undecodable" ? "undecodable_event" : "unknown_event", unknownKey(u), {
       ...unknownDetail(u, config.build),
     }),
+  // Sprint 57 (A4): the API cannot be set to mainnet yet (config.ts), so this is the notice it will raise on that day.
+  onAhead: (a) => void alerter.alert("event_ahead_of_build", aheadKey(a), { ...aheadDetail(a, config.build) }),
 });
 const historyGate = createHistoryGate({ mark: snapshots.mark });
 const ticks = createTicks();

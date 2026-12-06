@@ -26,7 +26,7 @@ export const indexerBuild = (raw: string | undefined): Cluster =>
   clusterFromName(raw?.trim() === "local" ? undefined : raw?.trim());
 
 export type IndexerConfig = {
-  /** The program build the indexer reads (Sprint 46): the events its cluster's list knows. */
+  /** The program build the indexer is set for (Sprint 46). Since Sprint 57 (A4) it reads the events and P-1's byte of both builds, whatever this says; the build still names the feed list. */
   cluster: Cluster;
   /** The Crumbs netting's cutoff, Unix seconds; null (unset): today's rule everywhere (crumbs-net.ts). */
   crumbsNetFrom: number | null;

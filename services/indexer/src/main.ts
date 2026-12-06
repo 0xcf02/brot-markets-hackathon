@@ -19,10 +19,10 @@
 import { createRpcCalls, rpcFor } from "@brot/sdk/read";
 
 import { describeWithStack, installRedactingHandler } from "../../keeper/scripts/redact-errors";
-import { unknownDetail, unknownKey } from "../../keeper/src/unknown-events";
+import { aheadDetail, aheadKey, unknownDetail, unknownKey } from "../../keeper/src/unknown-events";
 import { cakeUnreadableAlert, createAlerter, creatorEntryWatch } from "./alerts";
 import { serveApi } from "./api/server";
-import { clusterStampOf } from "./cluster";
+import { checkClusterStamp, clusterStampOf } from "./cluster";
 import { loadIndexerConfig } from "./config";
 import { stampCutoff } from "./db/cutoff";
 import { openStore, stampGenesis } from "./db/store";
@@ -43,7 +43,10 @@ const config = loadIndexerConfig();
 const store = openStore(config.dbPath);
 const calls = createRpcCalls(); // round 3: one `rpc-minute` line a minute, the calls by method
 const rpc = rpcFor(config.rpcUrl, calls);
-stampGenesis(store, await clusterStampOf(rpc, config.timeoutMs));
+const stamp = await clusterStampOf(rpc, config.timeoutMs);
+// Sprint 57 (A4's early sign): the RPC must be the cluster INDEXER_CLUSTER names, before the file is stamped or a row written.
+checkClusterStamp(stamp, process.env.INDEXER_CLUSTER);
+stampGenesis(store, stamp);
 // Sprint 46's fix round: the Crumbs cutoff is pinned to the file; an environment that disagrees stops the start.
 stampCutoff(store, config.crumbsNetFrom);
 const partners = createPartners(config.partnersFile);
@@ -58,7 +61,7 @@ backfillPots(
       ...{ pot, stage: "backfill", error: error instanceof Error ? error.name : "error" }, // the name only, never a message
     }),
 );
-// Sprint 46 (lane qs): an event the cluster's build does not know is skipped, alerted once per kind of it, and the
+// Sprint 46 (lane qs): an event the SDK does not decode is skipped, alerted once per kind of it, and the
 // ingest goes on; an undecodable one parks its signature and freezes its campaigns; the Crumbs netting applies from
 // its cutoff only; a live campaign's P-1 byte that the events did not rebuild is alerted.
 const ingest = createIngest(rpc, store, {
@@ -68,6 +71,8 @@ const ingest = createIngest(rpc, store, {
     void alerter.alert(u.why === "undecodable" ? "undecodable_event" : "unknown_event", unknownKey(u), {
       ...unknownDetail(u, config.cluster),
     }),
+  // Sprint 57 (A4): a mainnet-configured indexer reads an upgraded program's events; one notice per discriminator, the event stored.
+  onAhead: (a) => void alerter.alert("event_ahead_of_build", aheadKey(a), { ...aheadDetail(a, config.cluster) }),
   onP1Mismatch: (m) => void alerter.alert("void_class_mismatch", m.address, { ...m }),
 });
 const feeds = createFeedRecorder(rpc, store, config.timeoutMs);

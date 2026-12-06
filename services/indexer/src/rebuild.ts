@@ -18,7 +18,7 @@
 import { existsSync } from "node:fs";
 import { rpcFor, type SolanaRpc } from "@brot/sdk/read";
 
-import { clusterStampOf } from "./cluster";
+import { checkClusterStamp, clusterStampOf } from "./cluster";
 import { indexerBuild } from "./config";
 import { netCutoffOf } from "./crumbs-net";
 import { cutoffOf, stampCutoff } from "./db/cutoff";
@@ -75,6 +75,7 @@ if (import.meta.main) {
   const crumbsNetFrom = netCutoffOf(process.env.INDEXER_CRUMBS_NET_FROM);
   if (liveFile) checkCutoffAgainst(liveFile, crumbsNetFrom);
   const stamp = await clusterStampOf(rpc);
+  checkClusterStamp(stamp, process.env.INDEXER_CLUSTER); // Sprint 57: a rebuild reads the cluster the live indexer is set for
   const { store, refreshes, complete, last } = await rebuild(rpc, path, { stamp, cluster, crumbsNetFrom });
   console.log(JSON.stringify({ event: "rebuilt", refreshes, complete, skipped: last.skipped, gaps: last.gaps.length }));
   store.close();

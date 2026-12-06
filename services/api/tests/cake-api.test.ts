@@ -2,10 +2,10 @@
  * Purpose: the read API and the Cake (QUESTION-FORMATS-SPEC 1.0.3 sections 7.9 and 9; Sprint 47, lane qs), with no
  *          cluster: the history keeps each `CakeCreated` on the devnet build (its flags name a house demonstration) and
  *          no other Cake event; the leaderboard leaves a house demonstration out, by the indexer's own filter, while
- *          the same campaign without the flag scores; the mainnet build skips the Cake's events and alerts each; and the
- *          indexer's Cake route is forwarded. Transactions from the indexer's fake chain (services/indexer/tests).
- * Version: 0.1.0
- * Sprint:  47 (lane qs)
+ *          the same campaign without the flag scores; a mainnet-configured API reads the Cake's events ahead of the program (Sprint 57's
+ *          A4), as the devnet one does, and names each ahead of its build (`onAhead`); and the indexer's Cake route is forwarded. Transactions from the indexer's fake chain (services/indexer/tests).
+ * Version: 0.2.0 (Sprint 57: the mainnet read-ahead; 0.1.0)
+ * Sprint:  47 (lane qs); 57
  */
 import { describe, expect, test } from "bun:test";
 import { pointsTable, SettleMode, type RpcTransaction, type SolanaRpc } from "@brot/sdk/read";
@@ -73,17 +73,18 @@ describe("the read API and the Cake", () => {
     expect(leaderboardOf(history, SNAP, { limit: 10, offset: 0 }, lines).rule).not.toContain("house demonstrations"); // bit 19 off (the fix round, L6)
   });
 
-  test("the mainnet build skips the Cake's events and alerts each", async () => {
+  test("a mainnet-configured API reads the Cake's events ahead of the program, as the devnet one does (Sprint 57, A4)", async () => {
     const seen: UnknownEvent[] = [];
-    const history = createHistory(chainOf(TXS), { cluster: "mainnet", onUnknown: (u) => void seen.push(u) });
+    const ahead: number[] = [];
+    const history = createHistory(chainOf(TXS), {
+      ...{ cluster: "mainnet", onUnknown: (u) => void seen.push(u) },
+      onAhead: (a) => void ahead.push(a.discriminator),
+    });
     await history.refresh();
-    expect(seen.map((u) => [u.discriminator, u.why, u.campaign])).toEqual([
-      [45, "not-on-cluster", DEMO],
-      [51, "not-on-cluster", DEMO],
-      [45, "not-on-cluster", PLAIN],
-      [51, "not-on-cluster", PLAIN],
-    ]);
-    expect(history.events().some((e) => e.name.startsWith("Cake"))).toBe(false);
+    expect(seen).toEqual([]);
+    expect([...new Set(ahead)].sort()).toEqual([45, 51]); // the Cake's events the TXS carry, beyond the mainnet build
+    const names = history.events().map((e) => e.name);
+    expect(names.filter((n) => n.startsWith("Cake"))).toEqual(["CakeCreated", "CakeCreated"]);
   });
 
   test("the indexer's Cake route is forwarded, and nothing beside it", () => {

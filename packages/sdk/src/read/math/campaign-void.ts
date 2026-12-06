@@ -6,8 +6,8 @@
  *          copied P-1's switch at 1, a Pyth failure is a house failure, `StaleFeed` on kinds 0 and 8 and
  *          `UnreadableAccount` on kind 0, so Brot's opening fee goes back; any other reason, and a campaign holding 0,
  *          keeps `VoidClass::of` (./void.ts).
- * Version: 0.3.0 (the Sprint 54 train's fix round: a house Cake's `UnreadableAccount`, D54-13; 0.2.0, Sprint 47: kind 19's arm and `relabelRefused`; 0.1.0, Sprint 45)
- * Sprint:  45 (lane qw: P-1 in the SDK [FD 2026-10-26; FD 2026-11-17, page 4 option 2]); 47
+ * Version: 0.4.0 (Sprint 57: a read mode for the services, A4; 0.3.0, the Sprint 54 train's fix round: a house Cake's `UnreadableAccount`, D54-13; 0.2.0, Sprint 47: kind 19's arm and `relabelRefused`; 0.1.0, Sprint 45)
+ * Sprint:  45 (lane qw: P-1 in the SDK [FD 2026-10-26; FD 2026-11-17, page 4 option 2]); 47; 57 (lane qs)
  *
  * Per cluster, as the program's `cfg` lines build it (../clusters.ts, `readsPriceFailureByte`): the devnet build
  * compiles both files under `question-formats`; the mainnet build compiles neither, so it classes by the reason alone
@@ -17,7 +17,8 @@
  */
 import type { Campaign } from "../../idl/generated/accounts";
 import { Origin, ReaderKind, VoidReason } from "../../idl/generated/types";
-import { CLUSTERS, type Cluster } from "../clusters";
+import type { Cluster } from "../clusters";
+import { appliesPriceFailureByte, type ReadMode } from "../clusters-read";
 import { voidClassOf, type VoidClass } from "./void";
 
 /** Where P-1's byte lies in the 1,024-byte account: the first byte of the reserve (`PRICE_FAILURE_HOUSE_OFFSET`). */
@@ -27,8 +28,11 @@ export const PRICE_FAILURE_HOUSE_OFFSET = 765;
 export type VoidClassInput = Pick<Campaign, "kind" | "voidReason" | "reserved" | "origin">;
 
 /** P-1: a Pyth failure is a house failure on this campaign (its opening copied the switch at 1), where the build reads it. */
-export const priceFailureHouse = (c: Pick<Campaign, "reserved">, cluster: Cluster = "devnet"): boolean =>
-  CLUSTERS[cluster].readsPriceFailureByte && c.reserved[0] === 1;
+export const priceFailureHouse = (
+  c: Pick<Campaign, "reserved">,
+  cluster: Cluster = "devnet",
+  mode: ReadMode = "offer",
+): boolean => appliesPriceFailureByte(cluster, mode) && c.reserved[0] === 1;
 
 /**
  * Whether `reason` is Pyth's failure on a campaign of `kind` (`is_pyth_failure`): Pyth's sponsored account stale at the
@@ -64,10 +68,16 @@ export const relabelRefused = (c: VoidClassInput, reason: VoidReason, cluster: C
 /**
  * The class of the campaign's stored void reason (`campaign_void_class`); `null` for `None`, which is not a void. A
  * campaign holding 1 turns a Pyth failure into a house failure (P-1); any other reason, or a campaign holding 0, is
- * `voidClassOf`'s, which throws on a reason no variant names, as the program's `try_from` refuses it.
+ * `voidClassOf`'s, which throws on a reason no variant names, as the program's `try_from` refuses it. A SERVICE passes
+ * `mode` `"read"` (Sprint 57, A4): it reads the byte whatever build the cluster runs now, so an upgrade of the program
+ * finds it already reading; the site and the summary keep the default, the build's own list.
  */
-export function campaignVoidClass(c: VoidClassInput, cluster: Cluster = "devnet"): VoidClass | null {
-  if (priceFailureHouse(c, cluster) && isPythFailure(c.kind, c.voidReason)) return "HouseFailure";
-  if (CLUSTERS[cluster].readsPriceFailureByte && isHouseCakeUnreadable(c, c.voidReason)) return "HouseFailure";
+export function campaignVoidClass(
+  c: VoidClassInput,
+  cluster: Cluster = "devnet",
+  mode: ReadMode = "offer",
+): VoidClass | null {
+  if (priceFailureHouse(c, cluster, mode) && isPythFailure(c.kind, c.voidReason)) return "HouseFailure";
+  if (appliesPriceFailureByte(cluster, mode) && isHouseCakeUnreadable(c, c.voidReason)) return "HouseFailure";
   return voidClassOf(c.voidReason);
 }

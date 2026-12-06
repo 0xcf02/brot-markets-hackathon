@@ -41,6 +41,7 @@ export function servicesOf(dir: string, world: World, keeperMode: "resolve" | "s
       env: {
         ...{ INDEXER_RPC_URL: RPC_URL, INDEXER_WS_URL: `ws://127.0.0.1:${PORTS.ws}`, INDEXER_DB_PATH: indexerDb },
         ...{ INDEXER_POLL_MS: "2000", INDEXER_FEED_POLL_MS: "5000", INDEXER_API_HOST: "127.0.0.1" },
+        INDEXER_CLUSTER: "local", // Sprint 57: the start refuses an RPC that is not the cluster named (unset means devnet)
         ...{ INDEXER_API_PORT: String(PORTS.indexer), INDEXER_ADMIN_TOKEN: tokens.indexer },
       },
     },

@@ -5,8 +5,8 @@
  *          Codama client's error module (it reads `process.env`); the indexer, the relay and, since Sprint 31,
  *          the ledger service import only the read half. `bun run lint:sdk` runs it, with the SDK's own
  *          typecheck for DOM and Node globals.
- * Version: 0.1.2 (Sprint 31: the ledger service under the read-only rule)
- * Sprint:  05 (SDK); 31
+ * Version: 0.1.3 (Sprint 57: the read list kept from tx and the app; 0.1.2, Sprint 31: the ledger service under the read-only rule)
+ * Sprint:  05 (SDK); 31; 57
  *
  * The rules see direct imports. That is why `read` and `tx` may not import `schemas` at all: through it, zod
  * would reach them one step removed. tests/sdk/boundaries.test.ts plants one violation of each rule in a
@@ -70,6 +70,15 @@ module.exports = {
       severity: "error",
       from: { path: "^services/(indexer|rpc|ledger)/" },
       to: { path: "^packages/sdk/src/tx/" },
+    },
+    {
+      name: "tx-and-app-never-import-the-read-list",
+      comment:
+        "The services' read list (what a decoder reads, the union of both builds, Sprint 57 A4) must never reach a send or the site: " +
+        "the transaction half and the app follow the build's own list (clusters.ts). Services import it as @brot/sdk/service-read.",
+      severity: "error",
+      from: { path: "^(packages/sdk/src/tx/|app/)" },
+      to: { path: "^packages/sdk/src/read/clusters-read\\.ts$" },
     },
     {
       name: "sdk-no-circular",

@@ -104,16 +104,23 @@ QUESTION-FORMATS-SPEC 1.0.2 sections 7.6, 7.10, 9, 15 and 18. The schema stays a
 `skipped_events`, is additive, created at the first writable open of an existing file [PROP], so the release needs no
 rebuild.
 
-- **Unknown events** (`src/ingest-write.ts`, the reader in `services/keeper/src/unknown-events.ts`): only the events
-  that the build named by `INDEXER_CLUSTER` knows are stored (the SDK's `clusterFromName`, devnet unless set, `local`
-  the devnet build; a mistyped name stops the start). Any other event of the program (a discriminator the SDK does not
-  list, a size it does not know, a devnet event on a mainnet indexer) is skipped, recorded in `skipped_events` (where,
+- **Unknown events** (`src/ingest-write.ts`, the reader in `services/keeper/src/unknown-events.ts`): every event the SDK
+  decodes is stored, on either cluster (Sprint 57's A4, "services first": the SDK's read list is the union of both
+  builds', so a mainnet indexer reads the question expansion's events before the program is upgraded; `INDEXER_CLUSTER`,
+  through the SDK's `clusterFromName`, devnet unless set, `local` the devnet build, still names the build, whose feed list
+  and offer list apply, and a mistyped name stops the start). An event the build's own list lacks, which only a mainnet
+  indexer can meet, is stored and raises one `event_ahead_of_build` notice per discriminator. Any event the SDK does not
+  decode (a discriminator it does not list, a size it does not know) is skipped, recorded in `skipped_events` (where,
   its discriminator and size, and the campaign and `seq` it names at the place every campaign event opens with),
   counted in the refresh line (`unknown`) and alerted (`unknown_event`, below), and the ingest goes on. A hole in a
   campaign's `seq`s that a recorded skipped event fills is explained, not a gap, and never listed again; any other gap
   whose listing queued nothing is listed again on a back-off, 15 s doubling to 6 hours [PROP] (`src/gaps.ts`). At its
-  first refresh, the indexer reads again every signature whose skipped events its build now reads (a release that
-  knows them), so no rebuild is needed.
+  first refresh, the indexer reads again every signature whose skipped events it now reads (a release that
+  knows them, or a row an older release left as `not-on-cluster`, a reason no release since Sprint 57 produces), so no
+  rebuild is needed. **A start check** (`src/cluster.ts`, Sprint 57): the RPC's genesis hash must be the cluster
+  `INDEXER_CLUSTER` names (the keeper's table and error; unset is devnet; `local` accepts a local validator or a Surfpool
+  fork and refuses both real clusters), checked before the file is stamped; a mismatch stops the start naming the
+  variable and never the URL. The rebuild command makes the same check.
 - **Undecodable events** (`src/parking.ts`): a known event whose enum value no variant names never stops the indexer.
   Its signature is parked and nothing of it is written; only the campaigns it touches freeze (`frozen` in the refresh
   line; such a campaign reads as a gap, so its bakers' statements are held), a later signature that touches one waits
@@ -126,8 +133,9 @@ rebuild.
   10, `VoidReason` 9 `ExponentChanged`, all by name.
 - **P-1** (`src/void-class.ts`): a void's class in the admin panel's pending fees and in the KPIs is the SDK's
   `campaignVoidClass` with P-1's byte as the opening copied it, rebuilt from the last `ConfigChanged` before its
-  `CampaignOpened` (the formats section's `price_failure_house`, for kinds 0 and 8), for the build `INDEXER_CLUSTER`
-  names (the admin route and the KPI export read it too). The KPIs' house failures now also count `PoolTooQuiet` and
+  `CampaignOpened` (the formats section's `price_failure_house`, for kinds 0 and 8), read on every cluster since
+  Sprint 57 (the SDK's read mode, so a mainnet upgrade finds it applied; today's mainnet program writes no formats
+  section, so its openings rebuild as 0 and every class is as before) (the admin route and the KPI export read it too). The KPIs' house failures now also count `PoolTooQuiet` and
   `ExponentChanged`, which the file's own two-reason set left out: a reporting change, the program's rule
   (`math/void.rs`). A stored kind or reason no variant names is left out of the pending fees and logged
   (`admin-pending-refused`), never swallowed.
@@ -154,7 +162,7 @@ has tables and routes of its own, all additive (a schema-5 file gains them at it
   and are one record, `events.subject` = the pot (`campaign` null), so the pot and its Cake are one gap check
   (`src/gaps.ts`, split at each `PotOpened`: a closed pot's address is opened again). An unknown pot event is skipped and
   alerted as any other; an undecodable one freezes its pot (its address is the conventional campaign at bytes 2 to 34);
-  the mainnet build skips them all.
+  a mainnet-configured indexer reads them all ahead of the program (Sprint 57, A4), raising `event_ahead_of_build` once.
 - **A held payout is the pot's** (`src/pot-reserved.ts`): a `PayoutReserved` names the pot in its `campaign` field and takes
   the pot's next `seq`, so it is stored under the pot (`campaign` null, `events.subject` the pot) once a `PotOpened` is
   stored for the address or comes in the same transaction, and a reserve stored before its pot's opening is adopted when
@@ -283,10 +291,16 @@ planned is an incident within the hour.
 Both config alerts judge only events the file did not hold when the indexer started; on a new or rebuilt file, only
 events at most 15 minutes older than the start (`src/config-watch.ts`), so a rebuild raises no past flip again.
 
-**`unknown_event`: an event the indexer's build does not know was skipped** (Sprint 46, lane qs; `src/ingest.ts`).
-The line names the `cluster`, the event's `discriminator`, its size in `bytes`, `why` (`not-decoded` or
-`not-on-cluster`) and where the first one was seen; one line per kind of it in each 15-minute window. _Who acts, how,
-by when:_ `deploy/vps/runbooks/unknown-event.md` (the keeper and the read API raise it too).
+**`unknown_event`: an event the SDK does not decode was skipped** (Sprint 46, lane qs; `src/ingest.ts`).
+The line names the `cluster`, the event's `discriminator`, its size in `bytes`, `why` (`not-decoded`; `not-on-cluster`
+is no longer produced since Sprint 57, older files only hold such rows) and where the first one was seen; one line per kind
+of it in each 15-minute window. _Who acts, how, by when:_ `deploy/vps/runbooks/unknown-event.md` (the keeper and the read
+API raise it too).
+
+**`event_ahead_of_build`: an event was read and stored that the indexer's build lacks** (Sprint 57's fix round; `src/ingest.ts`,
+`src/main.ts`). Only a mainnet-configured indexer can raise it (the question expansion's events, 45 and up). The line names
+the `cluster`, the `discriminator`, `event_name` and the first `signature`; one line per discriminator in each 15-minute
+window. Nothing was skipped. _Who acts, how, by when:_ `deploy/vps/runbooks/event-ahead-of-build.md`.
 
 **`undecodable_event`: a known event did not decode** (Sprint 46's fix round; `src/parking.ts`). The same fields, `why`
 `undecodable`, and the campaign and `seq` it names; its signature is parked and its campaigns frozen. _Who acts, how, by

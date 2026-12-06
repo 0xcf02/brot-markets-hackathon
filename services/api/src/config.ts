@@ -39,7 +39,7 @@ export type ApiConfig = {
   cluster: "devnet" | "local";
   /**
    * Sprint 46: the program build the API reads, by the SDK's one mapper (`clusterFromName`): devnet's for both names,
-   * since a local cluster runs the default build (`bun run build:program`) [PROP]; its events are the ones kept.
+   * since a local cluster runs the default build (`bun run build:program`) [PROP]. Its feed list follows the build; since Sprint 57 (A4) the events it keeps are those of both builds (the SDK's read list).
    */
   build: Cluster;
   /** At most this many program transactions read per refresh for the leaderboard (Sprint 13). */
