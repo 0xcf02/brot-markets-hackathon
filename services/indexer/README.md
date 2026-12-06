@@ -300,7 +300,7 @@ API raise it too).
 **`event_ahead_of_build`: an event was read and stored that the indexer's build lacks** (Sprint 57's fix round; `src/ingest.ts`,
 `src/main.ts`). Only a mainnet-configured indexer can raise it (the question expansion's events, 45 and up). The line names
 the `cluster`, the `discriminator`, `event_name` and the first `signature`; one line per discriminator in each 15-minute
-window. Nothing was skipped. _Who acts, how, by when:_ the same runbook, its last section.
+window. Nothing was skipped. _Who acts, how, by when:_ `deploy/vps/runbooks/event-ahead-of-build.md`.
 
 **`undecodable_event`: a known event did not decode** (Sprint 46's fix round; `src/parking.ts`). The same fields, `why`
 `undecodable`, and the campaign and `seq` it names; its signature is parked and its campaigns frozen. _Who acts, how, by
