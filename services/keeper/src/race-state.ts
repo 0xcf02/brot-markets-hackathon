@@ -98,7 +98,7 @@ export function unreadHoles(scan: RaceScan, limit: bigint) {
   return { count: Number(count), first, last };
 }
 
-/** `late` (Sprint 56 [PROP]): optional, so a file written before it loads as no late touch and the format version stays 2. */
+/** `late` (Sprint 56; decided [FD 2026-12-05, "Aceitar as três (Recomendado)"]): optional, so a file written before it loads as no late touch and the format version stays 2. */
 type Stored = {
   frontier: string | null;
   holes: [string, string][];

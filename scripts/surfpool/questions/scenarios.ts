@@ -17,6 +17,7 @@ import { guessRuns } from "./q-guess";
 import { guessSpecialRuns } from "./q-guess-special";
 import { potRuns } from "./q-pot";
 import { raceRuns } from "./q-race";
+import { rule3Runs } from "./q-rule3";
 import { raceSpecialRuns } from "./q-race-special";
 import { stakeRuns } from "./q-stake";
 import { poolRuns } from "./q-pool";
@@ -26,6 +27,7 @@ import { dbcRuns } from "./q-dbc";
 import { dbcCampaignRuns } from "./q-dbc-campaign";
 import { touchRuns } from "./q-touch";
 import { whenRuns } from "./q-when";
+import { yieldLineRuns } from "./q-yield-line";
 import type { QWorld } from "./world";
 
 /**
@@ -52,6 +54,7 @@ export const MAINNET_RUNS = [
   "20",
   "21",
   "75",
+  "r3",
 ];
 
 /** Runs on the mainnet feed list only (USDE, TRUMP and HYPE are not on the devnet build's): `--binary mainnet` runs them, the devnet `--all` does not. */
@@ -73,6 +76,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     ...ledgerRuns,
     ...ledgerMoneyRuns,
     ...touchRuns,
+    ...rule3Runs,
     ...closeRuns,
     ...contestRuns,
     ...dbcRuns,
@@ -82,9 +86,17 @@ export const SCENARIOS: Record<string, Scenario> = {
     ...houseRuns,
     ...counterRuns,
     ...kindRuns,
+    ...yieldLineRuns,
   },
 };
-export const SLOT_MS: Record<string, number> = { ...SLOT_MS_OF, "76": 450, "90": 400, "93": 400 };
+export const SLOT_MS: Record<string, number> = {
+  ...SLOT_MS_OF,
+  "76": 450,
+  "90": 400,
+  "93": 400,
+  "137": 400,
+  "137b": 400,
+};
 
 /**
  * A run's slot time. `51n` needs its deadline within 250 s before the epoch's start on the 300 s grid: the start is

@@ -5,8 +5,9 @@
  *          four join paths, the seeder's included (`OperatorCannotJoin`); kind 10's source floor is read first, so a zero floor
  *          is `SubjectBelowFloor` where the public bits would have been `SourceNotPublic` and the house's opening used to open;
  *          and `house_open_campaign` takes a 143-byte data (79 + the 64-byte trailer) on kinds 9 and 10 as on 11 to 18. A campaign
- *          a wallet opened refuses none of them. Needs the SBF build (the devnet one). Filter: `bun test tests/ -t "changed"`.
- * Version: 0.1.0
+ *          a wallet opened refuses none of them: a demonstration's non-role operator joins it (since Sprint 57 rule 3 refuses the team and
+ *          the house opener there, with its own errors). Needs the SBF build (the devnet one). Filter: `bun test tests/ -t "changed"`.
+ * Version: 0.1.1 (Sprint 57's fix round: the paid-campaign case restored with a non-role operator)
  * Sprint:  53 (kinds 11 to 14 and the house demonstrations)
  */
 import { describe, expect, test } from "bun:test";
@@ -68,11 +69,20 @@ describe("what part B changed in Sprint 46's kinds 9 and 10", () => {
       const o = await opened(w, at(w, ask("house")));
       for (const who of [w.opener, w.team, w.admin])
         for (const sent of await fourJoins(w, who, o.campaign)) expectError(sent, "OperatorCannotJoin");
-      // Any other wallet still joins, and a campaign a wallet opened refuses the team and the house as before.
+      // Any other wallet still joins.
       expectOk(await join(w, await fundedWallet(w), o.campaign, { side: P.Side.Yes, amount: P.SOL }));
+      // A campaign a wallet opened has no demonstration rule: a non-role operator of a demonstration (it holds no role) joins it.
+      const op = await fundedWallet(w);
+      const named = await opened(
+        w,
+        at(w, ask("house", { trailer: Uint8Array.from([...keyOf(op.address), ...new Uint8Array(32)]) })),
+      );
+      expectError(await join(w, op, named.campaign, { side: P.Side.Yes, amount: P.SOL }), "OperatorCannotJoin");
       const own = await opened(w, at(w, ask("paid")));
-      expectOk(await join(w, w.team, own.campaign, { side: P.Side.Yes, amount: P.SOL }));
-      expectOk(await join(w, w.opener, own.campaign, { side: P.Side.No, amount: P.SOL }));
+      expectOk(await join(w, op, own.campaign, { side: P.Side.Yes, amount: P.SOL }));
+      // Since Sprint 57 rule 3 is the other rule there: it refuses the team and the house opener, each with its own error (they joined it before).
+      expectError(await join(w, w.team, own.campaign, { side: P.Side.Yes, amount: P.SOL }), "TeamKeyCannotJoin");
+      expectError(await join(w, w.opener, own.campaign, { side: P.Side.No, amount: P.SOL }), "HouseOpenerCannotJoin");
     });
 
   test("kind 10's source floor is now read before the public bits: a zero floor is SubjectBelowFloor, the house's opening too, where the bits said SourceNotPublic and the house opened", async () => {

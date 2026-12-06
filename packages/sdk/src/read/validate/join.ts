@@ -3,15 +3,15 @@
  *          campaign, the config, the baker's entry, the metric account and the chain's clock, the first
  *          refusal the program would return, or the return estimate the join will be checked against.
  *          Mirrors programs/brot-markets/src/instructions/entries/join_campaign.rs and join_lock.rs.
- * Version: 0.2.6 (Sprint 55's fix round: the ledger poster's bar at an R3 campaign, `posterCannotJoin`; 0.2.5, Sprint 54's fix round: the operators' step moved to ./demo-join.ts, shared with the sealed entry; 0.2.4, a house demonstration's operators for kinds 9 to 18, ../demo-operators.ts; 0.2.3, Sprint 47: kind 19's lock and a house demonstration's operators, `OperatorCannotJoin`; 0.2.2, Sprint
+ * Version: 0.2.7 (Sprint 57: rule 3's role keys; 0.2.6, Sprint 55's fix round: the ledger poster's bar at an R3 campaign, `posterCannotJoin`; 0.2.5, Sprint 54's fix round: the operators' step moved to ./demo-join.ts, shared with the sealed entry; 0.2.4, a house demonstration's operators for kinds 9 to 18, ../demo-operators.ts; 0.2.3, Sprint 47: kind 19's lock and a house demonstration's operators, `OperatorCannotJoin`; 0.2.2, Sprint
  *          46: kinds 9 and 10's lock, the schedule for kind 9's epoch target; 0.2.1, Sprint 28's review: a Turbo asked for
  *          at a surcharge of 0 is refused; 0.2.0, Sprint 28: the Turbo, `turbo_of` in join_rules.rs; 0.1.1, Sprint 26:
  *          the estimate counts the added prizes' pot parts in R, as join_core.rs does)
- * Sprint:  05 (SDK); 26; 28; 46; 47; 54
+ * Sprint:  05 (SDK); 26; 28; 46; 47; 54; 57
  *
  * Order, as the handler runs it after its slot checks: the metric account is the campaign's; `Open`;
  * before the entry close; the join lock (the reader's errors, `OutcomeKnowable`, then the price buffer); on kind 19,
- * a house demonstration's operators (`OperatorCannotJoin`, join_core.rs's gated call, which needs `baker`; kinds 9 to 19); on an R3 campaign, the ledger poster (`OperatorCannotJoin`, `join_poster.rs`); the pause; the campaign's minimum entry; the Turbo the client signs for (the TURBO switch, `TurboTooSmall`,
+ * a house demonstration's operators (`OperatorCannotJoin`, join_core.rs's gated call, which needs `baker`; kinds 9 to 19); on an R3 campaign, the ledger poster (`OperatorCannotJoin`, `join_poster.rs`); rule 3's role keys (Sprint 57, ./role-keys.ts, needs `baker`); the pause; the campaign's minimum entry; the Turbo the client signs for (the TURBO switch, `TurboTooSmall`,
  * `TurboAboveMaxLamports`); the entry total the client signs; the estimate, which leaves the Turbo out.
  */
 import { BrotRefusal, isRefusal, refuse } from "../errors";
@@ -23,6 +23,7 @@ import { estimateReturnBps } from "../math/payout";
 import { maxBig } from "../math/integers";
 import { turboOf, turboSurcharge } from "../math/turbo";
 import { demoOperators, posterCannotJoin } from "./demo-join";
+import { roleKeysCannotJoin } from "./role-keys";
 import type { EpochSchedule } from "../chain/epoch";
 import type { FetchedAccount } from "../quote";
 import type { ChainTime } from "../rpc";
@@ -91,6 +92,8 @@ function check(input: JoinCheckInput): Extract<JoinCheck, { ok: true }> {
   }
   const unchecked = demoOperators(input);
   const posterUnchecked = posterCannotJoin(input);
+  // Sprint 57, rule 3: a role key never joins (6403 to 6408), after the operators' rules and before the pause. Left out, `baker` makes no check.
+  if (input.baker !== undefined) roleKeysCannotJoin(input.config, input.baker);
   if (input.config.operatingLevel !== OperatingLevel.Normal) refuse("JoinWhilePaused");
   if (input.amount < campaign.minEntryLamports) refuse("BelowCampaignMinEntry");
   const features = input.config.switches.featuresEnabled;

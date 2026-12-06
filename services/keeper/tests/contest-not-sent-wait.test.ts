@@ -2,7 +2,7 @@
  * Purpose: with KEEPER_SETTLE off, the campaigns' stage-1 route does not simulate a re-read every cycle (Sprint 56, lane qc; the pots'
  *          route got it in Sprint 55's fix round, `pot-stage1-keeper.test.ts`): a re-read that simulated fine and was not sent waits
  *          `NOT_SENT_WAIT_SECS` (600 s) of chain time, kind 19's with its proofs' reads too, then is tried once more; nothing is sent;
- *          a kind 19 contest whose proofs cannot be posted says KEEPER_SETTLE is off; with the flag ON nothing waits (a send lands).
+ *          a kind 19 contest whose proofs cannot be posted says KEEPER_SETTLE is off; with the flag ON nothing waits (a send lands). The 600 s wait on every kind is decided [FD 2026-12-05, "Aceitar as três (Recomendado)"].
  * Version: 0.1.0
  * Sprint:  56 (lane qc)
  */

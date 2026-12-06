@@ -49,6 +49,8 @@ export const ALERT_KINDS = [
   "restart_failed",
   // Sprint 46 (lane qs): an event the build does not know, skipped by the keeper (event-watch.ts) and the read API.
   "unknown_event",
+  // Sprint 57 (A4): a mainnet-configured service read an event its build lacks (the program is ahead); the event is kept.
+  "event_ahead_of_build",
   // Sprint 46's fix round: a known event or account with an enum value no variant names, never guessed (the read
   // API, the keeper's watch); a Clock duty that cannot keep its moment (its pace unreadable, a Clock that does not
   // move, its read budget spent); P-1c's wait reaching its bound (feed-wait.ts).

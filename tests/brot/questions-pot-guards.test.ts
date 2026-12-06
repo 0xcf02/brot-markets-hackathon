@@ -14,6 +14,7 @@ import type { Address, KeyPairSigner } from "@solana/kit";
 import { buildPauseEntries, buildResolveCampaign, buildTeamConfirmResult } from "@brot/sdk/tx";
 
 import { join, openedCampaign, readConfig } from "./flows";
+import type { BrotErrorName } from "./errors";
 import * as I from "./instructions";
 import { version } from "./p1-support";
 import * as P from "./program";
@@ -70,13 +71,18 @@ describe("pot guards", () => {
     expectOk(await joinPot(w, op1, plain, 0, P.SOL));
   });
 
-  test("a wallet's pot refuses none of them: a team key, the admin and a demonstration's operator join", async () => {
+  test("a wallet's pot has no demonstration rule: a role key is refused by rule 3 (Sprint 57) on both join paths, the creator joins", async () => {
     const w = await potWorld();
     const o = await openPot(w, ask(w));
     expectOk(o.sent);
-    for (const who of [w.opener, w.team, w.admin, w.creator]) {
-      for (const sent of await bothJoins(w, who, o)) expectOk(sent);
-    }
+    // Before Sprint 57 a team key, the admin and the house opener joined a wallet's pot; rule 3 now refuses each, with its own error.
+    const keys: [KeyPairSigner, BrotErrorName][] = [
+      [w.opener, "HouseOpenerCannotJoin"],
+      [w.team, "TeamKeyCannotJoin"],
+      [w.admin, "AdminCannotJoin"],
+    ];
+    for (const [who, error] of keys) for (const sent of await bothJoins(w, who, o)) expectError(sent, error);
+    for (const sent of await bothJoins(w, w.creator, o)) expectOk(sent);
   });
 
   test("the pause walk: openings, joins and prizes stop; records, the review, the contest and the cancel do not", async () => {

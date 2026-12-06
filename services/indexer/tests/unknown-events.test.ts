@@ -2,7 +2,7 @@
  * Purpose: the indexer skips an event its cluster does not know (QUESTION-FORMATS-SPEC 1.0.2 sections 9 and 18, item
  *          10; Sprint 46, lane qs): an unknown discriminator is skipped and never stored, the alert fires once in its
  *          window, and the next known event is ingested; the campaign's `seq` gap it leaves is listed once, then only
- *          on a back-off (15 s, doubling), never once per refresh; a devnet event is skipped by a mainnet indexer; a known
+ *          on a back-off (15 s, doubling), never once per refresh; a mainnet indexer reads the expansion's events ahead (Sprint 57, A4); a known
  *          event whose enum value no variant names writes nothing of its signature and freezes its campaign, while the
  *          refresh goes on (the fix round; tests/undecodable.test.ts). No cluster.
  * Version: 0.2.0 (the fix round: the gap's back-off; the undecodable parked, not thrown)
@@ -12,7 +12,7 @@ import { describe, expect, test } from "bun:test";
 import { getBase58Encoder } from "@solana/kit";
 import { EVENTS } from "@brot/sdk/read";
 
-import { unknownDetail, unknownKey } from "../../keeper/src/unknown-events";
+import { aheadDetail, aheadKey, unknownDetail, unknownKey } from "../../keeper/src/unknown-events";
 import { createAlerter } from "../src/alerts";
 import { openStore } from "../src/db/store";
 import { createIngest } from "../src/ingest";
@@ -32,6 +32,7 @@ function setup(script: Script, o: { cluster?: "devnet" | "mainnet"; now?: () => 
   const ingest = createIngest(rpc, store, {
     ...{ readLive: noLive, pageSize: 1_000, cluster, now: o.now },
     onUnknown: (u) => void alerter.alert("unknown_event", unknownKey(u), unknownDetail(u, cluster)),
+    onAhead: (a) => void alerter.alert("event_ahead_of_build", aheadKey(a), aheadDetail(a, cluster)),
   });
   const names = () =>
     (store.db.query("SELECT signature, name FROM events ORDER BY slot").all() as { name: string }[]).map((r) => r.name);
@@ -90,14 +91,37 @@ describe("an event the indexer's cluster does not know", () => {
     }
   });
 
-  test("a mainnet indexer skips a devnet build's event (64 `PotCancelled`) and keeps the rest", async () => {
+  test("a mainnet indexer reads an upgraded program's event (64 `PotCancelled`) ahead, as a devnet one does (Sprint 57, A4)", async () => {
     const pot = rawEvent(64, new Array(EVENTS.find((e) => e.discriminator === 64)!.decoder.fixedSize).fill(0));
     const script: Script = { txs: [txOf("a", 10, [opened(C)]), rawTx("b", 11, [pot])] };
     const devnet = setup(script);
     const mainnet = setup(script, { cluster: "mainnet" });
     expect((await devnet.ingest.refresh()).unknown).toBe(0);
-    expect((await mainnet.ingest.refresh()).unknown).toBe(1);
-    expect(mainnet.names()).toEqual(["CampaignOpened"]);
+    expect((await mainnet.ingest.refresh()).unknown).toBe(0);
+    expect(mainnet.names()).toEqual(devnet.names());
+    expect(mainnet.names()).toEqual(["CampaignOpened", "PotCancelled"]);
+    // The early sign (red team M1): one notice for the event the mainnet build lacks, the event stored; none on devnet.
+    expect(devnet.lines).toEqual([]);
+    expect(mainnet.lines.length).toBe(1);
+    expect(JSON.parse(mainnet.lines[0]!)).toMatchObject({
+      ...{
+        kind: "event_ahead_of_build",
+        key: "ahead:64",
+        cluster: "mainnet",
+        discriminator: 64,
+        event_name: "PotCancelled",
+      },
+    });
+  });
+
+  test("the ahead-of-build notice is one per discriminator across signatures, and the event of each is stored", async () => {
+    const size = EVENTS.find((e) => e.discriminator === 64)!.decoder.fixedSize;
+    const pot = () => rawEvent(64, new Array(size).fill(0));
+    const script: Script = { txs: [txOf("a", 10, [opened(C)]), rawTx("b", 11, [pot()]), rawTx("d", 13, [pot()])] };
+    const { ingest, lines, names } = setup(script, { cluster: "mainnet" });
+    expect((await ingest.refresh()).unknown).toBe(0);
+    expect(names()).toEqual(["CampaignOpened", "PotCancelled", "PotCancelled"]);
+    expect(lines.length).toBe(1);
   });
 
   test("a known event with an enum value no variant names writes nothing and never stops the refresh", async () => {

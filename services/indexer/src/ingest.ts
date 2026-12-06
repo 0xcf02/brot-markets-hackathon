@@ -22,7 +22,7 @@ import { PROGRAM_ID, type Cluster, type SolanaRpc } from "@brot/sdk/read";
 
 import type { Partner } from "@brot/sdk/schemas";
 
-import type { UnknownEvent } from "../../keeper/src/unknown-events";
+import type { AheadEvent, UnknownEvent } from "../../keeper/src/unknown-events";
 import { frozenCampaigns, releaseKnown } from "./db/skipped";
 import type { Store } from "./db/store";
 import { refreshDerived, type OnP1Mismatch } from "./derived";
@@ -44,6 +44,8 @@ export type IngestOptions = Partial<ListOptions> & {
   cluster?: Cluster;
   /** Each event skipped as unknown, and each undecodable one once (its `why` says which), for the alert. */
   onUnknown?: (event: UnknownEvent) => void;
+  /** Sprint 57: each event stored that the build does not have (once per signature read); the alert de-duplicates by discriminator. */
+  onAhead?: (event: AheadEvent) => void;
   /** A live campaign whose P-1 byte differs from the one rebuilt from the events (derived.ts). */
   onP1Mismatch?: OnP1Mismatch;
   /** The Crumbs netting's cutoff, Unix seconds (`INDEXER_CRUMBS_NET_FROM`, crumbs-net.ts); unset: today's rule. */
@@ -131,6 +133,7 @@ export function createIngest(rpc: SolanaRpc, store: Store, options: IngestOption
           if (parking.isRoot(p.signature)) parking.release(p.signature);
           for (const at of written.touched) touched.add(at);
           for (const event of written.unknown) options.onUnknown?.(event);
+          for (const event of written.ahead) options.onAhead?.(event);
           report.unknown += written.unknown.length;
           report.processed += 1;
           continue;
