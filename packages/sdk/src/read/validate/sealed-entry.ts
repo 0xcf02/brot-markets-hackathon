@@ -4,13 +4,13 @@
  *          clock, the first refusal the program would return, or the charge and the return estimate the sealed entry
  *          will be checked against. Mirrors programs/brot-markets/src/instructions/entries/sponsor_join_campaign.rs,
  *          join_core.rs, sealed_charge.rs and sealed_fee_account.rs, as checkJoin (./join.ts) mirrors the join.
- * Version: 0.1.4 (Sprint 55 train fix: `posterUnchecked`, as `checkJoin`'s; 0.1.3, Sprint 54: the operators' refusal; 0.1.2, Sprint 26: the estimate counts the added prizes' pot parts in R; 0.1.1, the creation rules' version,
+ * Version: 0.1.5 (Sprint 57: rule 3's role keys, ./role-keys.ts; 0.1.4, Sprint 55 train fix: `posterUnchecked`, as `checkJoin`'s; 0.1.3, Sprint 54: the operators' refusal; 0.1.2, Sprint 26: the estimate counts the added prizes' pot parts in R; 0.1.1, the creation rules' version,
  *          red team L2)
- * Sprint:  15 (lane L15); 26; 54
+ * Sprint:  15 (lane L15); 26; 54; 57
  *
  * Order, as the handler runs it after its slot checks: the metric account is the campaign's; `Open`; before the entry
  * close; the join lock (the reader's errors, `OutcomeKnowable`, then the price buffer); a house demonstration's operators
- * (`OperatorCannotJoin`, ./demo-join.ts); the pause; the creation
+ * (`OperatorCannotJoin`, ./demo-join.ts); rule 3's role keys (./role-keys.ts); the pause; the creation
  * rules' version the client signs (`CreationParamsChanged`); the charge (the floor, the SOL/USD account,
  * `max_lamports`); the SealedFee (an existing one is the sponsor's, on this campaign); the
  * campaign's minimum, on the entry part; the entry total the client signs; the estimate, on the entry part.
@@ -35,6 +35,7 @@ import type { ChainTime } from "../rpc";
 import { decodeSealedFee } from "../sealed-fee";
 import { chargeSealedEntry, type SealedCharge } from "../sealed-quote";
 import { demoOperators, posterCannotJoin } from "./demo-join";
+import { roleKeysCannotJoin } from "./role-keys";
 
 export type SealedEntryCheckInput = {
   /** The campaign's address and its account, decoded. */
@@ -108,6 +109,8 @@ function check(input: SealedEntryCheckInput): Extract<SealedEntryCheck, { ok: tr
   const posterUnchecked = posterCannotJoin({
     ...{ campaign, metric: input.metric, baker: input.sponsor, ledgerRules: input.ledgerRules },
   });
+  // Sprint 57, rule 3: the sponsor is no role key (6403 to 6408), after the operators' rules and before the pause.
+  roleKeysCannotJoin(input.config, input.sponsor);
   if (input.config.operatingLevel !== OperatingLevel.Normal) refuse("JoinWhilePaused");
   const version = input.config.paramsVersion;
   if ((input.expectedParamsVersion ?? version) !== version) refuse("CreationParamsChanged");

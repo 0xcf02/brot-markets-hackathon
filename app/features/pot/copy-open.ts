@@ -4,10 +4,10 @@
  *          signed, the wallet did not send, or sent and not seen), the program's refusals in the page's own short line and a
  *          short tip (never the program's raw error text: the privacy review, L1), the lists' titles and a wallet's row. English
  *          only (FD 2026-11-24); none of it is approved yet [PROP]; shown only while the pot's format is on (./gate.ts).
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 57's fix round: a role key's refusal says the program's message for its class)
  * Sprint:  50 (lane qw, the fix round)
  */
-import type { BrotErrorName } from "@brot/sdk/read";
+import { BROT_ERROR_CODES, errorMessage, type BrotErrorName } from "@brot/sdk/read";
 
 import { GAPS_NEW, ledeMore } from "./copy-open-formats";
 
@@ -121,8 +121,27 @@ export const POT_REFUSALS: Partial<Record<BrotErrorName, Said>> = {
   PriceConfidenceTooWide: ["The price could not be read well enough now.", "Try again in a moment."],
 };
 
-/** A refusal in the page's words: its own line and tip, or the preparation's short line when none is written. */
-export const refusalSaid = (name: string): Said => POT_REFUSALS[name as BrotErrorName] ?? POT_FAILED.prepared;
+/** Rule 3's six refusals (Sprint 57's fix round): a role key never joins or buys, one per key class. */
+const ROLE_KEY_REFUSALS: readonly string[] = [
+  "AdminCannotJoin",
+  "PendingAdminCannotJoin",
+  "TeamKeyCannotJoin",
+  "CreditsAuthorityCannotJoin",
+  "HouseOpenerCannotJoin",
+  "VoucherAuthorityCannotJoin",
+];
+
+/**
+ * A refusal in the page's words: its own line and tip; for a role key, the program's own message for its class, which names the role and
+ * never a key, split at its two sentences; or the preparation's short line when none is written. [PROP]
+ */
+export const refusalSaid = (name: string): Said => {
+  const listed = POT_REFUSALS[name as BrotErrorName];
+  if (listed) return listed;
+  const message = ROLE_KEY_REFUSALS.includes(name) ? errorMessage(BROT_ERROR_CODES[name as BrotErrorName]) : undefined;
+  const cut = message?.indexOf(". ") ?? -1;
+  return message && cut > 0 ? [message.slice(0, cut + 1), message.slice(cut + 2)] : POT_FAILED.prepared;
+};
 
 /** A notice's single string. */
 export const saidText = (said: Said): string => `${said[0]} ${said[1]}`;

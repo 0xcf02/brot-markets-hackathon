@@ -6,9 +6,9 @@
  *          send, proves "nothing was sent"; any other wallet error may hide a sent transaction, and the retry guard
  *          watches it (retry-guard.ts). A-8's pause (the SDK's `ProgramUpgraded`, thrown before the wallet) is "nothing
  *          was sent" too.
- * Version: 0.3.0 (A-8, 2026-10-10; 0.2.0, the Sprint 11 review: a code is the program's only when its instruction
+ * Version: 0.4.0 (Sprint 57's fix round: rule 3's six refusals are the `roleKey` failure; 0.3.0, A-8, 2026-10-10; 0.2.0, the Sprint 11 review: a code is the program's only when its instruction
  *          failed; preflight refusals)
- * Sprint:  11 (site: campaign page and entry)
+ * Sprint:  11 (site: campaign page and entry); 57 (rule 3)
  */
 import {
   BROT_ERROR_CODES,
@@ -42,6 +42,8 @@ export type FailureKey =
   | "notLanded"
   | "stillChecking"
   | "walletChanged"
+  /** Sprint 57, rule 3: a role key (6403 to 6408) may not join or buy; the panel shows the program's own message for its class. */
+  | "roleKey"
   | "programUpgraded"
   | "versionUnknown";
 
@@ -69,6 +71,13 @@ const BY_REFUSAL: Partial<Record<BrotErrorName, FailureKey>> = {
   EntryBelowMinimum: "belowMinimum",
   EntryTotalMismatch: "entryChanged",
   ReturnBelowMinimum: "returnBelowMinimum",
+  // Sprint 57, rule 3: one refusal per key class, each with its own program message (copy-failures.ts shows it).
+  AdminCannotJoin: "roleKey",
+  PendingAdminCannotJoin: "roleKey",
+  TeamKeyCannotJoin: "roleKey",
+  CreditsAuthorityCannotJoin: "roleKey",
+  HouseOpenerCannotJoin: "roleKey",
+  VoucherAuthorityCannotJoin: "roleKey",
 };
 
 const plain = (key: FailureKey): Failure => ({ key, code: null, name: null, programMessage: null });

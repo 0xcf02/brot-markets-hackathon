@@ -11,6 +11,7 @@
  * `tests/sdk/contract-source.test.ts` checks this map against error.rs and the IDL.
  */
 import { CODES_QUESTIONS } from "./codes-questions";
+import { CODES_ROLES } from "./codes-roles";
 import { CODES_V5 } from "./codes-v5";
 
 export const BROT_ERROR_CODES = {
@@ -196,6 +197,8 @@ export const BROT_ERROR_CODES = {
   // The scaffold after gate G0 (V5-PROGRAM-SPEC section 7)
   ...CODES_V5,
   ...CODES_QUESTIONS,
+  // Sprint 57: rule 3's 6403 to 6408, last in error.rs.
+  ...CODES_ROLES,
 } as const;
 
 /** The name of a program error, as error.rs and the IDL spell it. */

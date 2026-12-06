@@ -17128,6 +17128,36 @@
       "code": 6402,
       "name": "LedgerTotalInvalid",
       "msg": "A ledger total a rule cannot produce, or a total for a subject the Cake does not have"
+    },
+    {
+      "code": 6403,
+      "name": "AdminCannotJoin",
+      "msg": "The admin key may not join or buy a ticket. Use a wallet that holds no role."
+    },
+    {
+      "code": 6404,
+      "name": "PendingAdminCannotJoin",
+      "msg": "The pending admin key may not join or buy a ticket. Use a wallet that holds no role."
+    },
+    {
+      "code": 6405,
+      "name": "TeamKeyCannotJoin",
+      "msg": "A team key may not join or buy a ticket. Use a wallet that holds no role."
+    },
+    {
+      "code": 6406,
+      "name": "CreditsAuthorityCannotJoin",
+      "msg": "The credits authority key may not join or buy a ticket. Use a wallet that holds no role."
+    },
+    {
+      "code": 6407,
+      "name": "HouseOpenerCannotJoin",
+      "msg": "The house opener key may not join or buy a ticket. Use a wallet that holds no role."
+    },
+    {
+      "code": 6408,
+      "name": "VoucherAuthorityCannotJoin",
+      "msg": "The voucher authority key may not join or buy a ticket. Use a wallet that holds no role."
     }
   ],
   "metadata": {

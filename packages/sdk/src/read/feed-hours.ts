@@ -5,13 +5,12 @@
  *          6322). Mirrors programs/brot-markets/src/feeds_hours.rs: the windows half-open (the start included, the end
  *          excluded), Monday to Friday, in UTC, from ./questions-constants.ts; a listed feed with no class refused the
  *          same way (fail closed).
- * Version: 0.2.0 (Sprint 56: the window on every cluster; 0.1.0)
- * Sprint:  45 (lane qw: P-1c [FD 2026-11-17, page 5 and page 6 option 1]); 56
+ * Version: 0.2.1 (Sprint 57: the mainnet program has the window too, comments only; 0.2.0, Sprint 56: the window on every cluster; 0.1.0)
+ * Sprint:  45 (lane qw: P-1c [FD 2026-11-17, page 5 and page 6 option 1]); 56; 57
  *
- * Per cluster, as the program builds it: the devnet build compiles feeds_hours.rs under `question-formats`, and its
- * three openings call it after the schedule's rows (`flow.rs`); the mainnet build compiles neither (./clusters.ts,
- * `feedWindows`), and since Sprint 56 the SDK applies the window to a mainnet opening all the same [FD 2026-12-04]: the
- * program there opens gold at any time, the SDK does not. Both clusters' lists are kept, as the program keeps them,
+ * Per cluster, as the program builds it: since Sprint 57's A1 every build compiles feeds_hours.rs [FD 2026-12-04, "Trava na 57, site já"], and its
+ * three openings call it after the schedule's rows (`flow.rs`); the SDK applies the window to an opening on either cluster too (Sprint 56), so a
+ * client that goes through it never signs one outside the window. Both clusters' lists are kept, as the program keeps them,
  * and tests/sdk/contract-feed-hours.test.ts holds each to its source. Holidays and early closes are the site's: the
  * program knows no calendar.
  */
@@ -91,9 +90,9 @@ export function requireWindowIn(
 }
 
 /**
- * P-1c at an opening on `cluster` (`require_market_window`), on EVERY cluster [FD 2026-12-04, "Trava na 57, site já"]: the devnet program
- * refuses it (`feedWindows`); the mainnet program does not compile it, so the SDK holds the rule for it, and a client that goes through the
- * SDK never signs a gold or equity opening outside the window on any cluster. The mainnet list's classes are `feeds_hours/mainnet.rs`'s.
+ * P-1c at an opening on `cluster` (`require_market_window`), on EVERY cluster [FD 2026-12-04, "Trava na 57, site já"]: both programs refuse it
+ * (`feedWindows`; the mainnet one since Sprint 57's A1), and a client that goes through the SDK never signs a gold or equity opening outside
+ * the window either, with the chain's `now` and no landing margin. The mainnet list's classes are `feeds_hours/mainnet.rs`'s.
  */
 export function requireFeedWindow(
   cluster: Cluster,

@@ -48,7 +48,8 @@ function body(
 ) {
   if (!e || amount === null) return <p className="m-0 text-muted">{PANEL.enterAmount}</p>;
   if (!e.ok) {
-    const copy = failureCopy(fromRefusal(e.refusal).key, context);
+    const refused = fromRefusal(e.refusal);
+    const copy = failureCopy(refused.key, { ...context, programMessage: refused.programMessage });
     return (
       <p className="m-0 text-warn">
         <b>{copy.title}.</b> {copy.text}
