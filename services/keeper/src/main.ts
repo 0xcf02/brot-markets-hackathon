@@ -81,7 +81,7 @@ const budget = createCallBudget({
 const [calls, callsB] = [budget, createRpcCalls()];
 startMinuteLine({ calls, callsB, used: () => budget.used(), day: () => wired, log }); // the `rpc-minute` line, once a minute
 const alerter = createAlerter();
-// Sprint 46: every answer the keeper reads events from is watched for events its build does not know; the keeper goes on.
+// Sprint 46: every answer the keeper reads events from is watched for events the SDK does not decode (and those ahead of its build, Sprint 57); the keeper goes on.
 const build = keeperBuild(config.cluster);
 const unknown = (u: UnknownEvent) =>
   void alerter.alert(

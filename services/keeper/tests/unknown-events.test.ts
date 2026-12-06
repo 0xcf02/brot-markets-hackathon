@@ -1,13 +1,14 @@
 /**
  * Purpose: unknown events (QUESTION-FORMATS-SPEC 1.0.2 sections 9 and 18, item 10; Sprint 46, lane qs): the shared
- *          reader (src/unknown-events.ts) names an event its cluster does not know (a discriminator no list has, a
- *          known one at a size the SDK does not know, one past the size bound, a devnet event on mainnet) and keeps
- *          the rest; a failed transaction carries none; a known event with an enum value no variant names is named
+ *          reader (src/unknown-events.ts) names an event the SDK does not decode (a discriminator no list has, a
+ *          known one at a size the SDK does not know, one past the size bound) and keeps the rest, a mainnet service
+ *          reading the expansion's events ahead of the program (Sprint 57's A4); a failed transaction carries none; a known event with an enum value no variant names is named
  *          `undecodable` with its conventional campaign and seq, its transaction's other events read (the fix round,
  *          red team H2), and the convention holds for every campaign event the SDK lists. The keeper's watch
  *          (src/event-watch.ts) alerts once and hands the answer back unchanged, so the next known event is read: the
  *          second read's search finds its `CampaignResolved` past an unknown one. Since Sprint 47, the Cake's events:
- *          their campaign is the owner after the Cake, never with a seq, and `CakeReleased` names none.
+ *          their campaign is the owner after the Cake, never with a seq, and `CakeReleased` names none (kept, since the fix round,
+ *          for a Cake event grown beyond the SDK's sizes).
  * Version: 0.4.0 (Sprint 57, A4: a mainnet service reads the expansion's events ahead; 0.3.0, Sprint 47: the Cake's events; 0.2.0, the fix round: the undecodable named; the convention)
  * Sprint:  46 (lane qs); 47 (lane qs); 57 (lane qs)
  */

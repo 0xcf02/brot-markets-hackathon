@@ -55,6 +55,7 @@ export function devnetServices(
         ...{ INDEXER_RPC_URL_FILE: p.urlFile, ...ws, INDEXER_DB_PATH: indexerDb, INDEXER_POLL_MS: "5000" },
         ...{ INDEXER_FEED_POLL_MS: "15000", INDEXER_API_HOST: "127.0.0.1", INDEXER_API_PORT: String(PORTS.indexer) },
         ...{ INDEXER_ADMIN_TOKEN: tokens.indexer, INDEXER_CLUSTER: cluster }, // Sprint 57: the start checks the RPC's genesis against it
+      },
     },
     {
       name: "api",

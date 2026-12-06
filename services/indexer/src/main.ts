@@ -61,7 +61,7 @@ backfillPots(
       ...{ pot, stage: "backfill", error: error instanceof Error ? error.name : "error" }, // the name only, never a message
     }),
 );
-// Sprint 46 (lane qs): an event the cluster's build does not know is skipped, alerted once per kind of it, and the
+// Sprint 46 (lane qs): an event the SDK does not decode is skipped, alerted once per kind of it, and the
 // ingest goes on; an undecodable one parks its signature and freezes its campaigns; the Crumbs netting applies from
 // its cutoff only; a live campaign's P-1 byte that the events did not rebuild is alerted.
 const ingest = createIngest(rpc, store, {
