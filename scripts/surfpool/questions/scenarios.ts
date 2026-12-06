@@ -26,6 +26,7 @@ import { dbcRuns } from "./q-dbc";
 import { dbcCampaignRuns } from "./q-dbc-campaign";
 import { touchRuns } from "./q-touch";
 import { whenRuns } from "./q-when";
+import { yieldLineRuns } from "./q-yield-line";
 import type { QWorld } from "./world";
 
 /**
@@ -82,9 +83,17 @@ export const SCENARIOS: Record<string, Scenario> = {
     ...houseRuns,
     ...counterRuns,
     ...kindRuns,
+    ...yieldLineRuns,
   },
 };
-export const SLOT_MS: Record<string, number> = { ...SLOT_MS_OF, "76": 450, "90": 400, "93": 400 };
+export const SLOT_MS: Record<string, number> = {
+  ...SLOT_MS_OF,
+  "76": 450,
+  "90": 400,
+  "93": 400,
+  "137": 400,
+  "137b": 400,
+};
 
 /**
  * A run's slot time. `51n` needs its deadline within 250 s before the epoch's start on the 300 s grid: the start is
