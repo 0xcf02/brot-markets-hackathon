@@ -2,8 +2,9 @@
  * Purpose: the refusals of `user_open_campaign` on a local validator, one case per error, as the LiteSVM suites
  *          test them (tests/brot/open-campaign-refuses*.test.ts, open-campaign-kinds.test.ts): rows 1 to 10 of TP
  *          §3.4.10, from the kind byte to the retry, each sent and required to fail with its own error.
- * Version: 0.1.1 (Sprint 24: the tier, one question per opening, row 5 from the schedule)
- * Sprint:  05 (SDK and the devnet cycle), lane OPS
+ * Version: 0.1.2 (Sprint 59: row 1 opens with kind 255, which is no kind in any build; 9 is a real one since Sprint 44;
+ *          0.1.1, Sprint 24: the tier, one question per opening, row 5 from the schedule)
+ * Sprint:  05 (SDK and the devnet cycle), lane OPS; 59 (lane qr)
  */
 import { generateKeyPairSigner, type Address, type KeyPairSigner } from "@solana/kit";
 
