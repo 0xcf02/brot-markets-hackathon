@@ -4,8 +4,8 @@
  *          kept fresh at the surfnet's clock, and a price PROOF at a fresh address, as anyone can post one through the
  *          receiver (a record's K8 proof: `publish_time` just after the minute it proves, `prev_publish_time` before it).
  *          Every feed without a capture of its own wears BTC/USD's under its own feed id, as the LiteSVM kit does.
- * Version: 0.1.0
- * Sprint:  56 (lane qp, Part A)
+ * Version: 0.2.0 (Sprint 58, lane qw: the tracked feeds are per world)
+ * Sprint:  56 (lane qp, Part A); 58
  */
 import { readFileSync } from "node:fs";
 
@@ -16,6 +16,7 @@ import { DEVNET_FEEDS, MAINNET_FEEDS } from "@brot/sdk/read";
 import * as P from "../../../tests/brot/program";
 import { clock, rentFor } from "../../validator/rpc";
 import { setAccount } from "../../validator/surfnet";
+import { fixturePath } from "../../validator/repo-path";
 import type { QWorld } from "./world";
 
 /** `PriceUpdateV2`'s fields the program reads (tests/brot/setup.ts PRICE_OFFSETS). */
@@ -32,7 +33,7 @@ const FIXTURE: Record<string, string> = {
   BONK: "pyth-bonk-usd-mainnet",
 };
 const captured = (name: string) =>
-  new DataView(new Uint8Array(readFileSync(`tests/fixtures/${name}.bin`)).buffer).getBigInt64(AT.price, true);
+  new DataView(new Uint8Array(readFileSync(fixturePath(`${name}.bin`))).buffer).getBigInt64(AT.price, true);
 /** The prices the captures hold (exponent -8); a borrowed feed holds BTC's. */
 const CAPTURED: Record<string, bigint> = Object.fromEntries(
   Object.entries(FIXTURE).map(([symbol, name]) => [symbol, captured(name)]),
@@ -57,7 +58,7 @@ export type PriceAt = { price?: bigint; publishTime?: bigint; prev?: bigint; con
 
 function bytesOf(symbol: string, at: PriceAt) {
   const own = FIXTURE[symbol];
-  const data = new Uint8Array(readFileSync(`tests/fixtures/${own ?? FIXTURE.BTC!}.bin`));
+  const data = new Uint8Array(readFileSync(fixturePath(`${own ?? FIXTURE.BTC!}.bin`)));
   if (!own) data.set(Buffer.from(feedOf(symbol).hex, "hex"), AT.feedId);
   const view = new DataView(data.buffer);
   if (at.price !== undefined) view.setBigInt64(AT.price, at.price, true);
@@ -79,12 +80,21 @@ export async function writeSponsored(w: QWorld, symbol: string, at: PriceAt = {}
   });
 }
 
-/** The feeds a run reads; `fresh` stamps each again at the clock, at its price. */
-const live = new Map<string, bigint | undefined>();
-export const track = (symbol: string, price?: bigint) => live.set(symbol, price);
+/**
+ * The feeds a question reads, PER WORLD (a WeakMap on the world object, so a world that is dropped takes its feeds with it): a feed
+ * one question tracked is never stamped into the next question's world (Sprint 58, Sprint 56's F9; before, one module-level map
+ * served the whole process). Chosen over a reset in `openWorld` because the map then cannot outlive or cross a world, whoever opens it.
+ */
+const live = new WeakMap<QWorld, Map<string, bigint | undefined>>();
+const feedsOf = (w: QWorld) => live.get(w) ?? live.set(w, new Map()).get(w)!;
+export const track = (w: QWorld, symbol: string, price?: bigint) => feedsOf(w).set(symbol, price);
+/** The symbols `w` tracks beyond SOL and BTC (for the tests). */
+export const tracked = (w: QWorld): string[] => [...feedsOf(w).keys()];
+/** Stamps SOL, BTC and each feed `w` tracks again at the clock, at its price. */
 export async function fresh(w: QWorld) {
-  for (const symbol of ["SOL", "BTC", ...live.keys()]) {
-    const own = live.get(symbol);
+  const feeds = feedsOf(w);
+  for (const symbol of ["SOL", "BTC", ...feeds.keys()]) {
+    const own = feeds.get(symbol);
     await writeSponsored(w, symbol, own === undefined ? {} : { price: own });
   }
 }

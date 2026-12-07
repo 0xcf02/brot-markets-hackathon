@@ -68,7 +68,7 @@ export const SETTLE_BASELINES: [string, Build][] = [
   [
     "TeamConfirmResult",
     async (env) => ({
-      ix: S.teamConfirmResultIx(env.team[0], await P.configPda(), await reviewed(env, P.Outcome.Yes, SIX_HOURS)),
+      ix: await S.teamConfirmResultIx(env.team[0], await P.configPda(), await reviewed(env, P.Outcome.Yes, SIX_HOURS)),
     }),
   ],
   [
@@ -77,13 +77,13 @@ export const SETTLE_BASELINES: [string, Build][] = [
       // A team key voids only an automatic void (decision of 2026-10-09): the baseline is one.
       const campaign = await reviewed(env, P.Outcome.Void, SIX_HOURS, { void_reason: P.VoidReason.StaleFeed });
       const args = { reason: P.VoidReason.TeamHouseFailure, noteHash: new Uint8Array(32) };
-      return { ix: S.teamVoidCampaignIx(env.team[0], await P.configPda(), campaign, args) };
+      return { ix: await S.teamVoidCampaignIx(env.team[0], await P.configPda(), campaign, args) };
     },
   ],
   [
     "TeamOpenContest",
     async (env) => ({
-      ix: S.teamOpenContestIx(env.team[0], await P.configPda(), await reviewed(env, P.Outcome.Yes, SIX_HOURS), 1),
+      ix: await S.teamOpenContestIx(env.team[0], await P.configPda(), await reviewed(env, P.Outcome.Yes, SIX_HOURS), 1),
     }),
   ],
   [

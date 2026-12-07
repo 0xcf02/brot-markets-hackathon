@@ -44,7 +44,7 @@ describe("ExponentChanged, a house failure no signer gives", () => {
     const { w, member, c, config } = await voided(P.VoidReason.StaleFeed);
     const before = accountData(w, c.campaign);
     for (const reason of [P.VoidReason.ExponentChanged, P.VoidReason.PoolTooQuiet]) {
-      const ix = I.teamVoidCampaignIx(member, config, c.campaign, { reason, noteHash: NOTE });
+      const ix = await I.teamVoidCampaignIx(member, config, c.campaign, { reason, noteHash: NOTE });
       expectError(await send(w, [ix]), "BadInstructionData");
     }
     expect(accountData(w, c.campaign)).toEqual(before);
@@ -61,7 +61,7 @@ describe("ExponentChanged, a house failure no signer gives", () => {
     const vault = w.client.svm.getAccount(c.vault);
     if (!vault.exists) throw new Error("no vault");
     w.client.svm.setAccount({ ...vault, address: c.vault, lamports: lamports(vault.lamports + prize + opening) });
-    expectOk(await send(w, [I.teamConfirmResultIx(member, config, c.campaign)]));
+    expectOk(await send(w, [await I.teamConfirmResultIx(member, config, c.campaign)]));
     expect(readCampaign(w, c.campaign)).toMatchObject({ status: P.Status.Settled, settle_mode: 3 });
     const creator = readCampaign(w, c.campaign).creator as Address;
     const feeVault = await P.feeVaultPda();

@@ -29,14 +29,14 @@ describe("contest act", () => {
     expectOk(await send(cw.w, [opening]));
     // The same bytes again (its sender's retry after a 429), then a second team member on the same alert.
     await expectRefused(cw.w, c, opening, "ContestAlreadyOpen");
-    await expectRefused(cw.w, c, IS.teamOpenContestIx(second, cw.config, c.campaign, 1), "ContestAlreadyOpen");
+    await expectRefused(cw.w, c, await IS.teamOpenContestIx(second, cw.config, c.campaign, 1), "ContestAlreadyOpen");
     expect(readCampaign(cw.w, c.campaign).contest_stage).toBe(1);
     // A contest at stage 2 refuses an opening the same way.
     const atStage2 = await C.contested(cw, 2, C.NOW + C.HOUR);
     await expectRefused(
       cw.w,
       atStage2,
-      IS.teamOpenContestIx(first, cw.config, atStage2.campaign, 1),
+      await IS.teamOpenContestIx(first, cw.config, atStage2.campaign, 1),
       "ContestAlreadyOpen",
     );
   });
@@ -45,7 +45,7 @@ describe("contest act", () => {
     const cw = await C.contestWorld();
     for (const status of [P.Status.InReview, P.Status.Open, P.Status.Settling]) {
       const c = await C.reviewed(cw, { status });
-      await expectRefused(cw.w, c, IS.teamOpenContestIx(cw.team, cw.config, c.campaign, 2), "NotContested");
+      await expectRefused(cw.w, c, await IS.teamOpenContestIx(cw.team, cw.config, c.campaign, 2), "NotContested");
     }
   });
 
@@ -53,7 +53,7 @@ describe("contest act", () => {
     const cw = await C.contestWorld();
     const c = await C.reviewed(cw);
     for (const bytes of [[], [0], [3], [255], [1, 0], [2, 2]]) {
-      const ix = IS.teamOpenContestIx(cw.team, cw.config, c.campaign, Uint8Array.from(bytes));
+      const ix = await IS.teamOpenContestIx(cw.team, cw.config, c.campaign, Uint8Array.from(bytes));
       await expectRefused(cw.w, c, ix, "BadInstructionData");
     }
   });

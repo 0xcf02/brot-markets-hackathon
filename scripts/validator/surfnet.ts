@@ -2,8 +2,8 @@
  * Purpose: start and stop a local OFFLINE Surfpool surfnet for the ops rehearsals: no datasource (`--offline`),
  *          bound to 127.0.0.1 on two free ports in 4200-4299, run from its own temporary directory with HOME
  *          inside it, the binary's version and SHA-256 recorded, killed on exit.
- * Version: 0.2.0 (Sprint 56: the surfnet that answers is checked to be this run's; the port scan starts at a place of its own)
- * Sprint:  05 (SDK and the devnet cycle), lane OPS; 56
+ * Version: 0.3.0 (Sprint 58: one exit listener for every world, ./exit-guard.ts; 0.2.0, Sprint 56: the surfnet that answers is checked to be this run's)
+ * Sprint:  05 (SDK and the devnet cycle), lane OPS; 56; 58
  *
  * Why Surfpool and not `solana-test-validator`: the prebuilt test validator of Solana CLI 3.1.10 stops at start
  * on this development machine ("Incompatible CPU detected: missing AVX2 support", an i5-3210M), and the sprint
@@ -19,6 +19,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { stopAtExit } from "./exit-guard";
 import { ownsPort } from "./port-owner";
 import { connect, type Rpc } from "./rpc";
 
@@ -98,11 +99,13 @@ async function tryStart(
   const keep = (chunk: Buffer) => (output = (output + chunk.toString()).slice(-6_000));
   child.stdout?.on("data", keep);
   child.stderr?.on("data", keep);
+  let forget = () => {};
   const stop = () => {
+    forget(); // a world that closes takes itself off the exit list (./exit-guard.ts)
     if (alive(child)) child.kill("SIGKILL");
     rmSync(dir, { recursive: true, force: true });
   };
-  process.once("exit", stop);
+  forget = stopAtExit(stop);
   const rpc = connect(`http://127.0.0.1:${port}`);
   const deadline = Date.now() + HEALTH_TIMEOUT_MS;
   while (Date.now() < deadline && alive(child)) {

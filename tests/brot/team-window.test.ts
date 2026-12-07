@@ -58,7 +58,7 @@ describe("team window", () => {
     const { w, member, config } = await teamWorld();
     for (const reason of [MissedWindow, TeamHouseFailure]) {
       const c = await automatic(w, StaleFeed);
-      expectOk(await send(w, [I.teamVoidCampaignIx(member, config, c.campaign, { reason, noteHash: NOTE })]));
+      expectOk(await send(w, [await I.teamVoidCampaignIx(member, config, c.campaign, { reason, noteHash: NOTE })]));
       const after = readCampaign(w, c.campaign);
       // This campaign has no entry: finalize settles it at once (decision of 2026-10-09).
       expect([after.status, after.outcome, after.void_reason]).toEqual([P.Status.Settled, Void, reason]);
@@ -70,12 +70,16 @@ describe("team window", () => {
     const c = await automatic(w, UnreadableAccount);
     const before = accountData(w, c.campaign);
     expectError(
-      await send(w, [I.teamVoidCampaignIx(member, config, c.campaign, { reason: UnreadableAccount, noteHash: NOTE })]),
+      await send(w, [
+        await I.teamVoidCampaignIx(member, config, c.campaign, { reason: UnreadableAccount, noteHash: NOTE }),
+      ]),
       "VoidReasonNotForTeam",
     );
     expect(accountData(w, c.campaign)).toEqual(before);
     expectOk(
-      await send(w, [I.teamVoidCampaignIx(member, config, c.campaign, { reason: TeamOutsideCause, noteHash: NOTE })]),
+      await send(w, [
+        await I.teamVoidCampaignIx(member, config, c.campaign, { reason: TeamOutsideCause, noteHash: NOTE }),
+      ]),
     );
     expect(readCampaign(w, c.campaign).void_reason).toBe(TeamOutsideCause);
   });
@@ -83,7 +87,9 @@ describe("team window", () => {
   test("void refunds and the opening fee follows the cause: StaleFeed is kept", async () => {
     const { w, member, config } = await teamWorld();
     const c = await automatic(w, StaleFeed);
-    expectOk(await send(w, [I.teamVoidCampaignIx(member, config, c.campaign, { reason: StaleFeed, noteHash: NOTE })]));
+    expectOk(
+      await send(w, [await I.teamVoidCampaignIx(member, config, c.campaign, { reason: StaleFeed, noteHash: NOTE })]),
+    );
     const after = readCampaign(w, c.campaign);
     expect([after.outcome, after.void_reason]).toEqual([Void, StaleFeed]);
   });
@@ -92,7 +98,7 @@ describe("team window", () => {
     const { w, member, config } = await teamWorld();
     const c = await automatic(w, StaleFeed);
     expectError(
-      await send(w, [I.teamVoidCampaignIx(member, config, c.campaign, { reason: None, noteHash: NOTE })]),
+      await send(w, [await I.teamVoidCampaignIx(member, config, c.campaign, { reason: None, noteHash: NOTE })]),
       "VoidReasonNotForTeam",
     );
   });
@@ -101,12 +107,14 @@ describe("team window", () => {
     const { w, member, config } = await teamWorld();
     const yes = await reviewed(w, Yes);
     expectError(
-      await send(w, [I.teamVoidCampaignIx(member, config, yes.campaign, { reason: StaleFeed, noteHash: NOTE })]),
+      await send(w, [await I.teamVoidCampaignIx(member, config, yes.campaign, { reason: StaleFeed, noteHash: NOTE })]),
       "TeamVoidNotAutomatic",
     );
     const no = await reviewed(w, No);
     expectError(
-      await send(w, [I.teamVoidCampaignIx(member, config, no.campaign, { reason: MissedWindow, noteHash: NOTE })]),
+      await send(w, [
+        await I.teamVoidCampaignIx(member, config, no.campaign, { reason: MissedWindow, noteHash: NOTE }),
+      ]),
       "TeamVoidNotAutomatic",
     );
     expect(readCampaign(w, yes.campaign).outcome).toBe(Yes);
@@ -117,7 +125,9 @@ describe("team window", () => {
     const { w, member, config } = await teamWorld();
     const c = await automatic(w, StaleFeed);
     expectOk(
-      await send(w, [I.teamVoidCampaignIx(member, config, c.campaign, { reason: TeamOutsideCause, noteHash: NOTE })]),
+      await send(w, [
+        await I.teamVoidCampaignIx(member, config, c.campaign, { reason: TeamOutsideCause, noteHash: NOTE }),
+      ]),
     );
     expect([readCampaign(w, c.campaign).outcome, readCampaign(w, c.campaign).void_reason]).toEqual([
       Void,
@@ -128,7 +138,7 @@ describe("team window", () => {
   test("team window: confirm ends the window and the outcome stands", async () => {
     const { w, member, config } = await teamWorld();
     const c = await reviewed(w, Yes);
-    expectOk(await send(w, [I.teamConfirmResultIx(member, config, c.campaign)]));
+    expectOk(await send(w, [await I.teamConfirmResultIx(member, config, c.campaign)]));
     const after = readCampaign(w, c.campaign);
     // No entry: finalize settles the campaign at once, so the status is Settled.
     expect([after.status, after.outcome]).toEqual([P.Status.Settled, Yes]);
@@ -138,9 +148,11 @@ describe("team window", () => {
     const { w, member, config } = await teamWorld();
     for (const status of [P.Status.Open, P.Status.Contested, P.Status.Settling]) {
       const c = await reviewed(w, Yes, status);
-      expectError(await send(w, [I.teamConfirmResultIx(member, config, c.campaign)]), "TeamKeyOutsideReview");
+      expectError(await send(w, [await I.teamConfirmResultIx(member, config, c.campaign)]), "TeamKeyOutsideReview");
       expectError(
-        await send(w, [I.teamVoidCampaignIx(member, config, c.campaign, { reason: MissedWindow, noteHash: NOTE })]),
+        await send(w, [
+          await I.teamVoidCampaignIx(member, config, c.campaign, { reason: MissedWindow, noteHash: NOTE }),
+        ]),
         "TeamKeyOutsideReview",
       );
     }
@@ -150,9 +162,9 @@ describe("team window", () => {
     const { w, member, config } = await teamWorld();
     const c = await automatic(w, StaleFeed);
     at(w, REVIEW_ENDS); // the instant the window closes
-    expectError(await send(w, [I.teamConfirmResultIx(member, config, c.campaign)]), "OutsideReviewWindow");
+    expectError(await send(w, [await I.teamConfirmResultIx(member, config, c.campaign)]), "OutsideReviewWindow");
     expectError(
-      await send(w, [I.teamVoidCampaignIx(member, config, c.campaign, { reason: MissedWindow, noteHash: NOTE })]),
+      await send(w, [await I.teamVoidCampaignIx(member, config, c.campaign, { reason: MissedWindow, noteHash: NOTE })]),
       "OutsideReviewWindow",
     );
   });
@@ -160,13 +172,13 @@ describe("team window", () => {
   test("team window: a signer who is not a team key is refused", async () => {
     const { w, outsider, config } = await teamWorld();
     const c = await reviewed(w, Yes);
-    expectError(await send(w, [I.teamConfirmResultIx(outsider, config, c.campaign)]), "NotTeamMember");
+    expectError(await send(w, [await I.teamConfirmResultIx(outsider, config, c.campaign)]), "NotTeamMember");
   });
 
   test("team window: team_open_contest contests a result inside the window (Sprint 14 opens its exits)", async () => {
     const { w, member, config } = await teamWorld();
     const c = await reviewed(w, Yes);
-    expectOk(await send(w, [I.teamOpenContestIx(member, config, c.campaign, 1)]));
+    expectOk(await send(w, [await I.teamOpenContestIx(member, config, c.campaign, 1)]));
     // Stage 1 starts and the result stays as read; the exits are in tests/brot/contest-*.test.ts.
     expect([readCampaign(w, c.campaign).status, readCampaign(w, c.campaign).outcome]).toEqual([
       P.Status.Contested,
@@ -178,7 +190,9 @@ describe("team window", () => {
     const { w, member, config } = await teamWorld();
     const c = await automatic(w, StaleFeed);
     expectOk(
-      await send(w, [I.teamVoidCampaignIx(member, config, c.campaign, { reason: TeamOutsideCause, noteHash: NOTE })]),
+      await send(w, [
+        await I.teamVoidCampaignIx(member, config, c.campaign, { reason: TeamOutsideCause, noteHash: NOTE }),
+      ]),
     );
     // Two events, two numbers: CampaignVoided takes 2, CampaignFinalized 3 (team-window-events.test.ts).
     expect(readCampaign(w, c.campaign).event_seq).toBe(4n);
