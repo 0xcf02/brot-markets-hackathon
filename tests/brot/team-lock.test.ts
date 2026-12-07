@@ -80,7 +80,7 @@ for (const [cluster, built] of CLUSTERS) {
         return { w, campaign: opened[currency][i]! };
       };
 
-      test(`${currency}: the barred key contests, escalates, confirms and voids nothing; a team key with no entry contests and escalates it`, async () => {
+      test(`on the ${cluster} binary, ${currency}: the barred key contests, escalates, confirms and voids nothing; a team key with no entry contests and escalates it`, async () => {
         const { w, campaign } = await at(0);
         for (const name of ["confirm", "void", "contest"] as const) await barredRefused(w, name, campaign);
         expect(readCampaign(w, campaign).status).toBe(P.Status.InReview);
@@ -94,7 +94,7 @@ for (const [cluster, built] of CLUSTERS) {
         expect(readCampaign(w, campaign)).toMatchObject({ status: P.Status.Contested, contest_stage: 2 });
       });
 
-      test(`${currency}: an address in the slot that is not the signer's own Entry PDA is refused, whatever it holds`, async () => {
+      test(`on the ${cluster} binary, ${currency}: an address in the slot that is not the signer's own Entry PDA is refused, whatever it holds`, async () => {
         const { w, opened } = await worldOf(cluster);
         const campaign = opened[currency][1]!;
         const config = await P.configPda();
@@ -120,7 +120,7 @@ for (const [cluster, built] of CLUSTERS) {
         }
       });
 
-      test(`${currency}: confirm: the barred key is refused; a key whose Entry PDA a stranger funded is no holder and confirms`, async () => {
+      test(`on the ${cluster} binary, ${currency}: confirm: the barred key is refused; a key whose Entry PDA a stranger funded is no holder and confirms`, async () => {
         const { w, campaign } = await at(1);
         await barredRefused(w, "confirm", campaign);
         const funded = await entryAddress(campaign, w.spare.address);
@@ -130,7 +130,7 @@ for (const [cluster, built] of CLUSTERS) {
         expect(readCampaign(w, campaign).status).not.toBe(P.Status.InReview);
       });
 
-      test(`${currency}: void: the barred key is refused, before the window's rule too; a team key with no entry voids`, async () => {
+      test(`on the ${cluster} binary, ${currency}: void: the barred key is refused, before the window's rule too; a team key with no entry voids`, async () => {
         const { w, campaign } = await at(2);
         await barredRefused(w, "void", campaign);
         const sent = expectOk(await act(w, "void", w.clear, campaign));
