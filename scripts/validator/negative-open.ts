@@ -75,7 +75,7 @@ const now = async (env: Env) => (await clock(env.rpc)).unixTimestamp;
 const pool = FIXTURES["stakepool-jitosol"][0] as Address;
 
 export const OPEN_RULES: RuleCase[] = [
-  { name: "UnknownReaderKind", run: (env) => open(env, { kind: 9 }) },
+  { name: "UnknownReaderKind", run: (env) => open(env, { kind: 255 }) },
   // Since Sprint 24 the arguments are read before the switch: the epoch kind's own, no feed (open-campaign-kinds).
   {
     name: "ReaderKindNotOpen",
