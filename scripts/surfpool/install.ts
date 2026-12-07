@@ -2,8 +2,8 @@
  * Purpose: install the brot-markets binary on a surfnet at the id the program declares, with no
  *          keypair: its ProgramData account (naming an upgrade authority the caller holds) and its
  *          program account are written directly through `surfnet_setAccount`.
- * Version: 0.0.1
- * Sprint:  03 (readers and resolution): the Surfpool run of the price reader
+ * Version: 0.0.2 (Sprint 58, lane qw: the default program path resolves from the file, not the cwd; 0.0.1)
+ * Sprint:  03 (readers and resolution): the Surfpool run of the price reader; 58
  *
  * `solana program deploy` lands wherever its keypair file points, and that file is gitignored: on a
  * fresh checkout it would hold a new key and the deploy would go to a random id while exiting 0 (the

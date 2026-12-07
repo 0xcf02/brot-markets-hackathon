@@ -7,8 +7,8 @@
  *          the locked liquidity of a DAMM v2 pool (kind 2), `21` and `75` the JitoSOL stake pool's total in an epoch (kind 3; 22 is a devnet pool, its bytes devnet-only, not run). Kind 4
  *          (23) answers 0 to epoch stake here and is Mollusk's (stake_at_least_mollusk.rs); 5, 7 and 8 are listed in MATRIX.md. The
  *          LiteSVM references are open-campaign-kinds.test.ts, readers-epoch.test.ts and the price readers' tests.
- * Version: 0.1.0
- * Sprint:  56 (lane qp, Part B)
+ * Version: 0.1.1 (Sprint 58, lane qw: fixtures resolve from the file, not the cwd; 0.1.0)
+ * Sprint:  56 (lane qp, Part B); 58
  */
 import { readFileSync } from "node:fs";
 

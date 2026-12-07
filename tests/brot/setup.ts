@@ -2,8 +2,8 @@
  * Purpose: a LiteSVM world for the program's tests: the binary loaded, the clock set next to the
  *          captured Pyth prices, the upgrade authority recorded, funded wallets, and one `send`
  *          that returns the custom error code and the decoded events.
- * Version: 0.0.4 (Sprint 45's fix round: other bytes, recorded, inside `withProgram`, ./setup-program.ts)
- * Sprint:  02 (pot core on Pinocchio); Sprint 03 lets a test set a price's posted slot; Sprint 05
+ * Version: 0.0.5 (Sprint 58, lane qw: the program binary resolves from the file (import.meta.url), not the cwd; 0.0.4, Sprint 45's fix round: other bytes, recorded, inside `withProgram`, ./setup-program.ts)
+ * Sprint:  02 (pot core on Pinocchio); Sprint 03 lets a test set a price's posted slot; Sprint 05; 58
  *          decodes the events through the SDK (tests/brot/sent-events.ts); 45
  */
 import { readFileSync } from "node:fs";

@@ -2,8 +2,8 @@
  * Purpose: rewrite a sponsored Pyth account on the surfnet with one field changed, from the captured devnet bytes
  *          (the .bin files are never edited): price, confidence, exponent, publish time, verification, feed id,
  *          owner or length, for the rule refusals the negative run reproduces (row 4, row 7, the join lock).
- * Version: 0.1.0
- * Sprint:  05 (SDK and the devnet cycle), lane OPS
+ * Version: 0.1.1 (Sprint 58, lane qw: fixtures resolve from the file, not the cwd; 0.1.0)
+ * Sprint:  05 (SDK and the devnet cycle), lane OPS; 58
  */
 import { readFileSync } from "node:fs";
 

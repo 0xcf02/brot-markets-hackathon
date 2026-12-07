@@ -3,8 +3,8 @@
  *          the id the program declares with an upgrade authority held in memory (as `solana-test-validator
  *          --upgradeable-program` would), the sponsored SOL/USD and BTC/USD accounts kept fresh from the captured
  *          devnet bytes, and captured mainnet accounts of the other kinds written in place.
- * Version: 0.1.1 (Sprint 57, lane qw: a failed step stops the surfnet; the surfnet's start can be injected, for the test)
- * Sprint:  05 (SDK and the devnet cycle), lane OPS
+ * Version: 0.1.2 (Sprint 58, lane qw: fixtures and the program binary resolve from the file, not the cwd; 0.1.1, Sprint 57, lane qw: a failed step stops the surfnet; the surfnet's start can be injected, for the test)
+ * Sprint:  05 (SDK and the devnet cycle), lane OPS; 58
  *
  * The captured files are never edited: a price account is read, its publish time and posted slot changed in
  * memory (tests/brot/setup.ts PRICE_OFFSETS), and written to the surfnet. Its posted slot is set far ahead,

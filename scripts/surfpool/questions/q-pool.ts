@@ -8,8 +8,8 @@
  *          clock moved past each), resolved by the median: YES in SOL (the window at the target itself), NO in USDC (a unit below it).
  *          Reviewed, paid to the unit, closed, and the window's rent returned by `close_pool_window` to the wallet that tracked it. The LiteSVM reference is
  *          tests/brot/readers-pool.test.ts; the offsets are tests/brot/pool-kit.ts's, from the Rust layouts.
- * Version: 0.1.0
- * Sprint:  56 (orchestrator, Q18 at Ronaldo's word of 2026-12-04)
+ * Version: 0.1.1 (Sprint 58, lane qw: fixtures resolve from the file, not the cwd; 0.1.0)
+ * Sprint:  56 (orchestrator, Q18 at Ronaldo's word of 2026-12-04); 58
  */
 import { readFileSync } from "node:fs";
 

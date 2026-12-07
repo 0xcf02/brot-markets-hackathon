@@ -5,8 +5,8 @@
  *          closes, resolves "none" at the close, and is paid to the unit. `85v`: the same race with no liveness record is
  *          VOIDED (`MissedWindow`, a house failure) once the price grace has passed: nobody keeps a unit, Brot keeps nothing,
  *          the opening fee goes back to the opener. The LiteSVM reference is tests/brot/questions-race-live.test.ts.
- * Version: 0.1.0
- * Sprint:  56 (lane qp, Part B)
+ * Version: 0.1.1 (Sprint 58, lane qw: tracked price feeds are per world; 0.1.0)
+ * Sprint:  56 (lane qp, Part B); 58
  */
 import { Format, VoidReason, type PotAsk } from "@brot/sdk/read";
 

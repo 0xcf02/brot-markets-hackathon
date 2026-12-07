@@ -4,8 +4,8 @@
  *          the USDC and CO_CREATOR switches on, the real USDC mint written from its captured mainnet bytes
  *          (tests/fixtures/mint-usdc.bin, read-only) and set by the admin; token accounts written in place with test
  *          balances, frozen and thawed in place as USDC's freeze authority would; and the reads the cycle checks.
- * Version: 0.0.1
- * Sprint:  29b (USDC: the escrow, the co-creator's full split and a changeable mint)
+ * Version: 0.0.2 (Sprint 58, lane qw: the mint fixture and the init file resolve from the file, not the cwd; 0.0.1)
+ * Sprint:  29b (USDC: the escrow, the co-creator's full split and a changeable mint); 58
  *
  * Nothing reaches any cluster: the surfnet has no datasource, and `isolateOrExit` (called by the cycle) keeps the
  * process off every network but loopback. No key of USDC's authorities exists here: balances and the freeze are the

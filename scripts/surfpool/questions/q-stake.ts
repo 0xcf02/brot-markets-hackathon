@@ -4,8 +4,8 @@
  *          epoch stake, so only the NO half of the path runs here: opened, joined on both sides, resolved NO in E, reviewed, paid to
  *          the unit and closed. Its YES (a validator at exactly 3%, a lamport short, past the epoch, a closed vote account) is
  *          Mollusk's, which injects epoch stake: programs/brot-markets/tests/stake_share_mollusk.rs.
- * Version: 0.1.0
- * Sprint:  56 (lane qp, Part B)
+ * Version: 0.1.1 (Sprint 58, lane qw: fixtures resolve from the file, not the cwd; 0.1.0)
+ * Sprint:  56 (lane qp, Part B); 58
  */
 import { readFileSync } from "node:fs";
 

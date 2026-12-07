@@ -2,8 +2,8 @@
  * Purpose: the third-party accounts the readers read, for the LiteSVM tests: the captured fixtures
  *          written into the world (moved, re-owned or edited in memory), a synthetic SPL mint, the
  *          known offsets of the pool layouts, and the clock's slot and epoch.
- * Version: 0.0.3
- * Sprint:  03 (readers and resolution); frozen at the sprint's opening with the program's contract
+ * Version: 0.0.4 (Sprint 58, lane qw: fixtures resolve from the file (import.meta.url), not the cwd; 0.0.3)
+ * Sprint:  03 (readers and resolution); frozen at the sprint's opening with the program's contract; 58
  */
 import { readFileSync } from "node:fs";
 

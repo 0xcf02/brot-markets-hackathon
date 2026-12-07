@@ -5,8 +5,8 @@
  *          team keys, the three roles each on its own key, a fee recipient of its own, vouchers valid for a day, and
  *          the real USDC mint (its captured mainnet bytes) set by the admin; then the flips, each planned by the same
  *          planner as scripts/deploy/switch-flip.ts and sent with the admin's key, and the refusals it checks.
- * Version: 0.1.1 (Sprint 57, lane qw: a failed step stops the surfnet; the world's start can be injected, for the test)
- * Sprint:  37 (V1 switch-on), lane s37c
+ * Version: 0.1.2 (Sprint 58, lane qw: fixtures, init files and the mainnet binary resolve from the file, not the cwd; 0.1.1, Sprint 57, lane qw: a failed step stops the surfnet; the world's start can be injected, for the test)
+ * Sprint:  37 (V1 switch-on), lane s37c; 58
  *
  * Nothing reaches any cluster: the surfnet has no datasource, and the rehearsal runs inside `isolateOrExit`'s namespace.
  */

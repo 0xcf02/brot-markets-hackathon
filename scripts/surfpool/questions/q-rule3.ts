@@ -7,8 +7,8 @@
  *          while a plain wallet buys one. It settles nothing, so the summary counts it as "refusal checked". Run `r3`, in the mainnet
  *          group (`--all --binary mainnet`) and the devnet groups; the LiteSVM references are role-keys.test.ts and
  *          role-keys-fornada.test.ts. The seeder's, the sponsor's and the voucher's joins and the pots' joins are those tests' alone.
- * Version: 0.1.0
- * Sprint:  57 (the train, part A item 2; the TODOs of q-house.ts and q-counters.ts)
+ * Version: 0.1.1 (Sprint 58, lane qw: tracked price feeds are per world; 0.1.0)
+ * Sprint:  57 (the train, part A item 2; the TODOs of q-house.ts and q-counters.ts); 58
  */
 import type { Address, KeyPairSigner } from "@solana/kit";
 

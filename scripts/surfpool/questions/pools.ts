@@ -4,8 +4,8 @@
  *          pool program with the epoch of their last update and a total grown by `bps` over the captured one, at the offsets
  *          the Borsh walk finds (tests/brot/questions-cake-pools.ts `poolOffsets`). The stake pool program's own update is not
  *          on an offline surfnet, so each epoch's update is this write.
- * Version: 0.1.0
- * Sprint:  56 (lane qp, Part A)
+ * Version: 0.1.1 (Sprint 58, lane qw: fixtures resolve from the file, not the cwd; 0.1.0)
+ * Sprint:  56 (lane qp, Part A); 58
  */
 import { readFileSync } from "node:fs";
 
