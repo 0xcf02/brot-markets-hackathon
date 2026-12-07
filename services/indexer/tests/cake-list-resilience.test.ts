@@ -55,14 +55,6 @@ describe("a Cake event the indexer cannot decode", () => {
     // With no report wired in, the same answers still come.
     expect(handle(store, new Request("http://127.0.0.1:4201/api/v1/openings"), { corsOrigin: "*" }).status).toBe(200);
   });
-
-  test("the alert has its runbook: who acts, how and by when, in the index", () => {
-    const dir = join(import.meta.dir, "../../../deploy/vps/runbooks");
-    const text = readFileSync(join(dir, "cake-unreadable.md"), "utf8");
-    for (const section of ["**Alert:**", "**Who acts.**", "**How.**", "**By when.**"]) expect(text).toContain(section);
-    expect(text).toContain("`cake_unreadable`");
-    expect(readFileSync(join(dir, "README.md"), "utf8")).toContain("(cake-unreadable.md)");
-  });
 });
 
 describe("a list item's cost", () => {

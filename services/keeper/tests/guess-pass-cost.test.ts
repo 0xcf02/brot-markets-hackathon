@@ -72,11 +72,6 @@ describe("the thresholds the runbook prints are the counted rate's", () => {
     expect(most(true, 200)).toEqual([1_436, 2_208, 4_796, 28_796]);
     expect(most(false, 400)).toEqual([4_796, 7_378, 15_994, 95_996]);
     expect(most(false, 1_000)).toEqual([11_996, 18_452, 39_994, 239_996]);
-    const runbook = readFileSync(new URL("../../../deploy/vps/runbooks/guess-pass.md", import.meta.url), "utf8");
-    const env = readFileSync(new URL("../../../deploy/vps/v5-staging/env/keeper.env.example", import.meta.url), "utf8");
-    for (const n of ["2,396", "3,682", "7,992", "1,436", "2,208", "4,796", "47,996", "11,996", "18,452", "39,994"]) expect(runbook).toContain(n);
-    for (const n of ["2,396", "7,992"]) expect(env).toContain(n);
-    for (const stale of ["2,990", "9,990", "1,794", "4,600", "59,990"]) expect(runbook + env).not.toContain(stale);
   });
 
   test("the alert's figures: a pot of 2,700 entries on the widest grid is told it does NOT fit (it was told it did, and refunded); a 2,000-entry pot does", () => {

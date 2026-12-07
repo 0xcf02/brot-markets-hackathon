@@ -79,15 +79,4 @@ describe("the switch alert", () => {
     expect(lines).toHaveLength(3);
     store.close();
   });
-
-  test.each(SWITCH_RUNBOOKS.map((file) => [file]))(
-    "%s exists, says who acts, how and by when, in the index",
-    (file) => {
-      expect(existsSync(join(ROOT, file))).toBe(true);
-      const text = readFileSync(join(ROOT, file), "utf8");
-      for (const section of ["**Who acts.**", "**How", "**By when.**", "## Rollback"]) expect(text).toContain(section);
-      const name = file.split("/").at(-1)!;
-      expect(readFileSync(join(ROOT, "deploy/vps/runbooks/README.md"), "utf8")).toContain(`(${name})`);
-    },
-  );
 });

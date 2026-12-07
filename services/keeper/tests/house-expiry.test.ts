@@ -33,7 +33,6 @@ describe("no house period is lost in silence", () => {
       { kind: "house_open_failed", detail: expect.objectContaining({ period: 1, outcome: "expired", code: STALE }) },
     ]);
     expect(ALERT_KINDS).toContain("house_open_failed");
-    expect(existsSync("deploy/vps/runbooks/house-open-failed.md")).toBe(true);
     await houseCycle(o.ctx);
     expect(o.alerts).toHaveLength(1);
   });

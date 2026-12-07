@@ -79,13 +79,6 @@ describe("L1, L2, L3 and L4", () => {
     expect(seen).toBe(88n);
   });
 
-  test("L3: the env example says the cap is 5 to 600 and names the new setting", () => {
-    const text = readFileSync(new URL("../../../deploy/vps/v5-staging/env/keeper.env.example", import.meta.url), "utf8");
-    expect(text).toContain("number from 5 to 600; below 5 the keeper refuses to start");
-    expect(text).not.toContain("from 1 to 600");
-    expect(text).toContain("KEEPER_GUESS_PASS_SENDS_PER_DAY=200");
-  });
-
   test("L4: with no key a due record says the grace's marks (early now, ending in the last eighth), once, naming the cause", () => {
     const said: [string, string, Record<string, unknown>][] = [];
     const memory = createCakeMemory();

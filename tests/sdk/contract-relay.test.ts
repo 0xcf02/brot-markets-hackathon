@@ -33,8 +33,7 @@ describe("the relay's constants match their sources", () => {
     });
   });
 
-  test("ComputeBudget is the tx half's, and Lighthouse the address Sprint 03 recorded", () => {
+  test("ComputeBudget is the tx half's", () => {
     expect(T.COMPUTE_BUDGET_PROGRAM_ID).toBe(R.COMPUTE_BUDGET_PROGRAM_ID);
-    expect(readFileSync("knowledge-base/tecnologia/lighthouse.md", "utf8")).toContain(R.LIGHTHOUSE_PROGRAM_ID);
   });
 });

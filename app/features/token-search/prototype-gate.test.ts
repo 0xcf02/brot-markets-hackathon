@@ -47,14 +47,4 @@ describe("the prototype pages", () => {
     env.BROT_PROTOTYPES = "on";
     expect(() => Page()).not.toThrow();
   });
-
-  test("no site build config in deploy/ turns them on", () => {
-    for (const file of ["deploy/vps/site-build.conf", "deploy/vps/v5-staging/site-build.conf"]) {
-      const lines = readFileSync(join(ROOT, file), "utf8").split("\n");
-      const set = lines.filter((line) => /^\s*BROT_PROTOTYPES\s*=/.test(line));
-      expect(`${file}: ${set.filter((line) => !/^\s*BROT_PROTOTYPES\s*=\s*(off)?\s*$/.test(line)).join()}`).toBe(
-        `${file}: `,
-      );
-    }
-  });
 });

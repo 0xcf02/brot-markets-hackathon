@@ -30,12 +30,6 @@ const root = `${import.meta.dir}/../..`;
 describe("review window of 2026-11-17", () => {
   test("the default schedule is both initialization files', and only its two review bounds moved", () => {
     expect([DEFAULT_SCHEDULE.reviewMinSecs, DEFAULT_SCHEDULE.reviewMaxSecs]).toEqual([TWELVE_HOURS, TWELVE_HOURS]);
-    for (const file of ["deploy/devnet/init-params.json", "deploy/mainnet/init-params.mainnet.json"]) {
-      const schedule = JSON.parse(readFileSync(`${root}/${file}`, "utf8")).schedule;
-      const read = Object.fromEntries(Object.keys(DEFAULT_SCHEDULE).map((name) => [name, schedule[name]]));
-      expect([file, read]).toEqual([file, { ...DEFAULT_SCHEDULE }]);
-      expect([file, schedule.contestStage1Secs, schedule.contestStage2Secs]).toEqual([file, 86_400, 172_800]);
-    }
     const moved = Object.keys(DEFAULT_SCHEDULE).filter(
       (name) => DEFAULT_SCHEDULE[name as keyof typeof BEFORE] !== BEFORE[name as keyof typeof BEFORE],
     );

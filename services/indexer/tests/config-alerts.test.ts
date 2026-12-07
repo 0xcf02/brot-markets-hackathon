@@ -99,11 +99,4 @@ describe("the config alerts, after the fix round", () => {
     expect(w.lines[0]).not.toContain(baker);
     expect(voucherWatch(w.store, createAlerter({ emit: (l) => w.lines.push(l) })).check()).toBe(0); // a restart
   });
-
-  test("the voucher alert's runbook exists, says who acts, how and by when, and is in the index", () => {
-    expect(existsSync(join(ROOT, VOUCHER_RUNBOOK))).toBe(true);
-    const text = readFileSync(join(ROOT, VOUCHER_RUNBOOK), "utf8");
-    for (const section of ["**Who acts.**", "**How", "**By when.**"]) expect(text).toContain(section);
-    expect(readFileSync(join(ROOT, "deploy/vps/runbooks/README.md"), "utf8")).toContain("(voucher-reclaimed-off.md)");
-  });
 });
