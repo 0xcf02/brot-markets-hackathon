@@ -28,7 +28,7 @@ import { p1World, version } from "./p1-support";
 import * as P from "./program";
 import { capture, deployedPredatesP1 } from "./regression-v5-capture";
 import { finish, tallyAll } from "./regression-v5-finish";
-import { both, stepOk, type Pair } from "./regression-v5-kit";
+import { asDeployed, both, stepOk, type Pair } from "./regression-v5-kit";
 import { fork, onDeployed, resolveBoth, type How } from "./regression-v5-synthetic";
 import { sealedEntry } from "./sealed-support";
 import { finalize, resolve, tallyAll as tallyOne } from "./sealed-flows";
@@ -64,8 +64,11 @@ async function forked(kind: number, before: Before = "open") {
   return { w: value.w, campaign: value.campaign, p: await fork(value.w, touched) };
 }
 
-const openContest = async (w: RolesWorld, campaign: Address) =>
-  expectOk(await send(w, [await buildTeamOpenContest({ teamMember: w.team, campaign, stage: ContestStage.Stage1 })]));
+/** Run on the deployed ELF alone (`forked`), so the act reaches it as it reads it (`asDeployed`, Sprint 58). */
+const openContest = async (w: RolesWorld, campaign: Address) => {
+  const ix = await buildTeamOpenContest({ teamMember: w.team, campaign, stage: ContestStage.Stage1 });
+  return expectOk(await send(w, [asDeployed(ix)]));
+};
 
 /** Resolution `how`, then the rest from where it stands. */
 async function resolved(kind: number, how: How) {

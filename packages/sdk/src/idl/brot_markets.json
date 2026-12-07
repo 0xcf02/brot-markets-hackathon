@@ -693,6 +693,14 @@
           ]
         },
         {
+          "name": "signerEntry",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The signer's Entry in this campaign, PDA [\"entry\", campaign, team_member], read only: an Entry here refuses the act (TeamKeyHoldsEntry), an address the program does not own is no entry"
+          ]
+        },
+        {
           "name": "eventAuthority",
           "isMut": false,
           "isSigner": false,
@@ -740,6 +748,14 @@
           "isSigner": false,
           "docs": [
             "Campaign, InReview"
+          ]
+        },
+        {
+          "name": "signerEntry",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The signer's Entry in this campaign, PDA [\"entry\", campaign, team_member], read only: an Entry here refuses the act (TeamKeyHoldsEntry), an address the program does not own is no entry"
           ]
         },
         {
@@ -797,6 +813,14 @@
           "isSigner": false,
           "docs": [
             "Campaign: InReview for stage 1; Contested at stage 1 for stage 2"
+          ]
+        },
+        {
+          "name": "signerEntry",
+          "isMut": false,
+          "isSigner": false,
+          "docs": [
+            "The signer's Entry in this campaign, PDA [\"entry\", campaign, team_member], read only: an Entry here refuses the act (TeamKeyHoldsEntry), an address the program does not own is no entry"
           ]
         },
         {
@@ -17158,6 +17182,11 @@
       "code": 6408,
       "name": "VoucherAuthorityCannotJoin",
       "msg": "The voucher authority key may not join or buy a ticket. Use a wallet that holds no role."
+    },
+    {
+      "code": 6411,
+      "name": "TeamKeyHoldsEntry",
+      "msg": "A team key that holds an entry in this campaign may not judge it. Use another team key."
     }
   ],
   "metadata": {

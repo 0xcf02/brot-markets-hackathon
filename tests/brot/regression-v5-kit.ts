@@ -5,8 +5,9 @@
  *          instruction: its program, its accounts by address, its data, its depth; and the return data), and every
  *          tracked account (bytes, lamports, owner, executable flag). Any difference throws. The captured layer builds
  *          its pair in `regression-v5-capture.ts`, the synthetic layer in `regression-v5-synthetic.ts`.
- * Version: 0.2.0 (Sprint 45's fix round: raw event bytes compared, red team L-1; the capture's loading moved out)
- * Sprint:  45 (the regression proof)
+ * Version: 0.3.0 (Sprint 58: the three team acts reach the deployed ELF as it reads them, without `signer_entry`; 0.2.0, Sprint 45's
+ *          fix round: raw event bytes compared, red team L-1; the capture's loading moved out)
+ * Sprint:  45 (the regression proof); 58
  */
 import { createHash } from "node:crypto";
 
@@ -101,10 +102,19 @@ async function sendRaw(w: World, ix: Instruction): Promise<Outcome> {
   return { ok: true, events, raw: { raw, depth }, returned };
 }
 
+/**
+ * The deployed ELF predates Sprint 58's team-act lock: its `team_confirm_result`, `team_void_campaign` and `team_open_contest` (11 to 13)
+ * take five accounts, so they reach it without the signer's Entry at slot 3. Delete this when the lock is the deployed build.
+ */
+export const asDeployed = (ix: Instruction): Instruction =>
+  ix.data?.[0] !== undefined && ix.data[0] >= 11 && ix.data[0] <= 13 && ix.accounts?.length === 6
+    ? { ...ix, accounts: ix.accounts.filter((_, i) => i !== 3) }
+    : ix;
+
 /** Sends `ix` to both worlds, then compares the outcomes and every tracked account; returns the deployed one's. */
 export async function step(p: Pair, label: string, ix: Instruction): Promise<Outcome> {
   for (const meta of ix.accounts ?? []) p.tracked.add(meta.address);
-  const [a, b] = [await sendRaw(p.deployed, ix), await sendRaw(p.built, ix)];
+  const [a, b] = [await sendRaw(p.deployed, asDeployed(ix)), await sendRaw(p.built, ix)];
   const [oa, ob] = [JSON.stringify(a), JSON.stringify(b)];
   if (oa !== ob) throw new Error(`${label}: the outcomes differ\n deployed ${oa}\n built    ${ob}`);
   sameAccounts(p, label);

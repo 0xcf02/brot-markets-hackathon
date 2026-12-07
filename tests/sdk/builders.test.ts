@@ -140,14 +140,14 @@ describe("sdk builders match the test kit", () => {
         T.buildResolveCampaign({ campaign, metricAccount: P.BTC_USD_ACCOUNT, proofAccount: other }),
         I.resolveCampaignIx(campaign, P.BTC_USD_ACCOUNT, other),
       ],
-      [T.buildTeamConfirmResult({ teamMember: who, campaign }), IS.teamConfirmResultIx(who, config, campaign)],
+      [T.buildTeamConfirmResult({ teamMember: who, campaign }), await IS.teamConfirmResultIx(who, config, campaign)],
       [
         T.buildTeamVoidCampaign({ teamMember: who, campaign, reason: 5, noteHash: new Uint8Array(32).fill(9) }),
-        IS.teamVoidCampaignIx(who, config, campaign, { reason: 5, noteHash: new Uint8Array(32).fill(9) }),
+        await IS.teamVoidCampaignIx(who, config, campaign, { reason: 5, noteHash: new Uint8Array(32).fill(9) }),
       ],
       [
         T.buildTeamOpenContest({ teamMember: who, campaign, stage: ContestStage.Stage2 }),
-        IS.teamOpenContestIx(who, config, campaign, 2),
+        await IS.teamOpenContestIx(who, config, campaign, 2),
       ],
       [T.buildFinalizeCampaign({ campaign }), IS.finalizeCampaignIx(campaign, config)],
       [

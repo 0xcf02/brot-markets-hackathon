@@ -69,7 +69,7 @@ describe("team window events", () => {
     // A YES price proof with a quarter SOL of late YES joins, refunded whole: every field of the snapshot moves.
     const late = P.SOL / 4n;
     const c = await inReview(w, { outcome: Yes, publish_time: START_TIME - 30n, late_yes: late });
-    const sent = expectOk(await send(w, [I.teamConfirmResultIx(member, config, c.campaign)]));
+    const sent = expectOk(await send(w, [await I.teamConfirmResultIx(member, config, c.campaign)]));
     console.log(`team_confirm_result: ${sent.computeUnits} CU`);
 
     expect(sent.events.map((e) => [e.name, e.data.seq])).toEqual([
@@ -95,7 +95,7 @@ describe("team window events", () => {
     const { w, member, config } = await teamWorld();
     const c = await inReview(w, { outcome: Void, void_reason: P.VoidReason.StaleFeed });
     const reason = P.VoidReason.TeamOutsideCause;
-    const ix = I.teamVoidCampaignIx(member, config, c.campaign, { reason, noteHash: NOTE });
+    const ix = await I.teamVoidCampaignIx(member, config, c.campaign, { reason, noteHash: NOTE });
     const sent = expectOk(await send(w, [ix]));
     console.log(`team_void_campaign: ${sent.computeUnits} CU`);
 

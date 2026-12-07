@@ -47,7 +47,7 @@ export const FIRST_EXPANSION = {
   configChange: ConfigChange.Formats,
 } as const;
 
-/** The expansion's error blocks (spec section 10): 6301 to 6402, the devnet build's only (but 6322), named or reserved. Rule 3's 6403 to 6408 follow them in every build. */
+/** The expansion's error blocks (spec section 10): 6301 to 6402, the devnet build's only (but 6322), named or reserved. Rule 3's 6403 to 6408 and the team-act lock's 6411 follow them in every build. */
 export const EXPANSION_ERROR_RANGE = { first: 6_301, last: 6_402 } as const;
 /** `OutsideMarketWindow`: inside the expansion's blocks, and compiled into every build since Sprint 57's A1. */
 export const EVERY_BUILD_EXPANSION_ERROR = 6_322;

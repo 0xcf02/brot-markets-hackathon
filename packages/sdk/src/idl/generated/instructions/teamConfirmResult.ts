@@ -50,6 +50,7 @@ export type TeamConfirmResultInstruction<
   TAccountTeamMember extends string | AccountMeta<string> = string,
   TAccountConfig extends string | AccountMeta<string> = string,
   TAccountCampaign extends string | AccountMeta<string> = string,
+  TAccountSignerEntry extends string | AccountMeta<string> = string,
   TAccountEventAuthority extends string | AccountMeta<string> = "DVvE7sdkHdojbdTMPTDyiDcWKM68njuYRnNMkf7gA7B3",
   TAccountProgram extends string | AccountMeta<string> = "6RQ6BrByCa3YXTYHg4hGZx2tKNAGZUjUd7pPfBHfoEqt",
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
@@ -62,6 +63,7 @@ export type TeamConfirmResultInstruction<
         : TAccountTeamMember,
       TAccountConfig extends string ? WritableAccount<TAccountConfig> : TAccountConfig,
       TAccountCampaign extends string ? WritableAccount<TAccountCampaign> : TAccountCampaign,
+      TAccountSignerEntry extends string ? ReadonlyAccount<TAccountSignerEntry> : TAccountSignerEntry,
       TAccountEventAuthority extends string ? ReadonlyAccount<TAccountEventAuthority> : TAccountEventAuthority,
       TAccountProgram extends string ? ReadonlyAccount<TAccountProgram> : TAccountProgram,
       ...TRemainingAccounts,
@@ -94,6 +96,7 @@ export type TeamConfirmResultInput<
   TAccountTeamMember extends InstructionSignerInput = InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
   TAccountCampaign extends InstructionAccountInput = InstructionAccountInput,
+  TAccountSignerEntry extends InstructionAccountInput = InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput = InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
@@ -103,6 +106,8 @@ export type TeamConfirmResultInput<
   config: TAccountConfig;
   /** Campaign, InReview */
   campaign: TAccountCampaign;
+  /** The signer's Entry in this campaign, PDA ["entry", campaign, team_member], read only: an Entry here refuses the act (TeamKeyHoldsEntry), an address the program does not own is no entry */
+  signerEntry: TAccountSignerEntry;
   /** PDA ["__event_authority"] */
   eventAuthority?: TAccountEventAuthority;
   /** This program */
@@ -113,6 +118,7 @@ export function getTeamConfirmResultInstruction<
   TAccountTeamMember extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
   TAccountCampaign extends InstructionAccountInput,
+  TAccountSignerEntry extends InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput,
   TProgramAddress extends Address = typeof BROT_MARKETS_PROGRAM_ADDRESS,
@@ -121,6 +127,7 @@ export function getTeamConfirmResultInstruction<
     TAccountTeamMember,
     TAccountConfig,
     TAccountCampaign,
+    TAccountSignerEntry,
     TAccountEventAuthority,
     TAccountProgram
   >,
@@ -130,6 +137,7 @@ export function getTeamConfirmResultInstruction<
   ResolvedInstructionAccountMeta<TAccountTeamMember, InstructionAccountInputAddress<TAccountTeamMember>>,
   ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
   ResolvedInstructionAccountMeta<TAccountCampaign, InstructionAccountInputAddress<TAccountCampaign>>,
+  ResolvedInstructionAccountMeta<TAccountSignerEntry, InstructionAccountInputAddress<TAccountSignerEntry>>,
   ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
   ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
 > {
@@ -144,6 +152,7 @@ export function getTeamConfirmResultInstruction<
     teamMember: { value: input.teamMember ?? null, isSigner: true, isWritable: false },
     config: { value: input.config ?? null, isSigner: false, isWritable: true },
     campaign: { value: input.campaign ?? null, isSigner: false, isWritable: true },
+    signerEntry: { value: input.signerEntry ?? null, isSigner: false, isWritable: false },
     eventAuthority: { value: input.eventAuthority ?? null, isSigner: false, isWritable: false },
     program: { value: input.program ?? null, isSigner: false, isWritable: false },
   };
@@ -164,6 +173,7 @@ export function getTeamConfirmResultInstruction<
       getAccountMeta("teamMember", accounts.teamMember),
       getAccountMeta("config", accounts.config),
       getAccountMeta("campaign", accounts.campaign),
+      getAccountMeta("signerEntry", accounts.signerEntry),
       getAccountMeta("eventAuthority", accounts.eventAuthority),
       getAccountMeta("program", accounts.program),
     ],
@@ -174,6 +184,7 @@ export function getTeamConfirmResultInstruction<
     ResolvedInstructionAccountMeta<TAccountTeamMember, InstructionAccountInputAddress<TAccountTeamMember>>,
     ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
     ResolvedInstructionAccountMeta<TAccountCampaign, InstructionAccountInputAddress<TAccountCampaign>>,
+    ResolvedInstructionAccountMeta<TAccountSignerEntry, InstructionAccountInputAddress<TAccountSignerEntry>>,
     ResolvedInstructionAccountMeta<TAccountEventAuthority, InstructionAccountInputAddress<TAccountEventAuthority>>,
     ResolvedInstructionAccountMeta<TAccountProgram, InstructionAccountInputAddress<TAccountProgram>>
   >);
@@ -191,10 +202,12 @@ export type ParsedTeamConfirmResultInstruction<
     config: TAccountMetas[1];
     /** Campaign, InReview */
     campaign: TAccountMetas[2];
+    /** The signer's Entry in this campaign, PDA ["entry", campaign, team_member], read only: an Entry here refuses the act (TeamKeyHoldsEntry), an address the program does not own is no entry */
+    signerEntry: TAccountMetas[3];
     /** PDA ["__event_authority"] */
-    eventAuthority: TAccountMetas[3];
+    eventAuthority: TAccountMetas[4];
     /** This program */
-    program: TAccountMetas[4];
+    program: TAccountMetas[5];
   };
   data: TeamConfirmResultInstructionData;
 };
@@ -205,10 +218,10 @@ export function parseTeamConfirmResultInstruction<
 >(
   instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedTeamConfirmResultInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 5) {
+  if (instruction.accounts.length < 6) {
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, {
       actualAccountMetas: instruction.accounts.length,
-      expectedAccountMetas: 5,
+      expectedAccountMetas: 6,
     });
   }
   let accountIndex = 0;
@@ -223,6 +236,7 @@ export function parseTeamConfirmResultInstruction<
       teamMember: getNextAccount(),
       config: getNextAccount(),
       campaign: getNextAccount(),
+      signerEntry: getNextAccount(),
       eventAuthority: getNextAccount(),
       program: getNextAccount(),
     },
