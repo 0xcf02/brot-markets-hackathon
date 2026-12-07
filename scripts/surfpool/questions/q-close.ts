@@ -21,7 +21,7 @@ const close =
   (q: string, symbol: string, pct: bigint, hours: bigint): Scenario =>
   (w, usdc) =>
     yes(w, usdc, `question ${q}`, { kind: ReaderKind.PriceAtClose }, async () => {
-      track(symbol);
+      track(w, symbol);
       await fresh(w);
       const target = (LIVE[symbol]! * (100n + pct)) / 100n;
       const metric = await sponsoredOf(symbol);

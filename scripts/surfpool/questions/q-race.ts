@@ -62,7 +62,7 @@ async function touchAndClose(
 
 async function run(w: QWorld, usdc: boolean, label: string, symbols: string[], percent: boolean, targets: bigint[]) {
   const cx = await potStart(w, usdc, [Format.Race]);
-  for (const s of symbols) track(s);
+  for (const s of symbols) track(w, s);
   const ask: PotAsk = {
     format: Format.Race,
     answerCount: symbols.length + 1,

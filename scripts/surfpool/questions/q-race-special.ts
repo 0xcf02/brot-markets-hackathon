@@ -26,7 +26,7 @@ const SYMBOLS = ["BTC", "SOL"];
 
 async function open(w: QWorld, usdc: boolean) {
   const cx = await potStart(w, usdc, [Format.Race]);
-  for (const s of SYMBOLS) track(s);
+  for (const s of SYMBOLS) track(w, s);
   const ask: PotAsk = {
     format: Format.Race,
     answerCount: 3,

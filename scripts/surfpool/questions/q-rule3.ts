@@ -32,7 +32,7 @@ const onGrid = (at: bigint) => at - (at % 300n);
 
 /** A price question on `symbol`, 2% above its capture, due in a week: the campaign a join or a leg is made of. */
 async function ask(w: QWorld, symbol: string) {
-  track(symbol);
+  track(w, symbol);
   await fresh(w);
   const target = (LIVE[symbol]! * 102n) / 100n;
   const feedId = Uint8Array.from(Buffer.from(feedOf(symbol).hex, "hex"));

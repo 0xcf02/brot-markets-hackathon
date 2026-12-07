@@ -31,7 +31,7 @@ export const RIGHT = E8 / 2n;
 /** The pot of question 79 opened, the crowd placed, the measure recorded; returns what `resolve` needs. */
 export async function guessToMeasure(w: QWorld, usdc: boolean, topUp = false) {
   const cx = await potStart(w, usdc, [Format.Guess]);
-  track("SOL");
+  track(w, "SOL");
   const ask: PotAsk = {
     format: Format.Guess,
     answerCount: 0,

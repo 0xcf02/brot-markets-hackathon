@@ -39,7 +39,7 @@ export const touch =
       { kind: ReaderKind.PriceTouch },
       async (cx) => {
         if (gold) await travel(w, { timestamp: WEDNESDAY_10 });
-        track(symbol);
+        track(w, symbol);
         await fresh(w);
         const metric = await sponsoredOf(symbol);
         const feedId = Uint8Array.from(Buffer.from(feedOf(symbol).hex, "hex"));
@@ -75,7 +75,7 @@ export const touch =
 const goldSaturday: Scenario = async (w, usdc) => {
   await switchOn(w, "kind 0", { features: usdc ? 256 : 0, kinds: [ReaderKind.PriceTouch] });
   await travel(w, { timestamp: SATURDAY_10 });
-  track("XAU");
+  track(w, "XAU");
   await fresh(w);
   const cx = await newCx(w, usdc);
   const metric = await sponsoredOf("XAU");
