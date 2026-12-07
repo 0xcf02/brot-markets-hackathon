@@ -3,8 +3,8 @@
  *          unless the caller names the cluster on purpose; the genesis hash is printed before anything is
  *          sent), account bytes, the Clock, rent and the local airdrop. Sending a transaction is ./send.ts,
  *          re-exported here so every caller keeps its import.
- * Version: 0.2.0 (Sprint 56: the send moved to ./send.ts; 0.1.4, Sprint 16, the review's F1: a JSON-RPC error keeps its code)
- * Sprint:  05 (SDK and the devnet cycle), lane OPS; 16; 56
+ * Version: 0.3.1 (Sprint 58 fix round: the airdrop's limit is 60 s; 0.3.0, Sprint 58: `airdrop` throws when the balance does not rise; 0.2.0, Sprint 56: the send moved to ./send.ts; 0.1.4, Sprint 16, the review's F1: a JSON-RPC error keeps its code)
+ * Sprint:  05 (SDK and the devnet cycle), lane OPS; 16; 56; 58
  */
 export { expectOk, expectRefusal, send, type Sent } from "./send";
 
@@ -81,9 +81,30 @@ export async function clock(rpc: Rpc): Promise<Clock> {
 export const rentFor = async (rpc: Rpc, size: number): Promise<bigint> =>
   BigInt(await rpc.call<number>("getMinimumBalanceForRentExemption", [size]));
 
-/** Airdrops on a local cluster and waits for the balance. */
-export async function airdrop(rpc: Rpc, address: string, lamports: bigint): Promise<void> {
+/** 60 s: the old wait was 80 polls that stretched when the RPC slowed down; a wall-clock 20 s was shorter on a loaded runner (Sprint 58 fix round). */
+export const AIRDROP_TIMEOUT_MS = 60_000;
+
+/**
+ * Airdrops on a local cluster and waits for the balance to rise by `lamports`. A balance that has not risen after `timeoutMs` (60 s) is
+ * an ERROR naming the wallet, the amount and the balance seen: a wallet that is not funded fails the run at once, it never goes on
+ * to fail later with a confusing "insufficient funds" (Sprint 58, Sprint 56's F9; before, the wait ended silently).
+ */
+export async function airdrop(
+  rpc: Rpc,
+  address: string,
+  lamports: bigint,
+  timeoutMs = AIRDROP_TIMEOUT_MS,
+): Promise<void> {
   const before = await balance(rpc, address);
   await rpc.call("requestAirdrop", [address, Number(lamports)]);
-  for (let i = 0; i < 80 && (await balance(rpc, address)) < before + lamports; i++) await sleep(250);
+  const deadline = Date.now() + timeoutMs;
+  let seen = await balance(rpc, address);
+  while (seen < before + lamports) {
+    if (Date.now() >= deadline)
+      throw new Error(
+        `airdrop of ${lamports} lamports to ${address} not confirmed after ${timeoutMs / 1000} s (balance ${seen}, wanted ${before + lamports})`,
+      );
+    await sleep(250);
+    seen = await balance(rpc, address);
+  }
 }

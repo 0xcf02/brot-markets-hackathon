@@ -4,8 +4,8 @@
  *          the USDC and CO_CREATOR switches on, the real USDC mint written from its captured mainnet bytes
  *          (tests/fixtures/mint-usdc.bin, read-only) and set by the admin; token accounts written in place with test
  *          balances, frozen and thawed in place as USDC's freeze authority would; and the reads the cycle checks.
- * Version: 0.0.1
- * Sprint:  29b (USDC: the escrow, the co-creator's full split and a changeable mint)
+ * Version: 0.0.2 (Sprint 58, lane qw: the mint fixture and the init file resolve from the file, not the cwd; 0.0.1)
+ * Sprint:  29b (USDC: the escrow, the co-creator's full split and a changeable mint); 58
  *
  * Nothing reaches any cluster: the surfnet has no datasource, and `isolateOrExit` (called by the cycle) keeps the
  * process off every network but loopback. No key of USDC's authorities exists here: balances and the freeze are the
@@ -28,6 +28,7 @@ import { ataAddress, buildSetRoles, buildSetSwitches, buildSetUsdc } from "@brot
 import { initializeConfig, readInitParams, readInitSections, setTeam } from "../deploy/initialize";
 import { account, airdrop, expectOk, rentFor, send, type Rpc } from "../validator/rpc";
 import { setAccount } from "../validator/surfnet";
+import { fixturePath, repoPath } from "../validator/repo-path";
 import { SOL, startLocalWorld } from "../validator/world";
 
 export { SOL };
@@ -50,8 +51,8 @@ export async function startUsdcWorld(): Promise<UsdcWorld> {
   const { rpc } = world;
   const [admin, team, voucherAuthority] = await Promise.all([1, 2, 3].map(() => generateKeyPairSigner()));
   for (const s of [admin, team, voucherAuthority]) await airdrop(rpc, s.address, 100n * SOL);
-  const params = readInitParams("deploy/devnet/init-params.json");
-  const sections = readInitSections("deploy/devnet/init-params.json");
+  const params = readInitParams(repoPath("deploy/devnet/init-params.json"));
+  const sections = readInitSections(repoPath("deploy/devnet/init-params.json"));
   const plan = { authority: world.upgradeAuthority, admin: admin.address, feeRecipient: admin.address };
   await initializeConfig(rpc, world.upgradeAuthority, { ...plan, params, sections });
   await setTeam(rpc, admin, admin, [team.address], "local");
@@ -65,7 +66,7 @@ export async function startUsdcWorld(): Promise<UsdcWorld> {
   const switches = { ...read.switches, featuresEnabled: read.switches.featuresEnabled | V1_SWITCHES };
   expectOk(await send(rpc, admin, [await buildSetSwitches({ admin, switches })]), "admin_set_switches");
   // The real mint's bytes as mainnet holds them (decimals 6, initialized, its authorities Circle's).
-  const bytes = new Uint8Array(readFileSync("tests/fixtures/mint-usdc.bin"));
+  const bytes = new Uint8Array(readFileSync(fixturePath("mint-usdc.bin")));
   await setAccount(rpc, USDC_MAINNET_MINT, {
     lamports: await rentFor(rpc, 82),
     data: bytes,

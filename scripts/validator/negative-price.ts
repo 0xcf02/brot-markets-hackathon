@@ -2,8 +2,8 @@
  * Purpose: rewrite a sponsored Pyth account on the surfnet with one field changed, from the captured devnet bytes
  *          (the .bin files are never edited): price, confidence, exponent, publish time, verification, feed id,
  *          owner or length, for the rule refusals the negative run reproduces (row 4, row 7, the join lock).
- * Version: 0.1.0
- * Sprint:  05 (SDK and the devnet cycle), lane OPS
+ * Version: 0.1.1 (Sprint 58, lane qw: fixtures resolve from the file, not the cwd; 0.1.0)
+ * Sprint:  05 (SDK and the devnet cycle), lane OPS; 58
  */
 import { readFileSync } from "node:fs";
 
@@ -11,6 +11,7 @@ import { hexToBytes } from "@brot/sdk/read";
 
 import { clock, type Rpc } from "./rpc";
 import { setAccount } from "./surfnet";
+import { fixturePath } from "./repo-path";
 import { FIXTURES, SOL } from "./world";
 
 /** Byte offsets of a `PriceUpdateV2`'s fields (tests/brot/setup.ts PRICE_OFFSETS). */
@@ -32,7 +33,7 @@ const NAMES = { sol: "pyth-sol-usd-devnet", btc: "pyth-btc-usd-devnet" } as cons
 
 /** The captured price and confidence of `which`, as stored. */
 export function captured(which: keyof typeof NAMES) {
-  const data = new Uint8Array(readFileSync(`tests/fixtures/${NAMES[which]}.bin`));
+  const data = new Uint8Array(readFileSync(fixturePath(`${NAMES[which]}.bin`)));
   const view = new DataView(data.buffer);
   return { price: view.getBigInt64(AT.price, true), conf: view.getBigUint64(AT.conf, true) };
 }
@@ -40,7 +41,7 @@ export function captured(which: keyof typeof NAMES) {
 /** Writes `which`'s sponsored account fresh, with `change` applied. */
 export async function writePrice(rpc: Rpc, which: keyof typeof NAMES, change: PriceChange = {}) {
   const [address, owner] = FIXTURES[NAMES[which]];
-  const data = new Uint8Array(readFileSync(`tests/fixtures/${NAMES[which]}.bin`));
+  const data = new Uint8Array(readFileSync(fixturePath(`${NAMES[which]}.bin`)));
   const view = new DataView(data.buffer);
   const now = (await clock(rpc)).unixTimestamp;
   view.setBigInt64(AT.publishTime, now - (change.age ?? 0n), true);

@@ -4,8 +4,8 @@
  *          join both sides before the deadline, and after it the FIRST update of the feed at or after the deadline (its previous aggregate
  *          before it, published within 60 s of it) decides: `6` SOL closes at or above a target above the price now, `7` BTC closes
  *          above its opening price (the target is the price at opening). The mainnet build refuses the kind (`PRICE_AT_CLOSE_OPENS`).
- * Version: 0.1.0
- * Sprint:  56 (lane qp, fix round)
+ * Version: 0.1.1 (Sprint 58, lane qw: tracked price feeds are per world; 0.1.0)
+ * Sprint:  56 (lane qp, fix round); 58
  */
 import { ReaderKind } from "@brot/sdk/read";
 
@@ -21,7 +21,7 @@ const close =
   (q: string, symbol: string, pct: bigint, hours: bigint): Scenario =>
   (w, usdc) =>
     yes(w, usdc, `question ${q}`, { kind: ReaderKind.PriceAtClose }, async () => {
-      track(symbol);
+      track(w, symbol);
       await fresh(w);
       const target = (LIVE[symbol]! * (100n + pct)) / 100n;
       const metric = await sponsoredOf(symbol);
