@@ -16,28 +16,11 @@
     "services/*"
   ],
   "scripts": {
-    "build:program": "cargo build-sbf --manifest-path programs/brot-markets/Cargo.toml --sbf-out-dir target/deploy -- --locked && cargo build-sbf --manifest-path tests/programs/cpi-proxy/Cargo.toml --sbf-out-dir target/deploy -- --locked && bun run idl",
-    "idl": "bun run scripts/build-idl.ts",
     "slot-matrix": "bun scripts/slot-matrix.ts",
     "test": "bun test tests/ app/ services/",
-    "test:rust": "SBF_OUT_DIR=$PWD/target/deploy cargo test -p brot-markets --features no-entrypoint",
-    "e2e": "bun run tests/e2e/run.ts",
-    "smoke:devnet": "bun run scripts/devnet-smoke.ts",
-    "seed:devnet": "bun run scripts/devnet-seed.ts",
-    "settle-batch:devnet": "bun run scripts/devnet-settle-batch.ts",
-    "deploy:devnet": "bun run scripts/deploy/devnet-deploy.ts",
-    "deploy:rehearse": "bun run scripts/deploy/rehearse.ts",
-    "deploy:mainnet": "bun run scripts/deploy/mainnet-deploy.ts",
-    "mainnet:rehearse": "bun run scripts/mainnet/rehearse.ts",
-    "team:rehearse": "bun run scripts/team/rehearse.ts",
     "validator:negative": "bun run scripts/validator/negative-run.ts",
     "dev": "bun --filter @pred-provable/app dev",
-    "surfpool:questions": "bun run scripts/surfpool/questions/run.ts",
     "lint": "prettier --check \"tests/**/*.ts\" \"scripts/**/*.ts\" \"packages/**/*.ts\" && bun run lint:sdk",
-    "test:os": "node scripts/run-tests.js",
-    "self-test": "node scripts/os-self-test.js",
-    "codemap": "node scripts/codemap.js",
-    "prepare": "git config core.hooksPath .husky || echo \"git hooks not installed (not a git repository?)\"",
     "lint:sdk": "bunx --bun depcruise packages/sdk/src services app --config .dependency-cruiser.cjs && tsc -p packages/sdk --noEmit && bun scripts/sdk-portability.ts"
   },
   "devDependencies": {
