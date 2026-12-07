@@ -120,7 +120,7 @@ export function setPriceAccount(
 ) {
   // `name@<64 hex>`: capture `name` as another feed (a race's fourth subject has none of its own).
   const [name, asFeed] = fixture.split("@");
-  const data = new Uint8Array(readFileSync(`tests/fixtures/${name}.bin`));
+  const data = new Uint8Array(readFileSync(new URL(`../fixtures/${name}.bin`, import.meta.url)));
   if (asFeed) data.set(Buffer.from(asFeed, "hex"), PRICE_OFFSETS.feedId);
   const view = new DataView(data.buffer);
   view.setBigInt64(PRICE_OFFSETS.publishTime, change.publishTime ?? START_TIME - 5n, true);

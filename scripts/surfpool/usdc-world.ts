@@ -28,6 +28,7 @@ import { ataAddress, buildSetRoles, buildSetSwitches, buildSetUsdc } from "@brot
 import { initializeConfig, readInitParams, readInitSections, setTeam } from "../deploy/initialize";
 import { account, airdrop, expectOk, rentFor, send, type Rpc } from "../validator/rpc";
 import { setAccount } from "../validator/surfnet";
+import { fixturePath, repoPath } from "../validator/repo-path";
 import { SOL, startLocalWorld } from "../validator/world";
 
 export { SOL };
@@ -50,8 +51,8 @@ export async function startUsdcWorld(): Promise<UsdcWorld> {
   const { rpc } = world;
   const [admin, team, voucherAuthority] = await Promise.all([1, 2, 3].map(() => generateKeyPairSigner()));
   for (const s of [admin, team, voucherAuthority]) await airdrop(rpc, s.address, 100n * SOL);
-  const params = readInitParams("deploy/devnet/init-params.json");
-  const sections = readInitSections("deploy/devnet/init-params.json");
+  const params = readInitParams(repoPath("deploy/devnet/init-params.json"));
+  const sections = readInitSections(repoPath("deploy/devnet/init-params.json"));
   const plan = { authority: world.upgradeAuthority, admin: admin.address, feeRecipient: admin.address };
   await initializeConfig(rpc, world.upgradeAuthority, { ...plan, params, sections });
   await setTeam(rpc, admin, admin, [team.address], "local");
@@ -65,7 +66,7 @@ export async function startUsdcWorld(): Promise<UsdcWorld> {
   const switches = { ...read.switches, featuresEnabled: read.switches.featuresEnabled | V1_SWITCHES };
   expectOk(await send(rpc, admin, [await buildSetSwitches({ admin, switches })]), "admin_set_switches");
   // The real mint's bytes as mainnet holds them (decimals 6, initialized, its authorities Circle's).
-  const bytes = new Uint8Array(readFileSync("tests/fixtures/mint-usdc.bin"));
+  const bytes = new Uint8Array(readFileSync(fixturePath("mint-usdc.bin")));
   await setAccount(rpc, USDC_MAINNET_MINT, {
     lamports: await rentFor(rpc, 82),
     data: bytes,

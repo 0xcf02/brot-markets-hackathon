@@ -23,10 +23,11 @@ import { payAll } from "./campaign-pay";
 import { feedOf, fresh, LIVE, sponsoredOf, writeSponsored } from "./prices";
 import { putFixture } from "./pools";
 import type { Scenario } from "./scenarios";
+import { fixturePath } from "../../validator/repo-path";
 import { advance, check, houseKindsOn, nowOf, switchOn, travel, type QWorld } from "./world";
 
 const u128At = (name: string, at: number) => {
-  const view = new DataView(new Uint8Array(readFileSync(`tests/fixtures/${name}.bin`)).buffer);
+  const view = new DataView(new Uint8Array(readFileSync(fixturePath(`${name}.bin`))).buffer);
   return view.getBigUint64(at, true) | (view.getBigUint64(at + 8, true) << 64n);
 };
 const u64At = (name: string, at: number) => u128At(name, at) & 0xffff_ffff_ffff_ffffn;

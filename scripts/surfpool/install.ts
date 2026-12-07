@@ -15,6 +15,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { getAddressEncoder, type Address } from "@solana/kit";
 
 import * as P from "../../tests/brot/program";
+import { repoPath } from "../validator/repo-path";
 import { account, setAccount, type Rpc } from "./rpc";
 
 /** `UpgradeableLoaderState`: tag 3 opens a ProgramData account, tag 2 a program account. */
@@ -26,7 +27,11 @@ const PROGRAM_DATA_HEADER = 45;
 export type Installed = { programData: Address; sha256: string; bytes: number };
 
 /** Writes ProgramData (`authority` as its upgrade authority) then the program account, and checks both. */
-export async function installProgram(rpc: Rpc, authority: Address, soPath = P.PROGRAM_SO): Promise<Installed> {
+export async function installProgram(
+  rpc: Rpc,
+  authority: Address,
+  soPath = repoPath(P.PROGRAM_SO),
+): Promise<Installed> {
   if (!existsSync(soPath)) throw new Error(`${soPath} is missing: run \`bun run build:program\` first`);
   const elf = new Uint8Array(readFileSync(soPath));
   const sha256 = createHash("sha256").update(elf).digest("hex");

@@ -16,6 +16,7 @@ import { DEVNET_FEEDS, MAINNET_FEEDS } from "@brot/sdk/read";
 import * as P from "../../../tests/brot/program";
 import { clock, rentFor } from "../../validator/rpc";
 import { setAccount } from "../../validator/surfnet";
+import { fixturePath } from "../../validator/repo-path";
 import type { QWorld } from "./world";
 
 /** `PriceUpdateV2`'s fields the program reads (tests/brot/setup.ts PRICE_OFFSETS). */
@@ -32,7 +33,7 @@ const FIXTURE: Record<string, string> = {
   BONK: "pyth-bonk-usd-mainnet",
 };
 const captured = (name: string) =>
-  new DataView(new Uint8Array(readFileSync(`tests/fixtures/${name}.bin`)).buffer).getBigInt64(AT.price, true);
+  new DataView(new Uint8Array(readFileSync(fixturePath(`${name}.bin`))).buffer).getBigInt64(AT.price, true);
 /** The prices the captures hold (exponent -8); a borrowed feed holds BTC's. */
 const CAPTURED: Record<string, bigint> = Object.fromEntries(
   Object.entries(FIXTURE).map(([symbol, name]) => [symbol, captured(name)]),
@@ -57,7 +58,7 @@ export type PriceAt = { price?: bigint; publishTime?: bigint; prev?: bigint; con
 
 function bytesOf(symbol: string, at: PriceAt) {
   const own = FIXTURE[symbol];
-  const data = new Uint8Array(readFileSync(`tests/fixtures/${own ?? FIXTURE.BTC!}.bin`));
+  const data = new Uint8Array(readFileSync(fixturePath(`${own ?? FIXTURE.BTC!}.bin`)));
   if (!own) data.set(Buffer.from(feedOf(symbol).hex, "hex"), AT.feedId);
   const view = new DataView(data.buffer);
   if (at.price !== undefined) view.setBigInt64(AT.price, at.price, true);

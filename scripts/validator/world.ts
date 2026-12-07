@@ -17,6 +17,7 @@ import { address, generateKeyPairSigner, getAddressEncoder, type KeyPairSigner }
 import { BPF_LOADER_UPGRADEABLE_ID, PROGRAM_ID, programDataAddress } from "@brot/sdk/read";
 
 import { airdrop, clock, rentFor, type Rpc } from "./rpc";
+import { fixturePath, repoPath } from "./repo-path";
 import { setAccount, startOfflineSurfnet, type Surfnet } from "./surfnet";
 
 export const PROGRAM_SO = "target/deploy/brot_markets.so";
@@ -72,7 +73,7 @@ async function installProgram(rpc: Rpc, authority: string, soPath: string): Prom
 /** Writes a captured account; for a price account, publish time `publishTime` and a far-ahead posted slot. */
 export async function writeFixture(rpc: Rpc, name: string, publishTime?: bigint): Promise<void> {
   const [address, owner] = FIXTURES[name];
-  const data = new Uint8Array(readFileSync(`tests/fixtures/${name}.bin`));
+  const data = new Uint8Array(readFileSync(fixturePath(`${name}.bin`)));
   if (publishTime !== undefined) {
     const view = new DataView(data.buffer);
     view.setBigInt64(PRICE.publishTime, publishTime, true);
@@ -91,7 +92,7 @@ export async function refreshPrices(rpc: Rpc): Promise<bigint> {
 
 /** Starts the surfnet, installs the program and writes the captured accounts. */
 export async function startLocalWorld(
-  soPath = PROGRAM_SO,
+  soPath = repoPath(PROGRAM_SO), // from the repo root, not the cwd (Sprint 58)
   slotMs = 400,
   start: typeof startOfflineSurfnet = startOfflineSurfnet, // a test passes a fake surfnet (tests/ops/world-cleanup.test.ts)
 ): Promise<LocalWorld> {

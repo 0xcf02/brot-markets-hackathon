@@ -15,6 +15,7 @@ import { Outcome, ReaderKind, Status, VoidReason } from "@brot/sdk/read";
 
 import { expectOk, rentFor, send } from "../../validator/rpc";
 import { setAccount } from "../../validator/surfnet";
+import { fixturePath } from "../../validator/repo-path";
 import { newCx, openKind, readCampaign, record, resolve, tallyAndFinalize, twoBakers } from "./campaign-flow";
 import { contestAndReread } from "./campaign-contest";
 import { payAll } from "./campaign-pay";
@@ -22,7 +23,7 @@ import { fresh } from "./prices";
 import type { Scenario } from "./scenarios";
 import { check, nowOf, switchOn, travel, type QWorld } from "./world";
 
-const VOTE = JSON.parse(readFileSync("tests/fixtures/index.json", "utf8"))["vote-mainnet-top"] as { address: string };
+const VOTE = JSON.parse(readFileSync(fixturePath("index.json"), "utf8"))["vote-mainnet-top"] as { address: string };
 const SLOTS = 432_000n;
 const onGrid = (at: bigint, grid = 300n) => at - (((at % grid) + grid) % grid);
 
@@ -33,7 +34,7 @@ async function q52(w: QWorld, usdc: boolean) {
     publicKinds: [ReaderKind.StakeShareAtLeast],
     sources: [3],
   });
-  const bytes = new Uint8Array(readFileSync("tests/fixtures/vote-mainnet-top.bin"));
+  const bytes = new Uint8Array(readFileSync(fixturePath("vote-mainnet-top.bin")));
   const vote = address(VOTE.address);
   await setAccount(w.rpc, vote, {
     lamports: await rentFor(w.rpc, bytes.length),

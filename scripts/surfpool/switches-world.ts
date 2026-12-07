@@ -27,6 +27,7 @@ import { buildSetLimits, buildSetRoles, buildSetSwitches, buildSetUsdc } from "@
 import { initializeConfig, readInitParams, readInitSections, setTeam } from "../deploy/initialize";
 import { planFlip, planLines, type FlipRequest } from "../deploy/switch-names";
 import { account, airdrop, expectOk, expectRefusal, rentFor, send, type Rpc, type Sent } from "../validator/rpc";
+import { fixturePath, repoPath } from "../validator/repo-path";
 import { setAccount } from "../validator/surfnet";
 import { SOL, startLocalWorld } from "../validator/world";
 import { writeAta, type UsdcWorld } from "./usdc-world";
@@ -77,7 +78,7 @@ export async function startSwitchWorld(
   binary: "devnet" | "mainnet" = "devnet",
   start: typeof startLocalWorld = startLocalWorld, // a test passes a fake world (tests/ops/world-cleanup.test.ts)
 ): Promise<SwitchWorld> {
-  const world = await start(binary === "mainnet" ? "target/mainnet/brot_markets.so" : undefined, slotMs);
+  const world = await start(binary === "mainnet" ? repoPath("target/mainnet/brot_markets.so") : undefined, slotMs);
   try {
     return await prepareWorld(world, binary);
   } catch (error) {
@@ -95,7 +96,7 @@ async function prepareWorld(
   const keys = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => generateKeyPairSigner()));
   const [admin, feeRecipient, team, team2, creditsAuthority, houseOpener, voucherAuthority] = keys as KeyPairSigner[];
   for (const s of keys) await airdrop(rpc, s.address, 100n * SOL);
-  const file0 = main ? "deploy/mainnet/init-params.mainnet.json" : "deploy/devnet/init-params.json";
+  const file0 = repoPath(main ? "deploy/mainnet/init-params.mainnet.json" : "deploy/devnet/init-params.json");
   const params = readInitParams(file0);
   const file = readInitSections(file0);
   // Every switch off, as the mainnet deploy session ends; vouchers valid for a day (the floor), so one expires here.
@@ -115,7 +116,7 @@ async function prepareWorld(
   const limits = { ...file.limits, voucherValiditySecs: 86_400 };
   const { fornada } = await readConfigOf(rpc); // the setter takes the Fornada's limits too: kept as initialized
   expectOk(await send(rpc, admin!, [await buildSetLimits({ admin: admin!, limits, fornada })]), "admin_set_limits");
-  const bytes = new Uint8Array(readFileSync("tests/fixtures/mint-usdc.bin"));
+  const bytes = new Uint8Array(readFileSync(fixturePath("mint-usdc.bin")));
   const mint = USDC_MAINNET_MINT;
   await setAccount(rpc, mint, { lamports: await rentFor(rpc, 82), data: bytes, owner: SPL_TOKEN_PROGRAM_ID });
   expectOk(await send(rpc, admin!, [await buildSetUsdc({ admin: admin!, mint })]), "admin_set_usdc");
