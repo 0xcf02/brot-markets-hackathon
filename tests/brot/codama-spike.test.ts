@@ -171,7 +171,7 @@ describe("codama client matches the test kit", () => {
         I.resolveCampaignIx(campaign, metricAccount, P.SOL_USD_ACCOUNT),
       ],
       [
-        C.getTeamConfirmResultInstruction({ teamMember: who, config, campaign }),
+        C.getTeamConfirmResultInstruction({ teamMember: who, config, campaign, signerEntry: entry }),
         await IS.teamConfirmResultIx(who, config, campaign),
       ],
       [
@@ -179,13 +179,14 @@ describe("codama client matches the test kit", () => {
           teamMember: who,
           config,
           campaign,
+          signerEntry: entry,
           reason: 1,
           noteHash: new Uint8Array(32),
         }),
         await IS.teamVoidCampaignIx(who, config, campaign, { reason: 1, noteHash: new Uint8Array(32) }),
       ],
       [
-        C.getTeamOpenContestInstruction({ teamMember: who, config, campaign, stage: 2 }),
+        C.getTeamOpenContestInstruction({ teamMember: who, config, campaign, signerEntry: entry, stage: 2 }),
         await IS.teamOpenContestIx(who, config, campaign, 2),
       ],
       [C.getFinalizeCampaignInstruction({ campaign, config }), IS.finalizeCampaignIx(campaign, config)],

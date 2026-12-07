@@ -201,7 +201,7 @@ export const BASELINES: Record<string, () => Promise<Baseline>> = {
     const { w, admin } = await configWorld();
     const [team] = await setTeam(w, admin, 1);
     const { campaign } = await injectReviewed(w.client, await base(w), P.Outcome.Yes, now(w.client) + P.HOUR * 6n);
-    return { w, ix: S.teamConfirmResultIx(team, await P.configPda(), campaign) };
+    return { w, ix: await S.teamConfirmResultIx(team, await P.configPda(), campaign) };
   },
   TeamVoidCampaign: async () => {
     const { w, admin } = await configWorld();
@@ -214,13 +214,13 @@ export const BASELINES: Record<string, () => Promise<Baseline>> = {
       now(w.client) + P.HOUR * 6n,
     );
     const args = { reason: P.VoidReason.TeamHouseFailure, noteHash: new Uint8Array(32) };
-    return { w, ix: S.teamVoidCampaignIx(team, await P.configPda(), campaign, args) };
+    return { w, ix: await S.teamVoidCampaignIx(team, await P.configPda(), campaign, args) };
   },
   TeamOpenContest: async () => {
     const { w, admin } = await configWorld();
     const [team] = await setTeam(w, admin, 1);
     const { campaign } = await injectReviewed(w.client, await base(w), P.Outcome.Yes, now(w.client) + P.HOUR * 6n);
-    return { w, ix: S.teamOpenContestIx(team, await P.configPda(), campaign, 1) };
+    return { w, ix: await S.teamOpenContestIx(team, await P.configPda(), campaign, 1) };
   },
   FinalizeCampaign: async () => {
     const { w } = await configWorld();

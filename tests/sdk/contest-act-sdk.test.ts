@@ -75,7 +75,7 @@ describe("contest act sdk", () => {
     for (const stage of [0, 3] as unknown as ContestStage.Stage1[]) {
       await expect(T.buildTeamOpenContest({ teamMember: team, campaign, stage })).rejects.toThrow("stage must be");
     }
-    const raw = item(IS.teamOpenContestIx(team, config, campaign, 7));
+    const raw = item(await IS.teamOpenContestIx(team, config, campaign, 7));
     expect(raw).toMatchObject({ name: "TeamOpenContest", trusted: true });
     expect(raw.text).toBe(
       `Contest campaign ${campaign} with stage byte 7, which the program refuses (BadInstructionData): the byte is 1 (open) or 2 (send to the admin)`,

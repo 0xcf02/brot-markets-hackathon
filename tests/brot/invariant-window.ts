@@ -126,7 +126,7 @@ export async function planWindow(
       const deltas = new Map<string, bigint>();
       const first = await tallyFirst(h, op.c, op.tally ?? false, deltas);
       return {
-        ixs: [...first.ixs, teamConfirmResultIx(h.team[op.member], config, campaign)],
+        ixs: [...first.ixs, await teamConfirmResultIx(h.team[op.member], config, campaign)],
         // The tallies first, then the signer's own campaign (Sprint 25), the window's rules, then the snapshot's:
         // every entry tallied.
         error:
@@ -155,7 +155,10 @@ export async function planWindow(
       const first = await tallyFirst(h, op.c, op.tally ?? false, deltas);
       const noteHash = new Uint8Array(32).fill(TEAM_NOTE);
       return {
-        ixs: [...first.ixs, teamVoidCampaignIx(h.team[op.member], config, campaign, { reason: op.reason, noteHash })],
+        ixs: [
+          ...first.ixs,
+          await teamVoidCampaignIx(h.team[op.member], config, campaign, { reason: op.reason, noteHash }),
+        ],
         // The tallies first; then the program's order: the reason, the team key, its own campaign (Sprint 25), the
         // window, then the outcome (decision of 2026-10-09: a team key voids only an automatic void, so a YES or NO is
         // refused), then the snapshot's tally rule.
