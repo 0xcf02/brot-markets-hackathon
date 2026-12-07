@@ -197,7 +197,7 @@ export const BROT_ERROR_CODES = {
   // The scaffold after gate G0 (V5-PROGRAM-SPEC section 7)
   ...CODES_V5,
   ...CODES_QUESTIONS,
-  // Sprint 57: rule 3's 6403 to 6408, last in error.rs.
+  // Sprint 57: rule 3's 6403 to 6408, and Sprint 58's 6411 (the team-act lock), last in error.rs.
   ...CODES_ROLES,
 } as const;
 

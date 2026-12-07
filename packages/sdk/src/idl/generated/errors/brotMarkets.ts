@@ -656,6 +656,8 @@ export const BROT_MARKETS_ERROR__CREDITS_AUTHORITY_CANNOT_JOIN = 0x1906; // 6406
 export const BROT_MARKETS_ERROR__HOUSE_OPENER_CANNOT_JOIN = 0x1907; // 6407
 /** VoucherAuthorityCannotJoin: The voucher authority key may not join or buy a ticket. Use a wallet that holds no role. */
 export const BROT_MARKETS_ERROR__VOUCHER_AUTHORITY_CANNOT_JOIN = 0x1908; // 6408
+/** TeamKeyHoldsEntry: A team key that holds an entry in this campaign may not judge it. Use another team key. */
+export const BROT_MARKETS_ERROR__TEAM_KEY_HOLDS_ENTRY = 0x190b; // 6411
 
 export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__ACCOUNT_NOT_EMPTY
@@ -925,6 +927,7 @@ export type BrotMarketsError =
   | typeof BROT_MARKETS_ERROR__TARGET_UNREACHABLE
   | typeof BROT_MARKETS_ERROR__TEAM_ACT_ON_OWN_CAMPAIGN
   | typeof BROT_MARKETS_ERROR__TEAM_KEY_CANNOT_JOIN
+  | typeof BROT_MARKETS_ERROR__TEAM_KEY_HOLDS_ENTRY
   | typeof BROT_MARKETS_ERROR__TEAM_KEY_OPENS_HOUSE
   | typeof BROT_MARKETS_ERROR__TEAM_KEY_OUTSIDE_REVIEW
   | typeof BROT_MARKETS_ERROR__TEAM_SLOT_NOT_EMPTY
@@ -1250,6 +1253,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BROT_MARKETS_ERROR__TARGET_UNREACHABLE]: `Row 3: the target is out of reach (a price at or below zero, or past the far bound)`,
     [BROT_MARKETS_ERROR__TEAM_ACT_ON_OWN_CAMPAIGN]: `A key cannot judge a campaign it created: a team key's confirm, void or contest, the admin's decision`,
     [BROT_MARKETS_ERROR__TEAM_KEY_CANNOT_JOIN]: `A team key may not join or buy a ticket. Use a wallet that holds no role.`,
+    [BROT_MARKETS_ERROR__TEAM_KEY_HOLDS_ENTRY]: `A team key that holds an entry in this campaign may not judge it. Use another team key.`,
     [BROT_MARKETS_ERROR__TEAM_KEY_OPENS_HOUSE]: `A team key opens only house campaigns (house_open_campaign)`,
     [BROT_MARKETS_ERROR__TEAM_KEY_OUTSIDE_REVIEW]: `The team key acts only while the campaign is InReview`,
     [BROT_MARKETS_ERROR__TEAM_SLOT_NOT_EMPTY]: `A team slot past \`team_len\` is not zero`,
