@@ -6,10 +6,11 @@
  *          one, and the campaign's and the config's bytes do not change. The controls: a team key with no entry confirms, voids and
  *          contests the same campaigns, one the barred key holds an entry in; a funded address the System Program owns at a key's
  *          Entry PDA is no entry; an address in the slot that is not the signer's own PDA is `PdaMismatch`, whatever it holds; the
- *          lock comes before the window's rule (a barred key on a settled campaign is refused by the lock). `LOCK_BASE_SO` runs
+ *          lock comes before the window's rule (a barred key on a settled campaign is refused by the lock); the lock is per campaign (the
+ *          barred key acts on campaigns where it holds no entry); the slot's shape is `team-lock-shape.test.ts`. `LOCK_BASE_SO` runs
  *          the same file against the binary before the lock, where every barred act succeeds and these tests fail
  *          (tests/brot/team-lock-kit.ts). Runs after the SBF build.
- * Version: 0.1.0
+ * Version: 0.2.0 (Sprint 58 fix round: one campaign per test, the per-campaign test; 0.1.0)
  * Sprint:  58 (lane qp)
  */
 import { describe, expect, test } from "bun:test";
@@ -38,13 +39,18 @@ const NOTE = new Uint8Array(32).fill(3);
 const REASON = P.VoidReason.TeamOutsideCause;
 
 type Opened = Record<Currency, Address[]>;
-const worlds = new Map<Cluster, Promise<{ w: LockWorld; opened: Opened }>>();
-/** One world per binary, built once: campaign 0 of a currency is the contest's, 1 the confirm's, 2 the void's. */
+const worlds = new Map<Cluster, Promise<{ w: LockWorld; opened: Opened; unheld: Opened }>>();
+/**
+ * One world per binary, built once. `barred` holds an entry in `opened`: 0 is the contest's campaign, 1 the confirm's, 2 the void's,
+ * 3 the wrong-address test's, 4 the per-campaign test's refusal. It holds none in `unheld`: 0 the contest's, 1 the confirm's, 2 the
+ * void's. Every test that can change a campaign has its own, so on the pre-lock binary (where the barred act succeeds and settles it)
+ * no test sees what another did.
+ */
 const worldOf = (cluster: Cluster) => {
   if (!worlds.has(cluster))
     worlds.set(
       cluster,
-      inWorld(cluster, () => lockWorld(cluster, { SOL: 3, USDC: 3 })),
+      inWorld(cluster, () => lockWorld(cluster, { SOL: 5, USDC: 5 }, { SOL: 3, USDC: 3 })),
     );
   return worlds.get(cluster)!;
 };
@@ -96,7 +102,7 @@ for (const [cluster, built] of CLUSTERS) {
 
       test(`on the ${cluster} binary, ${currency}: an address in the slot that is not the signer's own Entry PDA is refused, whatever it holds`, async () => {
         const { w, opened } = await worldOf(cluster);
-        const campaign = opened[currency][1]!;
+        const campaign = opened[currency][3]!;
         const config = await P.configPda();
         const wrong: [string, Address][] = [
           ["a made-up address", await anyAddress()],
@@ -137,6 +143,19 @@ for (const [cluster, built] of CLUSTERS) {
         expect(sent.events.map((e) => e.name)).toEqual(["CampaignVoided", "CampaignFinalized"]);
         // The campaign is no longer in review: a barred key is refused by the lock, not by the window's rule.
         for (const name of ["confirm", "void", "contest", "escalate"] as const) await barredRefused(w, name, campaign);
+      });
+
+      test(`on the ${cluster} binary, ${currency}: the lock is per campaign: the barred key acts on a campaign where it holds no entry`, async () => {
+        const { w, opened, unheld } = await worldOf(cluster);
+        await barredRefused(w, "void", opened[currency][4]!);
+        const [contested, confirmed, voided] = unheld[currency] as [Address, Address, Address];
+        expectOk(await act(w, "contest", w.barred, contested));
+        expectOk(await act(w, "escalate", w.barred, contested));
+        expect(readCampaign(w, contested)).toMatchObject({ status: P.Status.Contested, contest_stage: 2 });
+        expectOk(await act(w, "confirm", w.barred, confirmed));
+        expect(readCampaign(w, confirmed).status).not.toBe(P.Status.InReview);
+        expectOk(await act(w, "void", w.barred, voided));
+        expect(readCampaign(w, voided).status).not.toBe(P.Status.InReview);
       });
     }
   });

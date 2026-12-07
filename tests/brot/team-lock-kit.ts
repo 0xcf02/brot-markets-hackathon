@@ -2,8 +2,9 @@
  * Purpose: what the team-act lock's LiteSVM tests share (Sprint 58 [FD 2026-12-06]): the binaries a run can use (the devnet build
  *          always, the mainnet one when `target/mainnet/brot_markets.so` is built, and the pre-lock base's when `LOCK_BASE_SO` names
  *          it), and a world with campaigns of each currency in review as stale-feed voids, a wallet that joined every one and was then
- *          named to the team (`barred`), a team key with no entry (`clear`) and a second one (`spare`), the clock inside the window.
- * Version: 0.1.0
+ *          named to the team (`barred`), a team key with no entry (`clear`) and a second one (`spare`), campaigns where `barred` holds none (a wallet `other`'s), and
+ *          campaigns where it holds a seeder's and a voucher's entry, the clock inside the window.
+ * Version: 0.2.0 (Sprint 58 fix round: campaigns where `barred` holds none, and its seeder and voucher entries; 0.1.0)
  * Sprint:  58 (lane qp)
  *
  * `LOCK_BASE_SO` is the run that fails without the lock: a binary built from the commit before it (its three acts take five accounts,
@@ -22,7 +23,7 @@ import * as P from "./program";
 import { accountData, expectOk, fundedWallet, send } from "./setup";
 import { withProgram } from "./setup-program";
 import { fundUsdc, joinUsdc, openUsdc, USD, usdcWorld, type UsdcWorld } from "./usdc-support";
-import { resolveVoid } from "./vouchers";
+import { load, resolveVoid, seed, spend } from "./vouchers";
 
 export const MAINNET_SO = "target/mainnet/brot_markets.so";
 const BASE_SO = process.env.LOCK_BASE_SO;
@@ -64,36 +65,60 @@ async function tally(w: UsdcWorld, campaign: Address, baker: Address) {
 }
 
 /**
- * A world in which `barred` holds an entry (1 SOL, or US$10, on YES) in each of `counts[currency]` campaigns of each currency, every
- * campaign resolved as a stale-feed void (the team may confirm it, void it with its own reason or contest it) and `barred` tallied;
- * then the admin names `[clear, barred, spare]` to the team: `barred` joined first and was named after, the order rule 3 leaves open.
+ * A world in which `barred` holds an entry (1 SOL, or US$10, on YES) in each of `counts[currency]` campaigns of each currency, and
+ * `other`, a wallet that is never named to the team, in each of `free[currency]` more (where `barred` holds none); every campaign
+ * resolved as a stale-feed void (the team may confirm it, void it with its own reason or contest it) and its holder tallied; then
+ * the admin names `[clear, barred, spare]` to the team: `barred` joined first and was named after, the order rule 3 leaves open.
  */
-export async function lockWorld(cluster: Cluster, counts: Record<Currency, number>) {
+export async function lockWorld(
+  cluster: Cluster,
+  counts: Record<Currency, number>,
+  free: Record<Currency, number> = { SOL: 0, USDC: 0 },
+  /** Entries `barred` holds in SOL campaigns of its own, made as a seeder (US$500) and with a voucher, not as a plain baker. */
+  kinds: ("seeder" | "voucher")[] = [],
+) {
   const w = await usdcWorld();
-  const [barred, spare] = [await fundedWallet(w, 100n), await fundedWallet(w, 100n)];
-  await fundUsdc(w, barred.address, 10_000n * USD);
+  const [barred, spare, other] = [
+    await fundedWallet(w, 100n),
+    await fundedWallet(w, 100n),
+    await fundedWallet(w, 100n),
+  ];
+  for (const holder of [barred, other]) await fundUsdc(w, holder.address, 10_000n * USD);
   const opened: Record<Currency, Address[]> = { SOL: [], USDC: [] };
+  const unheld: Record<Currency, Address[]> = { SOL: [], USDC: [] };
+  const holders = new Map<Address, Address>();
   for (const currency of CURRENCIES) {
-    for (let i = 0; i < counts[currency]; i++) {
+    const plan = [...Array(counts[currency]).fill(barred), ...Array(free[currency]).fill(other)] as KeyPairSigner[];
+    for (const holder of plan) {
       const open = currency === "SOL" ? await tryOpen(w, w.creator) : await openUsdc(w);
       expectOk(open.sent);
-      opened[currency].push(open.campaign);
+      (holder === barred ? opened : unheld)[currency].push(open.campaign);
+      holders.set(open.campaign, holder.address);
       const side = P.Side.Yes;
       expectOk(
         currency === "SOL"
-          ? await join(w, barred, open.campaign, { side, amount: P.SOL })
-          : await joinUsdc(w, barred, open.campaign, side, 10n * USD),
+          ? await join(w, holder, open.campaign, { side, amount: P.SOL })
+          : await joinUsdc(w, holder, open.campaign, side, 10n * USD),
       );
     }
   }
-  for (const campaign of [...opened.SOL, ...opened.USDC]) {
+  const special: Record<string, Address> = {};
+  for (const kind of kinds) {
+    const open = await tryOpen(w, w.creator);
+    expectOk(open.sent);
+    special[kind] = open.campaign;
+    holders.set(open.campaign, barred.address);
+    if (kind === "voucher") expectOk(await load(w, w.voucherAuthority, barred.address, P.SOL));
+    expectOk(kind === "seeder" ? await seed(w, barred, open.campaign, 500n) : await spend(w, barred, open.campaign));
+  }
+  for (const [campaign, holder] of holders) {
     await resolveVoid(w, campaign);
-    await tally(w, campaign, barred.address);
+    await tally(w, campaign, holder);
     if (readCampaign(w, campaign).status !== P.Status.InReview) throw new Error("the campaign is not in review");
   }
   const team = [w.team.address, barred.address, spare.address];
   const naming = await buildSetTeam({ cluster: cluster === "mainnet" ? "mainnet" : "devnet", admin: w.admin, team });
   expectOk(await send(w, [naming]));
   const world: LockWorld = { ...w, cluster, barred, clear: w.team, spare };
-  return { w: world, opened };
+  return { w: world, opened, unheld, special };
 }
