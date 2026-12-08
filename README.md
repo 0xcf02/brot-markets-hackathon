@@ -65,7 +65,7 @@ bun run dev                          # the site on http://localhost:3000
 bun test tests/site                  # or tests/sdk, services/, app/
 ```
 
-Checked on 7 December 2026 with Bun 1.4.2 on a clean copy of this repository: `bun install --frozen-lockfile`
+Checked on 8 December 2026 with Bun 1.4.2 on a clean copy of this repository: `bun install --frozen-lockfile`
 passes, the app's production build succeeds, the SDK typechecks (`tsc -p packages/sdk --noEmit`) and the dependency
 rules (`depcruise`) pass.
 
@@ -95,9 +95,9 @@ The project did not start in this window. The repository's history begins on 1 O
 frozen prototype (`pred-provable`); earlier versions were MIT-licensed until 19 October. **What follows is what was
 added during the hackathon.** The dated commits are in this history: `git log --since=2026-12-01`.
 
-Between 1 and 7 December (`git log --since=2026-12-01 --no-merges`, refreshed at each sync): **138 commits, about
-23.2k lines added**: 40 fixes, 36 test commits, 33 features, 16 docs. Most of the change is in the SDK (102 files),
-the binary and SDK test suites (114), the keeper (59) and the Surfpool runs (59).
+Between 1 and 8 December (`git log --since=2026-12-01 --no-merges`, refreshed at each sync): **163 commits, about
+25.1k lines added**: 55 fixes, 40 test commits, 33 features, 19 docs. Most of the change is in the SDK (110 files),
+the binary and SDK test suites (129), the keeper (79) and the Surfpool runs (59).
 
 1. **Brot's count of the ledger (R3).** A new family of questions that the program answers from a verified count of
    on-chain activity (bridge inflows, DEX volume, fees by program, launches). On the client: builders, summaries and
