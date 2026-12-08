@@ -2,8 +2,8 @@
  * Purpose: a LiteSVM world for the program's tests: the binary loaded, the clock set next to the
  *          captured Pyth prices, the upgrade authority recorded, funded wallets, and one `send`
  *          that returns the custom error code and the decoded events.
- * Version: 0.0.4 (Sprint 45's fix round: other bytes, recorded, inside `withProgram`, ./setup-program.ts)
- * Sprint:  02 (pot core on Pinocchio); Sprint 03 lets a test set a price's posted slot; Sprint 05
+ * Version: 0.0.5 (Sprint 58, lane qw: the program binary resolves from the file (import.meta.url), not the cwd; 0.0.4, Sprint 45's fix round: other bytes, recorded, inside `withProgram`, ./setup-program.ts)
+ * Sprint:  02 (pot core on Pinocchio); Sprint 03 lets a test set a price's posted slot; Sprint 05; 58
  *          decodes the events through the SDK (tests/brot/sent-events.ts); 45
  */
 import { readFileSync } from "node:fs";
@@ -120,7 +120,7 @@ export function setPriceAccount(
 ) {
   // `name@<64 hex>`: capture `name` as another feed (a race's fourth subject has none of its own).
   const [name, asFeed] = fixture.split("@");
-  const data = new Uint8Array(readFileSync(`tests/fixtures/${name}.bin`));
+  const data = new Uint8Array(readFileSync(new URL(`../fixtures/${name}.bin`, import.meta.url)));
   if (asFeed) data.set(Buffer.from(asFeed, "hex"), PRICE_OFFSETS.feedId);
   const view = new DataView(data.buffer);
   view.setBigInt64(PRICE_OFFSETS.publishTime, change.publishTime ?? START_TIME - 5n, true);

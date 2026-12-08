@@ -86,7 +86,7 @@ export async function planContest(h: Harness, op: ContestOp): Promise<Plan> {
       const stage = escalate ? 2 : 1;
       const ends = t + (escalate ? STAGE2_SECONDS : STAGE1_SECONDS);
       return {
-        ixs: [...first.ixs, teamOpenContestIx(signer, config, campaign, op.stage)],
+        ixs: [...first.ixs, await teamOpenContestIx(signer, config, campaign, op.stage)],
         error,
         deltas,
         label: escalate ? "escalate" : undefined,

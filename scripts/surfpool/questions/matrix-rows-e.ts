@@ -2,8 +2,8 @@
  * Purpose: the rows of the question matrix (Sprint 56, lane qp, fix round), part five: the rows the fix round runs on captured mainnet bytes
  *          (the price touch in both directions and the gold window, the closing price, the DBC curves, the vault and basket counters) and
  *          the ones that cannot run, each with its exact reason.
- * Version: 0.1.0
- * Sprint:  56 (lane qp, fix round)
+ * Version: 0.1.1 (Sprint 58, the train: the row of run `tl`)
+ * Sprint:  56 (lane qp, fix round); 58
  */
 import type { Row } from "./matrix";
 
@@ -143,5 +143,15 @@ export const ROWS_E: Row[] = [
     "yes: rule 3 is compiled into every build (Sprint 57)",
     "role-keys.test.ts, role-keys-fornada.test.ts",
     "the admin, a pending admin, two team keys, the credits authority, the house opener and the voucher authority are each refused a user join (and, in SOL, a Fornada ticket) with their own code and nothing moved; a plain wallet and the fee recipient (not refused, [FD 2026-12-05]) join; settles nothing, so the summary counts it as `refusal checked`",
+  ),
+  row(
+    "tl",
+    "a team key that holds an entry judges nothing (the lock, 6411)",
+    "team lock",
+    "the config's team",
+    "no third-party bytes: a price campaign on SOL's mainnet capture, the sponsored account edited to reach the target",
+    "yes: the lock is compiled into every build (Sprint 58; it moved the mainnet build)",
+    "team-lock.test.ts, team-lock-shape.test.ts",
+    "a wallet joins YES and is then named to the team (`admin_set_team`): its confirm, void and contest (stage 1) are each refused with `TeamKeyHoldsEntry`, bytes unchanged; another team key confirms; every wallet paid to the unit; settles, so it counts as passed [FD 2026-12-06]",
   ),
 ];

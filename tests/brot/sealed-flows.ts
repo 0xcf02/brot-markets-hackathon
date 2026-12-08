@@ -63,7 +63,7 @@ export async function finalize(w: World, campaign: Address) {
 /** A team key records the automatic void as the house's failure, inside the window: the snapshot runs with it. */
 export async function voidAsHouseFailure(w: World, team: KeyPairSigner, campaign: Address) {
   const args = { reason: P.VoidReason.TeamHouseFailure, noteHash: new Uint8Array(32).fill(5) };
-  return expectOk(await send(w, [S.teamVoidCampaignIx(team, await P.configPda(), campaign, args)]));
+  return expectOk(await send(w, [await S.teamVoidCampaignIx(team, await P.configPda(), campaign, args)]));
 }
 
 /** What `send` moved to each of `who`, the lamports after less the lamports before. */

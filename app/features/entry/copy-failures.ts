@@ -6,7 +6,7 @@
  *          was built (the page reloads after a back-off), or a site that does not know its program's version. Each
  *          says what happened, what it cost and the way out; the program's own message (from the SDK's error map) is
  *          shown under it. D-m words; English (L-01).
- * Version: 0.3.0 (Sprint 57's fix round: `roleKey`; 0.2.1, A-8, 2026-10-10; Sprint 19: the program's line without "Row N:")
+ * Version: 0.3.1 (Sprint 58: the `roleKey` texts accepted, a comment only; 0.3.0, Sprint 57's fix round: `roleKey`; 0.2.1, A-8, 2026-10-10; Sprint 19: the program's line without "Row N:")
  * Sprint:  11 (site: campaign page and entry)
  */
 import { DEVNET_PRICE_CADENCE } from "@/lib/pyth-cadence";
@@ -125,7 +125,7 @@ const TEXT: Record<FailureKey, (c: FailureContext) => FailureCopy> = {
     way: "amount",
   }),
   // Sprint 57, rule 3: the program's own message (one per key class, from the IDL), so a role key sees which role and what to do,
-  // before anything is sent. The fallback is only for a message the map lacks. [PROP]
+  // before anything is sent. The fallback is only for a message the map lacks. Accepted [FD 2026-12-06, "Textos do site (Recomendado)"]: the title and the fallback.
   roleKey: (c) => ({
     title: "This wallet can't enter",
     text:

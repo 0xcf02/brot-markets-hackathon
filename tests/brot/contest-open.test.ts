@@ -21,7 +21,7 @@ import { at, expectRefused, resolveIx, snapshot } from "./resolve-support";
 import { balance, expectOk, send } from "./setup";
 
 /** The opening's raw bytes: byte 1 (the second review's S1; its own refusals are in contest-act.test.ts). */
-const contestIx = (signer: KeyPairSigner, config: Address, campaign: Address) =>
+const contestIx = async (signer: KeyPairSigner, config: Address, campaign: Address) =>
   IS.teamOpenContestIx(signer, config, campaign, 1);
 
 describe("contest opens", () => {
@@ -59,18 +59,18 @@ describe("contest opens", () => {
     const cw = await C.contestWorld();
     const c = await C.reviewed(cw);
     for (const signer of [cw.outsider, cw.admin]) {
-      await expectRefused(cw.w, c, contestIx(signer, cw.config, c.campaign), "NotTeamMember");
+      await expectRefused(cw.w, c, await contestIx(signer, cw.config, c.campaign), "NotTeamMember");
     }
     // A Contested campaign refuses the opening before this rule (ContestAlreadyOpen: contest-act.test.ts).
     for (const status of [P.Status.Open, P.Status.Settling]) {
       const other = await C.reviewed(cw, { status });
-      await expectRefused(cw.w, other, contestIx(cw.team, cw.config, other.campaign), "TeamKeyOutsideReview");
+      await expectRefused(cw.w, other, await contestIx(cw.team, cw.config, other.campaign), "TeamKeyOutsideReview");
     }
     // Since Sprint 35's fix round (F-01) an untallied entry no longer stops a contest: contest-untallied.test.ts.
     const untallied = await C.reviewed(cw, { entries_untallied: 1 });
-    expectOk(await send(cw.w, [contestIx(cw.team, cw.config, untallied.campaign)]));
+    expectOk(await send(cw.w, [await contestIx(cw.team, cw.config, untallied.campaign)]));
     at(cw.w, C.REVIEW_ENDS); // the instant the window closes
-    await expectRefused(cw.w, c, contestIx(cw.team, cw.config, c.campaign), "ContestOutsideReview");
+    await expectRefused(cw.w, c, await contestIx(cw.team, cw.config, c.campaign), "ContestOutsideReview");
   });
 
   test("contest opens: the pause never blocks a contest", async () => {
@@ -103,7 +103,7 @@ describe("contest opens", () => {
         [IS.settlePrizeIx(c.campaign, c.vault, creator), "NotFinalized"],
         [IS.closeCampaignIx(c.campaign, c.vault, creator, feeVault), "CampaignNotSettled"],
         [IS.finalizeCampaignIx(c.campaign, cw.config), refusesFinalize],
-        [IS.teamConfirmResultIx(cw.team, cw.config, c.campaign), "TeamKeyOutsideReview"],
+        [await IS.teamConfirmResultIx(cw.team, cw.config, c.campaign), "TeamKeyOutsideReview"],
         [resolveIx(c), "CampaignNotOpen"],
         // The tally runs in Contested since Sprint 35 (F-01); this entry has no join left, so it moves nothing.
         [IS.tallyLateJoinsIx(yes.address, c.campaign, entry, [join]), "EntryAlreadyTallied"],

@@ -22,7 +22,7 @@ import { expectOk, send } from "./setup";
 /** Stage 1's deadline: twenty hours after `NOW`, its 24 hours still running. */
 const ENDS = C.NOW + 20n * C.HOUR;
 /** The escalation's raw bytes: byte 2 (the second review's S1). */
-const contestIx = (signer: KeyPairSigner, config: Address, campaign: Address) =>
+const contestIx = async (signer: KeyPairSigner, config: Address, campaign: Address) =>
   IS.teamOpenContestIx(signer, config, campaign, 2);
 
 describe("contest escalate", () => {
@@ -61,12 +61,12 @@ describe("contest escalate", () => {
     const cw = await C.contestWorld();
     const c = await C.contested(cw, 1, ENDS);
     for (const signer of [cw.outsider, cw.admin]) {
-      await expectRefused(cw.w, c, contestIx(signer, cw.config, c.campaign), "NotTeamMember");
+      await expectRefused(cw.w, c, await contestIx(signer, cw.config, c.campaign), "NotTeamMember");
     }
     const stage2 = await C.contested(cw, 2, ENDS);
-    await expectRefused(cw.w, stage2, contestIx(cw.team, cw.config, stage2.campaign), "WrongContestStage");
+    await expectRefused(cw.w, stage2, await contestIx(cw.team, cw.config, stage2.campaign), "WrongContestStage");
     at(cw.w, ENDS); // stage 1's deadline: a matching re-read may pay from here, so the team's hand is closed
-    await expectRefused(cw.w, c, contestIx(cw.team, cw.config, c.campaign), "ContestDeadlinePassed");
+    await expectRefused(cw.w, c, await contestIx(cw.team, cw.config, c.campaign), "ContestDeadlinePassed");
   });
 
   test("contest escalate: the pause never blocks it", async () => {

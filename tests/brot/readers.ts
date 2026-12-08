@@ -2,8 +2,8 @@
  * Purpose: the third-party accounts the readers read, for the LiteSVM tests: the captured fixtures
  *          written into the world (moved, re-owned or edited in memory), a synthetic SPL mint, the
  *          known offsets of the pool layouts, and the clock's slot and epoch.
- * Version: 0.0.3
- * Sprint:  03 (readers and resolution); frozen at the sprint's opening with the program's contract
+ * Version: 0.0.4 (Sprint 58, lane qw: fixtures resolve from the file (import.meta.url), not the cwd; 0.0.3)
+ * Sprint:  03 (readers and resolution); frozen at the sprint's opening with the program's contract; 58
  */
 import { readFileSync } from "node:fs";
 
@@ -14,10 +14,13 @@ import type { Client } from "./setup";
 
 type IndexEntry = { address: string; owner: string; length: number; cluster: string; slot: number };
 /** tests/fixtures/index.json: each captured account's address, owner, size and slot. */
-export const FIXTURES: Record<string, IndexEntry> = JSON.parse(readFileSync("tests/fixtures/index.json", "utf8"));
+export const FIXTURES: Record<string, IndexEntry> = JSON.parse(
+  readFileSync(new URL("../fixtures/index.json", import.meta.url), "utf8"),
+);
 
 /** A fresh copy of a captured account's bytes (the file itself is never edited). */
-export const fixtureBytes = (name: string) => new Uint8Array(readFileSync(`tests/fixtures/${name}.bin`));
+export const fixtureBytes = (name: string) =>
+  new Uint8Array(readFileSync(new URL(`../fixtures/${name}.bin`, import.meta.url)));
 
 /** Writes any account into the world. */
 export function setRawAccount(client: Client, at: Address, data: Uint8Array, owner: Address, sol = 1n) {

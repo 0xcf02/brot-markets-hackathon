@@ -2,7 +2,7 @@
  * Purpose: the pinned dues of every run (./golden.ts): `"<run>|<currency>": "<sol>:<usdc>,..."`, one pair per wallet of the run in its
  *          own order (the creator or opener first, then the bakers). Printed once by `QP_GOLDEN=print ... run.ts --all` after the
  *          independent oracle (./expect.ts) agreed with the program on every run; hold a change in what a run pays to a decision.
- * Version: 0.1.0
+ * Version: 0.1.1 (Sprint 58, the train: the pins of run `tl`)
  * Sprint:  56 (lane qp, fix round)
  */
 export const GOLDEN: Record<string, string> = {
@@ -144,6 +144,8 @@ export const GOLDEN: Record<string, string> = {
   "121m|sol": "25501440:0,1884231680:0,4231680:0,1004231680:0",
   "121v|sol": "25501440:0,1004231680:0,2004231680:0",
   "121v|usdc": "27540720:0,4231680:50000000,4231680:100000000",
+  "tl|sol": "40356480:0,6638784736:0,4231680:0",
+  "tl|usdc": "12395760:1500000,4231680:563500000,4231680:0",
   "mainnet 1|sol": "40356480:0,6638784736:0,4231680:0",
   "mainnet 1|usdc": "12395760:1500000,4231680:563500000,4231680:0",
   "mainnet 2|sol": "40356480:0,6638784736:0,4231680:0",
@@ -180,4 +182,6 @@ export const GOLDEN: Record<string, string> = {
   "mainnet 21|usdc": "12395760:1500000,4231680:563500000,4231680:0",
   "mainnet 75|sol": "40356480:0,6638784736:0,4231680:0",
   "mainnet 75|usdc": "12395760:1500000,4231680:563500000,4231680:0",
+  "mainnet tl|sol": "40356480:0,6638784736:0,4231680:0",
+  "mainnet tl|usdc": "12395760:1500000,4231680:563500000,4231680:0",
 };
