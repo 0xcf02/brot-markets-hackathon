@@ -65,7 +65,7 @@ bun run dev                          # the site on http://localhost:3000
 bun test tests/site                  # or tests/sdk, services/, app/
 ```
 
-Checked on 6 December 2026 with Bun 1.4.2 on a clean copy of this repository: `bun install --frozen-lockfile`
+Checked on 7 December 2026 with Bun 1.4.2 on a clean copy of this repository: `bun install --frozen-lockfile`
 passes, the app's production build succeeds, the SDK typechecks (`tsc -p packages/sdk --noEmit`) and the dependency
 rules (`depcruise`) pass.
 
@@ -78,8 +78,8 @@ rules (`depcruise`) pass.
 | `services/` | 1,518 | 174 |
 | `tests/site` | 502 | 153 |
 | `tests/sdk` | 348 | 402 |
-| `tests/brot` (binary suites) | 50 (24 skipped) | 1,450 |
-| **Total** | **2,752** | **2,179** |
+| `tests/brot` (binary suites) | 50 (52 skipped) | 1,464 |
+| **Total** | **2,752** | **2,193** |
 
 Every failure comes from the missing binary: most say `Failed to add program`, and a few show it indirectly (a cleanup
 step on a chain that never started). Tests that read internal documents or deploy files were removed or trimmed in this
@@ -95,9 +95,9 @@ The project did not start in this window. The repository's history begins on 1 O
 frozen prototype (`pred-provable`); earlier versions were MIT-licensed until 19 October. **What follows is what was
 added during the hackathon.** The dated commits are in this history: `git log --since=2026-12-01`.
 
-Between 1 and 6 December (to be refreshed at submission): **155 commits, about 22.7k lines added**: 38 fixes,
-32 features, 31 test commits, 15 docs. Most of the change is in the SDK (99 files), the keeper (72), the binary and
-SDK test suites (98) and the Surfpool runs (57).
+Between 1 and 7 December (`git log --since=2026-12-01 --no-merges`, refreshed at each sync): **138 commits, about
+23.2k lines added**: 40 fixes, 36 test commits, 33 features, 16 docs. Most of the change is in the SDK (102 files),
+the binary and SDK test suites (114), the keeper (59) and the Surfpool runs (59).
 
 1. **Brot's count of the ledger (R3).** A new family of questions that the program answers from a verified count of
    on-chain activity (bridge inflows, DEX volume, fees by program, launches). On the client: builders, summaries and
@@ -117,6 +117,10 @@ SDK test suites (98) and the Surfpool runs (57).
    contest legs of every pot format (57 files under `scripts/surfpool/`).
 7. **Services read ahead of the program.** What a service reads is split from what a build offers; the indexer checks
    its cluster at start and says when the program is ahead of its build.
+8. **The team-act lock.** A team key that holds an entry in a campaign can no longer confirm, void or contest that
+   campaign's result (error 6411). The SDK's builders for the three team acts name the signer's entry, with tests for
+   each act and a Surfpool run on both binaries. This program change is newer than the devnet demo, which still runs
+   the earlier build; participants' flows are unchanged.
 
 Program-side changes of the window (for example rule 3, the R3 ledger count and the weekday window) appear in the
 commit messages and in the SDK and tests, but their Rust diffs are not part of this public history.
