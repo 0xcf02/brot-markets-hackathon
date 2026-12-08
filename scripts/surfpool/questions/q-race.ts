@@ -6,8 +6,8 @@
  *          minute) decides, the book stays open one review window, then `cake_resolve`, the review, the pay-out and the close.
  *          The special runs (a no-touch race with every liveness record, and voided without them) are Part B's.
  *          The LiteSVM references are tests/brot/questions-race.test.ts and questions-race-lifecycle.test.ts.
- * Version: 0.1.0
- * Sprint:  56 (lane qp, Part A)
+ * Version: 0.1.1 (Sprint 58, lane qw: tracked price feeds are per world; 0.1.0)
+ * Sprint:  56 (lane qp, Part A); 58
  */
 import type { Address } from "@solana/kit";
 
@@ -62,7 +62,7 @@ async function touchAndClose(
 
 async function run(w: QWorld, usdc: boolean, label: string, symbols: string[], percent: boolean, targets: bigint[]) {
   const cx = await potStart(w, usdc, [Format.Race]);
-  for (const s of symbols) track(s);
+  for (const s of symbols) track(w, s);
   const ask: PotAsk = {
     format: Format.Race,
     answerCount: symbols.length + 1,

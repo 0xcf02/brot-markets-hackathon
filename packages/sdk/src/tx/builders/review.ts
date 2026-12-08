@@ -2,9 +2,12 @@
  * Purpose: the team's acts inside a campaign's review window, built by the Codama client: confirm the
  *          result, void it with a reason and the hash of its public note, open a contest or send it to stage 2
  *          (enabled in Sprint 14 with its exits: `../reread.ts` and `../decide-contest.ts`).
- * Version: 0.2.0 (the contest's act in its byte, the second review's S1; the escalation, D2; the contest enabled)
- * Sprint:  05 (SDK); 14 (lane L14B)
+ * Version: 0.3.0 (Sprint 58: each act names the signer's Entry PDA in its `signerEntry` slot, derived here, so the callers' signatures
+ *          do not change; 0.2.0, the contest's act in its byte, the second review's S1; the escalation, D2; the contest enabled)
+ * Sprint:  05 (SDK); 14 (lane L14B); 58 (lane qp)
  *
+ * The team-act lock (Sprint 58 [FD 2026-12-06]): the program refuses a team key that holds an entry in the campaign
+ * (`TeamKeyHoldsEntry`, 6411). The slot is read only and sits before the two event slots; an address with no Entry in it passes.
  * A team key voids only an automatic void (`TeamVoidNotAutomatic` for a YES or NO, decision of
  * 2026-10-09). The note's text lives in content/void-log/ and only its hash goes on-chain (TP 3.4.7).
  */
@@ -16,7 +19,7 @@ import {
   getTeamVoidCampaignInstruction,
 } from "../../idl/generated/instructions";
 import { ContestStage, VoidReason } from "../../read/constants";
-import { configAddress } from "../../read/pdas";
+import { configAddress, entryAddress } from "../../read/pdas";
 
 /** `team_confirm_result`: ends the window now; the snapshot runs at once. */
 export async function buildTeamConfirmResult(a: { teamMember: TransactionSigner; campaign: Address }) {
@@ -24,6 +27,7 @@ export async function buildTeamConfirmResult(a: { teamMember: TransactionSigner;
     teamMember: a.teamMember,
     config: await configAddress(),
     campaign: a.campaign,
+    signerEntry: await entryAddress(a.campaign, a.teamMember.address),
   });
 }
 
@@ -39,6 +43,7 @@ export async function buildTeamVoidCampaign(a: {
     teamMember: a.teamMember,
     config: await configAddress(),
     campaign: a.campaign,
+    signerEntry: await entryAddress(a.campaign, a.teamMember.address),
     reason: a.reason,
     noteHash: a.noteHash,
   });
@@ -65,6 +70,7 @@ export async function buildTeamOpenContest(a: {
     teamMember: a.teamMember,
     config: await configAddress(),
     campaign: a.campaign,
+    signerEntry: await entryAddress(a.campaign, a.teamMember.address),
     stage: a.stage,
   });
 }

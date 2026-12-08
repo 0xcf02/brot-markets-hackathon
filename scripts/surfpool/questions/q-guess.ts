@@ -5,8 +5,8 @@
  *          resolution claims the radius US$0.50 (the sort of rule CN says it is the band), the first pass confirms it, and the
  *          pot is reviewed, snapshotted, paid and closed with every wallet counted. The hostile first claim and the backstop
  *          are Part B's. The LiteSVM reference is tests/brot/questions-guess.test.ts.
- * Version: 0.1.0
- * Sprint:  56 (lane qp, Part A)
+ * Version: 0.1.1 (Sprint 58, lane qw: tracked price feeds are per world; 0.1.0)
+ * Sprint:  56 (lane qp, Part A); 58
  */
 import { Format, SubjectSource, type PotAsk } from "@brot/sdk/read";
 
@@ -31,7 +31,7 @@ export const RIGHT = E8 / 2n;
 /** The pot of question 79 opened, the crowd placed, the measure recorded; returns what `resolve` needs. */
 export async function guessToMeasure(w: QWorld, usdc: boolean, topUp = false) {
   const cx = await potStart(w, usdc, [Format.Guess]);
-  track("SOL");
+  track(w, "SOL");
   const ask: PotAsk = {
     format: Format.Guess,
     answerCount: 0,

@@ -20,6 +20,7 @@ import { raceRuns } from "./q-race";
 import { rule3Runs } from "./q-rule3";
 import { raceSpecialRuns } from "./q-race-special";
 import { stakeRuns } from "./q-stake";
+import { teamLockRuns } from "./q-team-lock";
 import { poolRuns } from "./q-pool";
 import { closeRuns } from "./q-close";
 import { contestRuns } from "./q-contest";
@@ -55,6 +56,7 @@ export const MAINNET_RUNS = [
   "21",
   "75",
   "r3",
+  "tl",
 ];
 
 /** Runs on the mainnet feed list only (USDE, TRUMP and HYPE are not on the devnet build's): `--binary mainnet` runs them, the devnet `--all` does not. */
@@ -77,6 +79,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     ...ledgerMoneyRuns,
     ...touchRuns,
     ...rule3Runs,
+    ...teamLockRuns,
     ...closeRuns,
     ...contestRuns,
     ...dbcRuns,
